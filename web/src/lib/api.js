@@ -34,6 +34,19 @@ async function request(base, path, { method = "GET", body, headers = {} } = {}) 
 // ── 身分驗證服務 ──
 export const getConfig = () => request(PASS_URL, "/v1/config");
 export const getHealth = () => request(PASS_URL, "/v1/health");
+export const getAiHealth = () => request(AI_URL, "/v1/health");
+export const requestFaucet = (address) => request(PASS_URL, "/v1/demo/faucet", { method: "POST", body: { address } });
+/** 紅隊演練：現場建立一個金主＋count 個人頭錢包並登記（只在體驗模式／本機開放） */
+export async function runSybilDrill(signer, eventId, count) {
+  const ts = Math.floor(Date.now() / 1000);
+  const sig = await signer.signMessage(`FairTicket 紅隊演練
+活動:${eventId}
+時間:${ts}`);
+  return request(PASS_URL, `/v1/demo/sybils/${eventId}`, {
+    method: "POST", body: { count },
+    headers: { "x-ft-address": await signer.getAddress(), "x-ft-timestamp": String(ts), "x-ft-signature": sig },
+  });
+}
 export const getIdentity = (address) => request(PASS_URL, `/v1/identity/${address}`);
 // 申請通行證的本人證明：錢包簽一次，30 分鐘內重複使用（存在這個分頁）
 const passAuthKey = (address) => `fairticket.passauth.${address.toLowerCase()}`;

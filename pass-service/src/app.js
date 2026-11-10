@@ -1,7 +1,7 @@
 // 身分驗證服務 API（規格書第 12 節）
 const express = require("express");
 const cors = require("cors");
-const { Wallet, isAddress, getAddress, ZeroAddress, verifyMessage, keccak256, toUtf8Bytes } = require("ethers");
+const { Wallet, Contract, isAddress, getAddress, ZeroAddress, verifyMessage, keccak256, toUtf8Bytes, parseEther } = require("ethers");
 const { saltToBytes32, computeNullifier, signPass, signAccessPass, passAuthMessage, PASS_AUTH_MAX_SEC } = require("./signing");
 const { parseAction, recoverSigner, MAX_DEADLINE_SEC } = require("./relay");
 
@@ -46,7 +46,7 @@ const wallNow = () => Math.floor(Date.now() / 1000);
  * 測試網的區塊時間可能與伺服器有落差，本機鏈更會被快轉。
  * wallNow：主辦方簽章的時效以真實時間檢查（瀏覽器用 Date.now() 簽章）。
  */
-function createApp({ cfg, identity, store, chain, chainNow, relayer = null, now = wallNow, log = console }) {
+function createApp({ cfg, identity, store, chain, chainNow, relayer = null, sponsor = null, now = wallNow, log = console }) {
   chainNow = chainNow || (async () => Number((await chain.latestBlock()).timestamp));
   const app = express();
   app.use(cors({ origin: cfg.corsOrigins }));
@@ -121,6 +121,10 @@ function createApp({ cfg, identity, store, chain, chainNow, relayer = null, now 
         abi: cfg.abi,
         relay: !!relayer, // 是否提供手續費代付
         demoAccounts: chainId === 31337 ? cfg.demoAccounts || null : null,
+        explorer: cfg.explorerUrl || null,
+        identityMode: identity.mode, // mock＝體驗模式（模擬身分），mehub＝真實 ME ID
+        demoTools: demoToolsOn(),
+        faucet: faucetOn(),
       });
     } catch {
       fail(res, "CHAIN_UNAVAILABLE");
@@ -256,6 +260,134 @@ function createApp({ cfg, identity, store, chain, chainNow, relayer = null, now 
   });
 
   // ── POST /v1/relay ── 手續費代付：粉絲簽好的操作由平台錢包送出（只限合約允許的 7 種、不涉及付款的操作）
+  // ── 體驗模式工具（只在模擬身分時開放；真實 ME ID 模式一律關閉） ──
+  const demoToolsOn = () => !!(cfg.demoTools && identity.mode === "mock" && sponsor);
+  const faucetWei = cfg.faucetMec ? parseEther(String(cfg.faucetMec)) : 0n;
+  const faucetOn = () => !!(faucetWei > 0n && identity.mode === "mock" && sponsor);
+  const demoHits = new Map();
+  /** 滑動視窗限流：key 在 windowMs 內超過 max 次回傳 true */
+  function over(key, windowMs, max) {
+    const t = Date.now();
+    const recent = (demoHits.get(key) || []).filter((x) => t - x < windowMs);
+    recent.push(t);
+    demoHits.set(key, recent);
+    return recent.length > max;
+  }
+
+  // POST /v1/demo/faucet { address }：體驗錢包自動領測試幣（每個地址 10 分鐘 1 次、每個 IP 每小時 10 次、全站每天 300 次）
+  app.post("/v1/demo/faucet", async (req, res) => {
+    if (!faucetOn()) return fail(res, "METHOD_NOT_ALLOWED");
+    const { address } = req.body || {};
+    if (!isAddress(address || "")) return fail(res, "BAD_REQUEST");
+    const wallet = getAddress(address);
+    if (over(`f:${wallet}`, 600_000, 1) || over(`fip:${req.ip}`, 3_600_000, 10) || over("fday", 86_400_000, 300)) return fail(res, "RATE_LIMITED");
+    try {
+      const bal = await chain.provider.getBalance(wallet);
+      if (bal >= faucetWei / 2n) return res.json({ ok: true, skipped: true });
+      const tx = await sponsor.sendTransaction({ to: wallet, value: faucetWei });
+      await tx.wait();
+      log.info?.(`[faucet] ${wallet} ${cfg.faucetMec} MEC`);
+      res.json({ ok: true, txHash: tx.hash });
+    } catch (e) {
+      log.warn?.(`[faucet] 失敗 ${wallet}: ${e.message}`);
+      fail(res, "CHAIN_UNAVAILABLE");
+    }
+  });
+
+  // POST /v1/demo/sybils/:eventId { count }：紅隊演練（主辦方簽章）。現場建立一個金主與 count 個人頭錢包：
+  // 平台 → 金主 → 每個人頭剛好「票價＋手續費」，人頭幾乎同時登記。之後按「重新分析」就能看到 AI 抓出這個新集團。
+  // 人頭在體驗模式下各自是不同的模擬 ME ID（等同「租用真人身分」），所以合約會接受，只有 AI 能從資金關係看出來。
+  // 演練建立的人頭錢包留在記憶體：開獎後中籤的人頭自動領票（真實的黃牛一定會領票轉賣），主辦方才有票可以取消。
+  // 服務重開就會遺失（只影響之後的自動領票，不影響已上鏈的資料）
+  const sybilCrews = new Map(); // eventId -> [{ wallet, position }]
+  let crewTimer = null;
+  function watchCrews() {
+    if (crewTimer) return;
+    crewTimer = setInterval(async () => {
+      const ft = new Contract(cfg.contractAddress, cfg.abi, chain.provider);
+      for (const [eventId, crew] of sybilCrews) {
+        try {
+          const st = Number(await ft.statusOf(eventId));
+          if (st === 5) sybilCrews.delete(eventId); // 活動取消
+          if (st !== 4) continue; // 還沒開獎
+          sybilCrews.delete(eventId);
+          // 開獎會「就地洗牌」登記佇列：登記時的位置已經不準，要依錢包重新找出開獎後的位置
+          const len = Number(await ft.queueLength(eventId, 0));
+          const where = new Map();
+          for (let off = 0; off < len; off += 500) {
+            (await ft.getQueue(eventId, 0, off, 500)).forEach((en, i) => {
+              if (Number(en.assigned) !== 255 && !en.settled && !en.withdrawn) where.set(en.wallet.toLowerCase(), off + i);
+            });
+          }
+          const winners = crew.filter((m) => where.has(m.wallet.address.toLowerCase()));
+          const r = await Promise.allSettled(winners.map(async (m) => (await ft.connect(m.wallet).claim(eventId, where.get(m.wallet.address.toLowerCase()))).wait()));
+          log.info?.(`[demo] 活動 ${eventId} 開獎後：${crew.length} 個人頭中籤 ${winners.length} 個，領票成功 ${r.filter((x) => x.status === "fulfilled").length} 張`);
+        } catch (e) {
+          log.warn?.(`[demo] 人頭領票失敗：${e.message}`);
+        }
+      }
+      if (!sybilCrews.size) {
+        clearInterval(crewTimer);
+        crewTimer = null;
+      }
+    }, 5000);
+    crewTimer.unref?.();
+  }
+
+  const sybilMessage = (eventId, ts) => `FairTicket 紅隊演練
+活動:${eventId}
+時間:${ts}`;
+  let sybilBusy = false;
+  app.post("/v1/demo/sybils/:eventId", async (req, res) => {
+    if (!demoToolsOn()) return fail(res, "METHOD_NOT_ALLOWED");
+    const eventId = parseEventId(req.params.eventId);
+    if (!eventId) return fail(res, "BAD_REQUEST");
+    const who = signedBy(req, (ts) => sybilMessage(eventId, ts));
+    if (!who) return fail(res, "AUTH_INVALID");
+    if (sybilBusy || over("sybil", 600_000, 6)) return fail(res, "RATE_LIMITED");
+    sybilBusy = true;
+    try {
+      const organizer = await eventExists(eventId);
+      if (!organizer) return fail(res, "EVENT_NOT_FOUND");
+      if (organizer.toLowerCase() !== who.toLowerCase()) return fail(res, "NOT_ORGANIZER");
+      const ft = new Contract(cfg.contractAddress, cfg.abi, chain.provider);
+      const [status, zones] = await Promise.all([ft.statusOf(eventId), ft.getZones(eventId)]);
+      if (Number(status) !== 1 || zones.length !== 1) return fail(res, "BAD_REQUEST", "需要單一票區、登記中的抽選活動");
+      const n = Math.min(Math.max(Number(req.body?.count) || 10, 3), 15);
+      const price = zones[0].price;
+      const gas = parseEther("0.0015"); // 「剛好票價＋手續費」：落在 AI 判定的 0.002 容許範圍內
+      const boss = Wallet.createRandom().connect(chain.provider);
+      const heads = Array.from({ length: n }, () => Wallet.createRandom().connect(chain.provider));
+      await (await sponsor.sendTransaction({ to: boss.address, value: (price + gas) * BigInt(n) + gas * 2n })).wait();
+      let nonce = await boss.getNonce();
+      const funds = [];
+      for (const h of heads) funds.push(await boss.sendTransaction({ to: h.address, value: price + gas, nonce: nonce++ }));
+      await Promise.all(funds.map((t) => t.wait()));
+      const chainId = await chain.chainId();
+      const expiry = (await chainNow()) + PASS_TTL_SEC;
+      const sent = await Promise.all(heads.map(async (h) => {
+        const id = await identity.lookup(h.address);
+        const nullifier = computeNullifier(salt, id.did, eventId);
+        const pass = await signPass(signer, { wallet: h.address, nullifier, eventId, expiry, chainId, contract: cfg.contractAddress });
+        return ft.connect(h).register(eventId, nullifier, expiry, pass, { value: price });
+      }));
+      const rcs = await Promise.all(sent.map((t) => t.wait()));
+      const crew = rcs.map((rc, i) => {
+        const ev = rc.logs.map((l) => { try { return ft.interface.parseLog(l); } catch { return null; } }).find((x) => x?.name === "Registered");
+        return { wallet: heads[i], position: Number(ev.args.position) };
+      });
+      sybilCrews.set(eventId, [...(sybilCrews.get(eventId) || []), ...crew]);
+      watchCrews();
+      log.info?.(`[demo] 活動 ${eventId} 紅隊演練：金主 ${boss.address} → ${n} 個人頭`);
+      res.json({ ok: true, funder: boss.address, wallets: heads.map((h) => h.address), txs: rcs.map((r) => r.hash) });
+    } catch (e) {
+      log.warn?.(`[demo] 紅隊演練失敗：${e.message}`);
+      fail(res, "CHAIN_UNAVAILABLE");
+    } finally {
+      sybilBusy = false;
+    }
+  });
+
   app.post("/v1/relay", async (req, res) => {
     if (!relayer) return fail(res, "RELAY_DISABLED");
     const action = parseAction(req.body?.action || {});

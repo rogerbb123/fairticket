@@ -2,13 +2,14 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useApp, useLoad } from "../lib/app";
-import { getEventMeta, getRisk, markReviewed, recomputeRisk } from "../lib/api";
+import { getEventMeta, getRisk, markReviewed, recomputeRisk, runSybilDrill } from "../lib/api";
 import { loadEvent, loadTickets, short } from "../lib/chain";
 import { REVOKE_REASONS } from "../lib/config";
 import { explainError } from "../lib/errors";
 import { ErrorBox, Loading, NeedAccount } from "../components/ui";
 import RiskGraph from "../components/RiskGraph";
 import PostCheck from "../components/PostCheck";
+import { ModelEval, ScoreBar, ScoreHistogram } from "../components/RiskCharts";
 
 const LEVEL = { high: "高風險", medium: "中風險", low: "低風險" };
 
@@ -24,7 +25,7 @@ export default function OrgRisk() {
 
 function Content() {
   const { id } = useParams();
-  const { contract, signer, address, notify, send } = useApp();
+  const { cfg, contract, signer, address, notify, send, txLink } = useApp();
   const [risk, setRisk] = useState(null);
   const [busy, setBusy] = useState(false);
   const [filter, setFilter] = useState("flagged");
@@ -104,6 +105,11 @@ function Content() {
 
       {risk && !risk.computed && <div className="notice">這場活動還沒分析過，請按「重新分析鏈上資料」。</div>}
 
+      {cfg?.demoTools && (
+        <SybilDrill eventId={Number(id)} ev={ev} signer={signer} notify={notify} txLink={txLink} disabled={busy}
+          onDone={() => load(recomputeRisk)} />
+      )}
+
       {accounts.length > 0 && (
         <>
           <div className="stats" style={{ marginBottom: 12 }}>
@@ -114,9 +120,15 @@ function Content() {
           </div>
 
           <div className="card">
-            <h2>群組關係圖</h2>
-            <p className="hint">圓點是登記者（紅＝高風險、橘＝中風險），方塊是資金來源；實線是轉帳，虛線是「同額同時注資」。交易所等大型熱錢包不畫入。</p>
+            <h2>資金關係圖</h2>
+            <p className="hint">每個框是一個群組，由左到右是「錢從哪來 → 誰登記 → 錢回到哪」。圓點是登記者（數字＝風險分數），圓形錢包是資金來源或回收錢包；箭頭上的光點是錢的流向。交易所等大型熱錢包不畫入。</p>
             <RiskGraph graph={risk.graph} selected={selected} onSelect={setSelected} />
+          </div>
+
+          <div className="card">
+            <h2>分數分布</h2>
+            <p className="hint">正常帳號集中在左邊低分；3 人以上群組的成員（桃紅）若集中在右邊，就是「多個人頭由同一人操控」的集團。</p>
+            <ScoreHistogram accounts={accounts} />
           </div>
 
           <div className="row between" style={{ marginBottom: 12 }}>
@@ -136,6 +148,7 @@ function Content() {
           <p className="hint">分數為模擬資料上調整的模型輸出，可能誤判正常的團體行為（例如社團幹部統一儲值、公司福委會補助）。請在取消前人工確認。</p>
         </>
       )}
+      <ModelEval />
       <PostCheck eventId={Number(id)} />
     </>
   );
@@ -206,9 +219,9 @@ function RiskGroup({ g, selected, onSelect, ticketOf, canRevoke, reason, setReas
               {isOpen && (
                 <div className="risk-detail">
                   {many && a.explanation && a.explanation !== g.explanation && <p style={{ margin: "0 0 6px" }}>{a.explanation}</p>}
+                  <ScoreBar a={a} />
                   <ul className="small">
                     {a.topReasons.map((r) => <li key={r}><code>{r}</code></li>)}
-                    <li>孤立森林 {a.components.iforest} · 群組風險 {a.components.cluster} · 規則 {a.components.rules}</li>
                     {a.ruleHits.length > 0 && <li>命中規則：{a.ruleHits.join("、")}</li>}
                   </ul>
                   <div className="row">
@@ -246,5 +259,54 @@ function RiskGroup({ g, selected, onSelect, ticketOf, canRevoke, reason, setReas
         </footer>
       )}
     </section>
+  );
+}
+
+// 紅隊演練：證明 AI 不是寫死的畫面——現場製造一個新的人頭集團，再重新分析，看 AI 能不能抓到
+function SybilDrill({ eventId, ev, signer, notify, txLink, disabled, onDone }) {
+  const [n, setN] = useState(10);
+  const [busy, setBusy] = useState(false);
+  const [last, setLast] = useState(null);
+  const ready = ev.status === "Registering" && ev.mode !== "batch";
+  async function run() {
+    setBusy(true);
+    notify("pending", `紅隊演練：建立 1 個金主與 ${n} 個人頭錢包，轉帳並登記中…`, 0);
+    try {
+      const r = await runSybilDrill(signer, eventId, n);
+      setLast(r);
+      notify("success", `${r.wallets.length} 個人頭已登記成功（合約擋不下來），AI 重新分析中…`, 5000);
+      await onDone();
+    } catch (e) {
+      notify("error", explainError(e), 6000);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="card drill">
+      <h2>紅隊演練：現場製造人頭集團</h2>
+      <p className="hint" style={{ marginTop: 0 }}>
+        按下後系統當場建立 1 個金主錢包和數個人頭錢包：金主把「剛好票價」轉給每個人頭，人頭們幾乎同時登記。
+        每個人頭都是不同的模擬 ME ID（等同向真人租身分），合約的「一人一票」擋不下來——接著看 AI 能不能只從資金關係把他們抓出來。
+        開獎後，中籤的人頭會自動領票（像真的黃牛一樣），你就可以在這裡取消他們的票。
+      </p>
+      {ready ? (
+        <div className="row">
+          <select value={n} onChange={(e) => setN(Number(e.target.value))} aria-label="人頭數量" style={{ width: "auto" }}>
+            {[5, 10, 15].map((x) => <option key={x} value={x}>{x} 個人頭</option>)}
+          </select>
+          <button className="btn danger" disabled={busy || disabled} onClick={run}>{busy ? "演練中…（約 10–60 秒）" : "開始演練"}</button>
+        </div>
+      ) : (
+        <p className="notice small" style={{ margin: 0 }}>需要「登記中」的單一票區抽選活動。本機 demo 請到活動 #2；體驗模式可以自己建一場抽選活動。</p>
+      )}
+      {last && (
+        <p className="small" style={{ marginBottom: 0 }}>
+          上次演練：金主 <code>{short(last.funder)}</code> → {last.wallets.length} 個人頭
+          {txLink(last.txs[0]) && <> · <a href={txLink(last.txs[0])} target="_blank" rel="noreferrer">看其中一筆登記交易 ↗</a></>}
+          。往下看關係圖，應該多出一個紅色框。
+        </p>
+      )}
+    </div>
   );
 }

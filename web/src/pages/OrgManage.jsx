@@ -86,7 +86,8 @@ function Content() {
     try {
       const doc = JSON.parse(await file.text());
       if (!doc.seed || keccak256(doc.seed) !== ev.seedCommit) return notify("error", "這個種子檔不屬於這場活動（與建立時的承諾不符）", 6000);
-      await send((c) => c.revealSeed(ev.id, doc.seed), { pending: "公開種子中…", success: "種子已公開，接著執行排序" });
+      const rc = await send((c) => c.revealSeed(ev.id, doc.seed), { pending: "公開種子中…", success: "種子已公開，開始排序" });
+      if (rc) await drawAll(); // 公開種子後直接接著排序，主辦方不用再按一次
     } catch {
       notify("error", "無法讀取種子檔，請確認檔案正確");
     }
@@ -225,6 +226,7 @@ function Content() {
             <button className="btn small ghost" onClick={() => travel(3600)}>快轉 1 小時</button>
             <button className="btn small ghost" onClick={() => travel(86400)}>快轉 1 天</button>
             {ev.mode === "batch" && ev.regStart > now && <button className="btn small ghost" onClick={() => travel(ev.regStart - now)}>快轉到開賣</button>}
+            {ev.mode === "lottery" && ev.regStart > now && <button className="btn small ghost" onClick={() => travel(ev.regStart - now + 2)}>快轉到開放登記</button>}
             {ev.mode === "lottery" && ev.regEnd > now && <button className="btn small ghost" onClick={() => travel(ev.regEnd - now + 5)}>快轉到登記截止</button>}
             <button className="btn small ghost" onClick={async () => { await devMine(6); refresh(); }}>出 6 個區塊</button>
           </div>

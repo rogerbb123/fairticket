@@ -28,18 +28,30 @@ def build_graph(data: EventData, hubs: set[str]) -> nx.Graph:
     g.add_nodes_from(regs)
     for df in (direct, upstream):
         for row in df.itertuples(index=False):
-            w = g.get_edge_data(row.from_wallet, row.to_wallet, {}).get("weight", 0)
-            g.add_edge(row.from_wallet, row.to_wallet, weight=w + 1, kind="funding")
+            _add_flow(g, row.from_wallet, row.to_wallet, "funding", row.amount_wei)
     for row in data.transfers.itertuples(index=False):
-        g.add_edge(row.from_wallet, row.to_wallet, weight=1, kind="transfer")
+        _add_flow(g, row.from_wallet, row.to_wallet, "transfer", row.price_wei)
     # 資金回收（Arbitrum 反女巫的 sweep 圖）：登記後把錢轉到同一個「回收錢包」的登記者連在一起
     sweeps = _sweeps(data, hubs)
     fanin = sweeps.groupby("to_wallet")["from_wallet"].nunique()
     for row in sweeps[sweeps["to_wallet"].map(fanin) >= SWEEP_MIN_FANIN].itertuples(index=False):
-        w = g.get_edge_data(row.from_wallet, row.to_wallet, {}).get("weight", 0)
-        g.add_edge(row.from_wallet, row.to_wallet, weight=w + 1, kind="sweep")
+        _add_flow(g, row.from_wallet, row.to_wallet, "sweep", row.amount_wei)
     _link_same_amount_funding(g, data, hubs, regs)
     return g
+
+
+def _add_flow(g: nx.Graph, a: str, b: str, kind: str, amount) -> None:
+    """加一筆資金／轉讓邊：weight＝筆數；另記方向（src）與累計金額（amount_wei），供後台關係圖標示。"""
+    d = g.get_edge_data(a, b)
+    try:
+        amt = int(amount) if amount is not None and amount == amount else 0
+    except (TypeError, ValueError):
+        amt = 0
+    if d is None:
+        g.add_edge(a, b, weight=1, kind=kind, src=a, amount_wei=amt)
+    else:
+        d["weight"] = d.get("weight", 0) + 1
+        d["amount_wei"] = d.get("amount_wei", 0) + amt
 
 
 SWEEP_MIN_FANIN = 3  # 至少 3 位登記者把錢轉到同一個錢包，才視為「回收」

@@ -23,7 +23,7 @@ async function main() {
   const sponsorWallet = cfg.abi.length ? keeperWallet(process.env.KEEPER_KEY, chainId) : null;
   const sponsor = sponsorWallet ? new NonceManager(sponsorWallet.connect(chain.provider)) : null;
   const relayer = sponsor && process.env.RELAY !== "off" ? createRelayer({ signer: sponsor, contractAddress: cfg.contractAddress, abi: cfg.abi }) : null;
-  const app = createApp({ cfg, identity, store, chain, relayer });
+  const app = createApp({ cfg, identity, store, chain, relayer, sponsor });
 
   // 本機鏈專用：快轉時間、定時出塊（讓鏈上時間跟上真實時間，動態 QR code 的時間窗才準）
   if (chainId === 31337) {
@@ -54,7 +54,8 @@ async function main() {
   }
   if (relayer) console.log(`[relay] 手續費代付已啟用（${sponsorWallet.address}）`);
 
-  app.listen(cfg.port, () => {
+  // 預設只聽本機：前端（含手機）都經由 vite 的 /pass 代理連進來，不需要對外開放。正式部署在反向代理後面時設 PASS_HOST=0.0.0.0
+  app.listen(cfg.port, process.env.PASS_HOST || "127.0.0.1", () => {
     console.log(`FairTicket 身分驗證服務：http://localhost:${cfg.port}（網路 ${cfg.network}，身分模式 ${identity.mode}，儲存 ${store.kind}）`);
   });
 }

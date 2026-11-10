@@ -78,6 +78,13 @@ process.on("SIGTERM", shutdown);
   if (HTTPS) {
     console.log(`  手機（同一個 Wi-Fi）：${lanUrls(proto).join("、") || "找不到區網位址"}`);
     console.log("  第一次開啟會出現「連線不安全」警告（自簽憑證），選「繼續前往」即可；驗票頁就能使用相機。");
+    // 公開 IP（學校、部分宿舍網路）沒有 NAT 保護：對區網開放等於對整個網際網路開放
+    const isPrivate = (ip) => /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/.test(ip);
+    const pub = lanUrls(proto).map((u) => u.split("//")[1].split(":")[0]).filter((ip) => !isPrivate(ip));
+    if (pub.length) {
+      console.log(`\n  ⚠ 這台電腦是公開 IP（${pub.join("、")}），網頁現在對整個網際網路開放！`);
+      console.log("    請改用手機熱點或家裡的 Wi-Fi，測完立刻按 Ctrl+C；Windows 問是否允許 Node.js 連網時請按「取消」。");
+    }
   }
   console.log("  右上角「選擇帳號」可切換粉絲、主辦方（學生會）、驗票人員與紅隊帳號。按 Ctrl+C 結束。\n");
 })().catch((e) => {

@@ -161,6 +161,20 @@ ME 測試網實測（2026-11）：約 4.9 秒一個區塊、`eth_getLogs` 一次
 4. 把 `pass-service` 和 `ai` 部署到 Render 或 Railway（需 HTTPS），`LLM_BACKEND` 改成 `api` 或 `template`；前端的 `VITE_PASS_SERVICE_URL`、`VITE_AI_SERVICE_URL` 指向它們。
 5. 分批搶購需要自動結算：在 `pass-service` 設定 `KEEPER_KEY`（一個有少量測試 MEC 的錢包，只用來付結算的手續費）。沒有設定時，粉絲要在網頁上自己按「立即配位」。測試網約 5 秒一個區塊，**每批建議 10～15 秒**。
 
+### 公開網站：體驗模式與真實模式（方案 B）
+
+同一個網站有兩種模式，各自連到**不同的合約與後端**，體驗用的模擬身分無法在真實活動登記：
+
+| | 真實模式 | 體驗模式（網站預設） |
+| --- | --- | --- |
+| 合約 | `npm --prefix contracts run deploy:testnet` → `deployments/metestnet.json` | `npm --prefix contracts run deploy:testnet-demo` → `deployments/metestnetdemo.json` |
+| 服務環境變數 | `FT_NETWORK=metestnet`、`IDENTITY_MODE=mehub` | `FT_NETWORK=metestnetdemo`、`IDENTITY_MODE=mock`、`DEMO_TOOLS=on`、`FAUCET_MEC=0.05` |
+| 帳號 | ME Pass 錢包（真的 ME ID） | 瀏覽器自動建立「體驗錢包」，第一次使用自動領測試幣 |
+
+- pass-service 與 ai 各部署兩份（真實、體驗），雲端平台上設 `PASS_HOST=0.0.0.0`；前端設 `VITE_PASS_SERVICE_URL`／`VITE_AI_SERVICE_URL`（真實）與 `VITE_DEMO_PASS_SERVICE_URL`／`VITE_DEMO_AI_SERVICE_URL`（體驗），用 `npm --prefix web run build` 產生靜態檔上傳。
+- 體驗模式的 keeper 錢包（`KEEPER_KEY`）負責發測試幣、代付手續費、紅隊演練，需要定期到水龍頭補 MEC。
+- **證明後台真的在跑**：上方「幕後」頁即時列出合約事件與服務狀態，每筆交易都連到區塊瀏覽器；AI 頁的「紅隊演練」會現場建立 1 個金主＋數個人頭錢包並登記，重新分析後關係圖多出一個紅框（本機實測 10/10 判為高風險、其他帳號 0 誤判）。
+
 ## 與規格書不同的設計決定
 
 | 項目 | 規格書 | 實作 | 原因 |

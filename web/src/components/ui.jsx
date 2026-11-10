@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { useApp } from "../lib/app";
-import { STATUS_LABEL } from "../lib/config";
+import { addBurner, loadBurners, useApp } from "../lib/app";
+import { HAS_MODES, STATUS_LABEL, setSiteMode, siteMode } from "../lib/config";
 import { saleState, short } from "../lib/chain";
 
 /** 狀態標籤：傳入 ev 時依售票方式顯示（搶購：即將開賣／販售中／已售完…） */
@@ -30,7 +30,12 @@ export function ErrorBox({ error }) {
 export function Toast() {
   const { toast } = useApp();
   if (!toast) return null;
-  return <div className={`toast ${toast.kind}`} role="status">{toast.text}</div>;
+  return (
+    <div className={`toast ${toast.kind}`} role="status">
+      {toast.text}
+      {toast.link && <> · <a href={toast.link} target="_blank" rel="noreferrer">在區塊瀏覽器查看 ↗</a></>}
+    </div>
+  );
 }
 
 export function NeedAccount({ children, text = "請先在右上角選擇帳號" }) {
@@ -46,7 +51,15 @@ export function AccountPicker() {
   const [open, setOpen] = useState(false);
   const [key, setKey] = useState("");
   const demo = cfg?.demoAccounts || [];
-  const label = account?.kind === "demo" ? demo.find((d) => d.index === account.index)?.label : short(address);
+  const burners = loadBurners();
+  const demoMode = !isLocal && cfg?.identityMode === "mock"; // 體驗模式：模擬身分
+  const label = account?.kind === "demo" ? demo.find((d) => d.index === account.index)?.label
+    : account?.kind === "burner" ? burners.find((b) => b.id === account.id)?.name || short(address) : short(address);
+  const newBurner = (name) => {
+    const b = addBurner(name);
+    chooseAccount({ kind: "burner", id: b.id, key: b.key });
+    setOpen(false);
+  };
 
   return (
     <div className="picker">
@@ -72,6 +85,30 @@ export function AccountPicker() {
                 </div>
               );
             })}
+          {HAS_MODES && (
+            <div style={{ padding: 8 }}>
+              <div className="group" style={{ padding: "0 0 4px" }}>模式</div>
+              <div className="segmented" role="tablist" aria-label="模式">
+                <button type="button" className={siteMode() === "demo" ? "on" : ""} onClick={() => siteMode() !== "demo" && setSiteMode("demo")}>體驗模式</button>
+                <button type="button" className={siteMode() === "real" ? "on" : ""} onClick={() => siteMode() !== "real" && setSiteMode("real")}>真實 ME ID</button>
+              </div>
+              <p className="hint">{siteMode() === "demo" ? "模擬身分＋自動發測試幣，不用裝錢包就能玩。" : "需要 ME Pass 錢包與測試網 ME ID。"}</p>
+            </div>
+          )}
+          {demoMode && (
+            <>
+              <div className="group">體驗錢包（存在這台裝置，只有測試幣）</div>
+              {burners.map((b) => (
+                <button key={b.id} className={account?.kind === "burner" && account.id === b.id ? "on" : ""}
+                  onClick={() => { chooseAccount({ kind: "burner", id: b.id }); setOpen(false); }}>
+                  <span>{b.name}</span>
+                  <span className="muted small">{short(b.id)}</span>
+                </button>
+              ))}
+              <button onClick={() => newBurner(`粉絲 ${burners.filter((b) => b.name.startsWith("粉絲")).length + 1}`)}>＋ 建立粉絲錢包</button>
+              <button onClick={() => newBurner(`主辦方 ${burners.filter((b) => b.name.startsWith("主辦方")).length + 1}`)}>＋ 建立主辦方錢包</button>
+            </>
+          )}
           {typeof window !== "undefined" && window.ethereum && (
             <>
               <div className="group">瀏覽器錢包</div>

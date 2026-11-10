@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { BrowserProvider, Contract, FetchRequest, HDNodeWallet, JsonRpcProvider, Network, Wallet } from "ethers";
-import { getConfig, getHealth, relayAction } from "./api";
+import { getConfig, getHealth, relayAction, requestFaucet } from "./api";
 import { actionJson, makeAction, signAction } from "./relay";
 import { PASS_URL } from "./config";
 import { explainError } from "./errors";
@@ -17,6 +17,26 @@ function readSaved() {
     return null;
   }
 }
+// 體驗錢包：體驗模式下在瀏覽器產生的臨時錢包（只有測試幣），存在這台裝置，下次回來票還在
+const BURNER_KEY = "fairticket.burners";
+export function loadBurners() {
+  try {
+    return JSON.parse(localStorage.getItem(BURNER_KEY) || "[]");
+  } catch {
+    return [];
+  }
+}
+export function addBurner(name) {
+  const w = Wallet.createRandom();
+  const list = [...loadBurners(), { id: w.address.toLowerCase(), name, key: w.privateKey }];
+  try {
+    localStorage.setItem(BURNER_KEY, JSON.stringify(list));
+  } catch {
+    /* 無痕模式：只在這次使用 */
+  }
+  return { id: w.address.toLowerCase(), key: w.privateKey };
+}
+
 function save(v) {
   try {
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify(v));
@@ -82,6 +102,9 @@ export function AppProvider({ children }) {
         let s;
         if (account.kind === "demo" && isLocal) {
           s = HDNodeWallet.fromPhrase(HARDHAT_MNEMONIC, undefined, `m/44'/60'/0'/0/${account.index}`).connect(provider);
+        } else if (account.kind === "burner") {
+          const b = loadBurners().find((x) => x.id === account.id);
+          s = new Wallet(b?.key || account.key, provider);
         } else if (account.kind === "key") {
           s = new Wallet(account.key, provider);
         } else if (account.kind === "injected" && window.ethereum) {
@@ -105,11 +128,28 @@ export function AppProvider({ children }) {
     save(a);
   }, []);
 
-  const notify = useCallback((kind, text, ms = 4000) => {
+  const notify = useCallback((kind, text, ms = 4000, link = null) => {
     clearTimeout(toastTimer.current);
-    setToast({ kind, text });
+    setToast({ kind, text, link });
     if (ms) toastTimer.current = setTimeout(() => setToast(null), ms);
   }, []);
+  /** 區塊瀏覽器的交易連結（本機鏈沒有瀏覽器時回傳 null） */
+  const txLink = useCallback((hash) => (cfg?.explorer && hash ? `${cfg.explorer}/tx/${hash}` : null), [cfg]);
+
+  // 體驗錢包第一次使用：自動領測試幣（每個錢包每個分頁只申請一次；餘額夠時服務會略過）
+  useEffect(() => {
+    if (!cfg?.faucet || account?.kind !== "burner" || !address) return;
+    const flag = `fairticket.faucet.${address}`;
+    try {
+      if (sessionStorage.getItem(flag)) return;
+      sessionStorage.setItem(flag, "1");
+    } catch {
+      /* 無痕模式 */
+    }
+    requestFaucet(address)
+      .then((r) => r.txHash && notify("success", "已自動領取測試幣，可以開始買票了", 6000, cfg.explorer ? `${cfg.explorer}/tx/${r.txHash}` : null))
+      .catch(() => {});
+  }, [cfg, account, address, notify]);
 
   const refresh = useCallback(() => setTick((t) => t + 1), []);
 
@@ -125,7 +165,7 @@ export function AppProvider({ children }) {
         const writable = contract.connect(signer);
         const tx = await fn(writable);
         const rc = await tx.wait();
-        notify("success", success);
+        notify("success", success, 6000, txLink(tx.hash));
         refresh();
         return rc;
       } catch (e) {
@@ -134,7 +174,7 @@ export function AppProvider({ children }) {
         return null;
       }
     },
-    [signer, contract, notify, refresh]
+    [signer, contract, notify, refresh, txLink]
   );
 
   /**
@@ -156,7 +196,7 @@ export function AppProvider({ children }) {
         const action = makeAction(kind, { ...params, nonce, deadline: chainNow() + 600 });
         const sig = await signAction(signer, { chainId: cfg.chainId, contract: cfg.contract }, action);
         const r = await relayAction(actionJson(action), sig);
-        notify("success", success);
+        notify("success", success, 6000, txLink(r.txHash));
         refresh();
         return r;
       } catch (e) {
@@ -167,12 +207,12 @@ export function AppProvider({ children }) {
         return null;
       }
     },
-    [cfg, signer, contract, address, chainNow, send, notify, refresh]
+    [cfg, signer, contract, address, chainNow, send, notify, refresh, txLink]
   );
 
   const value = {
     cfg, bootError, provider, contract, isLocal, account, chooseAccount, signer, address,
-    chainNow, syncTime, tick, refresh, toast, notify, send, act,
+    chainNow, syncTime, tick, refresh, toast, notify, send, act, txLink,
   };
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;
 }

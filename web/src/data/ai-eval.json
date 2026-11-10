@@ -1,0 +1,145 @@
+{
+  "generated": "2026-11-10",
+  "scenario": "每組情境 200 位正常用戶（含社團、朋友、公司福委會、熱血單人粉絲）＋1 個 20 人集團",
+  "note": "模擬資料上的成效，不代表真實世界的準確度",
+  "modes": {
+    "lottery": {
+      "label": "抽選",
+      "seeds": 5,
+      "methods": [
+        {
+          "name": "只用規則",
+          "precision": 1.0,
+          "recall": 0.59,
+          "f1": 0.7409,
+          "min_precision": 1.0,
+          "min_recall": 0.5,
+          "min_f1": 0.6667
+        },
+        {
+          "name": "只用孤立森林",
+          "precision": 0.4565,
+          "recall": 0.45,
+          "f1": 0.4521,
+          "min_precision": 0.381,
+          "min_recall": 0.4,
+          "min_f1": 0.3902
+        },
+        {
+          "name": "只用關係圖",
+          "precision": 0.6176,
+          "recall": 0.97,
+          "f1": 0.7546,
+          "min_precision": 0.6,
+          "min_recall": 0.9,
+          "min_f1": 0.72
+        },
+        {
+          "name": "三者合成",
+          "precision": 1.0,
+          "recall": 0.97,
+          "f1": 0.9843,
+          "min_precision": 1.0,
+          "min_recall": 0.9,
+          "min_f1": 0.9474
+        }
+      ],
+      "falsePositiveGroups": {
+        "club": {
+          "total": 10,
+          "high": 0,
+          "medium": 0
+        },
+        "friends": {
+          "total": 6,
+          "high": 0,
+          "medium": 0
+        },
+        "company": {
+          "total": 12,
+          "high": 0,
+          "medium": 12
+        },
+        "solo": {
+          "total": 6,
+          "high": 0,
+          "medium": 0
+        },
+        "normal": {
+          "total": 166,
+          "high": 0,
+          "medium": 0
+        }
+      }
+    },
+    "batch": {
+      "label": "分批搶購",
+      "seeds": 5,
+      "methods": [
+        {
+          "name": "只用規則",
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "min_precision": 0.0,
+          "min_recall": 0.0,
+          "min_f1": 0.0
+        },
+        {
+          "name": "只用孤立森林",
+          "precision": 0.3722,
+          "recall": 0.4,
+          "f1": 0.3834,
+          "min_precision": 0.32,
+          "min_recall": 0.35,
+          "min_f1": 0.3556
+        },
+        {
+          "name": "只用關係圖",
+          "precision": 1.0,
+          "recall": 0.98,
+          "f1": 0.9895,
+          "min_precision": 1.0,
+          "min_recall": 0.9,
+          "min_f1": 0.9474
+        },
+        {
+          "name": "三者合成",
+          "precision": 1.0,
+          "recall": 0.98,
+          "f1": 0.9895,
+          "min_precision": 1.0,
+          "min_recall": 0.9,
+          "min_f1": 0.9474
+        }
+      ],
+      "falsePositiveGroups": {
+        "club": {
+          "total": 10,
+          "high": 0,
+          "medium": 0
+        },
+        "friends": {
+          "total": 6,
+          "high": 0,
+          "medium": 0
+        },
+        "company": {
+          "total": 12,
+          "high": 0,
+          "medium": 2
+        },
+        "solo": {
+          "total": 6,
+          "high": 0,
+          "medium": 0
+        },
+        "normal": {
+          "total": 166,
+          "high": 0,
+          "medium": 0
+        }
+      }
+    }
+  }
+}

@@ -4,6 +4,7 @@
   python -m fairticket_ai.evaluate                 # 模擬情境離線重播（預設 200 正常＋20 人頭）
   python -m fairticket_ai.evaluate --seeds 10      # 換 10 組隨機種子，報告平均與最差
   python -m fairticket_ai.evaluate --chain         # 讀本機鏈上的活動 #1，對照 sim-truth
+  python -m fairticket_ai.evaluate --mode both --seeds 5 --json ../web/src/data/ai-eval.json   # 輸出給後台「模型評估」圖表
 """
 from __future__ import annotations
 
@@ -54,8 +55,9 @@ def print_table(results: dict) -> None:
         print(f"{name:<10}{m['precision']:>9.2%}{m['recall']:>9.2%}{m['f1']:>9.2%}{m['flagged']:>8d}")
 
 
-def run_offline(seeds: int, mode: str = "lottery") -> None:
+def run_offline(seeds: int, mode: str = "lottery") -> dict:
     all_results = []
+    fp_first: dict = {}
     label = "分批搶購" if mode == "batch" else "抽選"
     print(f"══ 售票方式：{label} ══")
     for k in range(seeds):
@@ -69,7 +71,8 @@ def run_offline(seeds: int, mode: str = "lottery") -> None:
         if k == 0:
             print("── 預設情境（seed=42）：200 位正常用戶（含社團、朋友、公司福委會、熱血單人粉絲）＋1 個 20 人集團 ──")
             print_table(res)
-            print("\n容易誤判群體：", json.dumps(false_positive_groups(s, data.roles), ensure_ascii=False))
+            fp_first = false_positive_groups(s, data.roles)
+            print("\n容易誤判群體：", json.dumps(fp_first, ensure_ascii=False))
     if seeds > 1:
         print(f"\n── {seeds} 組隨機情境的平均（最差） ──")
         print(f"{'方法':<10}{'精確率':>14}{'召回率':>14}{'F1':>14}")
@@ -79,6 +82,12 @@ def run_offline(seeds: int, mode: str = "lottery") -> None:
             f1 = [r[name]["f1"] for r in all_results]
             print(f"{name:<10}{np.mean(p):>8.1%}({min(p):.0%}){np.mean(rc):>8.1%}({min(rc):.0%}){np.mean(f1):>8.1%}({min(f1):.0%})")
     print("\n注意：以上為模擬資料上的成效，不代表真實世界的準確度。")
+    methods = []
+    for name in all_results[0]:
+        col = {k: [r[name][k] for r in all_results] for k in ("precision", "recall", "f1")}
+        methods.append({"name": name, **{k: round(float(np.mean(v)), 4) for k, v in col.items()},
+                        **{f"min_{k}": round(float(min(v)), 4) for k, v in col.items()}})
+    return {"label": label, "seeds": seeds, "methods": methods, "falsePositiveGroups": fp_first}
 
 
 def run_chain() -> None:
@@ -101,13 +110,24 @@ def main() -> None:
     ap.add_argument("--seeds", type=int, default=1)
     ap.add_argument("--chain", action="store_true")
     ap.add_argument("--mode", choices=["lottery", "batch", "both"], default="lottery", help="模擬的售票方式")
+    ap.add_argument("--json", help="把結果寫成 JSON（供後台圖表使用）")
     args = ap.parse_args()
     if args.chain:
         run_chain()
     else:
+        out = {}
         for m in (["lottery", "batch"] if args.mode == "both" else [args.mode]):
-            run_offline(args.seeds, m)
+            out[m] = run_offline(args.seeds, m)
             print()
+        if args.json:
+            from datetime import date
+            from pathlib import Path
+            doc = {"generated": date.today().isoformat(),
+                   "scenario": "每組情境 200 位正常用戶（含社團、朋友、公司福委會、熱血單人粉絲）＋1 個 20 人集團",
+                   "note": "模擬資料上的成效，不代表真實世界的準確度", "modes": out}
+            Path(args.json).parent.mkdir(parents=True, exist_ok=True)
+            Path(args.json).write_text(json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
+            print(f"已寫入 {args.json}")
 
 
 if __name__ == "__main__":

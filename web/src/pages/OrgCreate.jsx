@@ -52,7 +52,7 @@ function Form() {
   const nav = useNavigate();
   const now = useMemo(() => chainNow(), [chainNow]);
   const timeDefaults = (t) => ({
-    regStart: toInput(t + 120), regEnd: toInput(t + 86400), revealDeadline: toInput(t + 86400 + 3600), startTime: toInput(t + 8 * 86400),
+    regStart: toInput(t), regEnd: toInput(t + 86400), // 抽選：建立後立即開放登記 revealDeadline: toInput(t + 86400 + 3600), startTime: toInput(t + 8 * 86400),
     saleStart: toInput(t + 600), saleEnd: toInput(t + 3 * 86400), batchStartTime: toInput(t + 8 * 86400),
   });
   const [mode, setMode] = useState("lottery");
@@ -112,6 +112,13 @@ function Form() {
       return notify("error", "票價格式不正確");
     }
     if (!(p.maxPerPerson >= 1 && p.maxPerPerson <= 10)) return notify("error", "每人限購請填 1–10 張");
+    // 合約只回「資料有誤」，這裡先把合約會擋的情況講清楚
+    const chainT = chainNow();
+    if (p.regEnd <= chainT) {
+      return notify("error", `${isBatch ? "停售" : "登記截止"}時間已經過了：鏈上目前時間是 ${toInput(chainT).replace("T", " ")}${isLocal ? "（本機鏈被快轉過）" : ""}。請按「重設為建議時間」。`, 9000);
+    }
+    if (!(p.royaltyBps >= 0 && p.royaltyBps <= 1000)) return notify("error", "轉讓抽成請填 0–10%");
+    if (isBatch && !(p.batchSecs >= 1 && p.batchSecs <= 3600)) return notify("error", "每批間隔請填 1–3600 秒");
     if (chainZones.some((z) => !(z.supply > 0))) return notify("error", "每個票區的張數都要大於 0");
     if (zones.some((z) => !z.name.trim())) return notify("error", "請填寫每個票區的名稱");
     if (zones.some((z) => z.obstructed && !(z.note || "").trim())) return notify("error", "視線受限的票區請說明哪裡被擋");
@@ -204,6 +211,15 @@ function Form() {
             <p className="hint">{zones.length > 1 ? "多個票區：粉絲登記時填第一、第二志願，開獎時依抽選順序配位（第一志願滿了改配第二志願），配到較便宜的票區會退差額。" : "只有一個票區：粉絲直接登記抽選。"}</p>
           )}
           <hr />
+          <div className="time-head">
+            <span>
+              鏈上目前時間 <b>{toInput(chainNow()).replace("T", " ")}</b>
+              {isLocal && <span className="muted">（本機 demo 鏈按過快轉，請以這個時間為準）</span>}
+            </span>
+            <button type="button" className="btn small ghost" onClick={() => { setF((s) => ({ ...s, ...timeDefaults(chainNow()) })); setTimesTouched(false); }}>
+              重設為建議時間
+            </button>
+          </div>
           {isBatch ? (
             <>
           <div className="grid2">
@@ -222,7 +238,8 @@ function Form() {
           ) : (
             <>
           <div className="grid2">
-            <div className="field"><label>登記開始</label><input type="datetime-local" value={f.regStart} onChange={set("regStart")} /></div>
+            <div className="field"><label>登記開始</label><input type="datetime-local" value={f.regStart} onChange={set("regStart")} />
+              <div className="hint">預設為建立後立即開放。</div></div>
             <div className="field"><label>登記截止</label><input type="datetime-local" value={f.regEnd} onChange={set("regEnd")} /></div>
             <div className="field"><label>開獎期限</label><input type="datetime-local" value={f.revealDeadline} onChange={set("revealDeadline")} />
               <div className="hint">截止後須在期限內上傳種子開獎，逾期活動自動取消、全額退款。</div></div>
@@ -248,7 +265,6 @@ function Form() {
           <input type="checkbox" checked={f.onePerHolder} onChange={set("onePerHolder")} />
           <span>一人一張入場：同一位持票人只能用一張票入場，多買的票必須在活動前分給朋友（防止多買的入場碼被轉賣）</span>
         </label>
-        {isLocal && <p className="hint">本機鏈的時間已快轉，以上預設值依鏈上時間計算。</p>}
         <p className="hint">{isBatch ? "開賣後" : "登記開始後"}，票價、張數與規則都不能再修改。</p>
       </div>
 

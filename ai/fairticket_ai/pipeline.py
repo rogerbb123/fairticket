@@ -69,5 +69,11 @@ def graph_view(g: nx.Graph, s: pd.DataFrame, min_cluster: int = 2) -> dict:
                               "riskScore": int(r["risk_score"]), "level": r["level"]})
             else:
                 nodes.append({"id": w, "type": "funder", "clusterId": int(by_wallet.loc[members[0], "cluster_id"])})
-    edges = [{"source": u, "target": v, "kind": d.get("kind", "funding")} for u, v, d in g.edges(data=True) if u in keep and v in keep]
+    edges = []
+    for u, v, d in g.edges(data=True):
+        if u not in keep or v not in keep:
+            continue
+        src = d.get("src", u)
+        edges.append({"source": src, "target": v if src == u else u, "kind": d.get("kind", "funding"),
+                      "count": int(d.get("weight", 1)), "amount": round(int(d.get("amount_wei", 0)) / 1e18, 6)})
     return {"nodes": nodes, "edges": edges}

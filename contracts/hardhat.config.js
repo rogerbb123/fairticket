@@ -21,6 +21,13 @@ module.exports = {
       chainId: Number(ME_EVM_CHAIN_ID || 400),
       accounts: DEPLOYER_KEY ? [DEPLOYER_KEY] : [],
     },
+    // 同一條 ME 測試網，另一份合約給「體驗模式」（模擬身分）用；部署結果寫到 deployments/metestnetdemo.json，
+    // 與真實模式（metestnet，只認真的 ME ID）完全分開，體驗用的模擬身分無法在真實活動登記
+    metestnetdemo: {
+      url: ME_EVM_RPC_URL || "http://118.175.0.249:8545",
+      chainId: Number(ME_EVM_CHAIN_ID || 400),
+      accounts: DEPLOYER_KEY ? [DEPLOYER_KEY] : [],
+    },
   },
   mocha: { timeout: 120000 },
 };

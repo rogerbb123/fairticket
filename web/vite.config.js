@@ -26,7 +26,9 @@ export default defineConfig({
   },
   server: {
     port: 5173,
-    host: true,
+    // 預設只聽本機。只有 npm run dev:phone（手機要連進來）才對區網開放；
+    // 注意：在學校／公司這類「公開 IP」的網路上，對區網開放＝對整個網際網路開放，請只在手機熱點或家裡網路使用
+    host: https ? true : "127.0.0.1",
     // 開發時前端只連這一個網址：/pass、/ai 轉發到兩個後端服務（手機不需要另外連 8787、8100，也沒有跨網域問題）
     proxy: {
       "/pass": { target: `http://127.0.0.1:${PASS}`, rewrite: (p) => p.replace(/^\/pass/, "") },
