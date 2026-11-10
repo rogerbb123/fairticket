@@ -1,0 +1,51 @@
+"""紅隊評估（2026-11-10）：偵測邏輯沒有預期到的黃牛手法。
+
+這裡不要求「抓得到」——多數手法在鏈上本來就無法和正常人區分（見 redteam.py 說明），
+要求的是：①不因為黃牛換了手法就大量誤判正常人 ②已知的集團手法維持成效 ③資金回收的集團至少進中風險名單。
+"""
+import pytest
+
+from fairticket_ai.features import build_features
+from fairticket_ai.models import HIGH, MEDIUM, score
+from fairticket_ai.redteam import PROFILES, generate_redteam, replay
+
+
+def _scored(profile: str, mode: str, seed: int = 42):
+    data = replay(generate_redteam(profile, seed=seed, mode=mode), seed=7)
+    feats, _ = build_features(data)
+    s = score(feats)
+    s["truth"] = s["wallet"].map(data.truth).astype(bool)
+    s["role"] = s["wallet"].map(data.roles)
+    return s
+
+
+@pytest.mark.parametrize("mode", ["lottery", "batch"])
+@pytest.mark.parametrize("profile", PROFILES)
+def test_no_normal_user_flagged_high(profile, mode):
+    """包含「社員活動後把錢還給幹部」這種和資金回收長得一樣的正常行為"""
+    s = _scored(profile, mode)
+    assert not ((~s["truth"]) & (s["risk_score"] >= HIGH)).any()
+
+
+@pytest.mark.parametrize("mode", ["lottery", "batch"])
+def test_known_ring_still_caught(mode):
+    s = _scored("baseline", mode)
+    ring = s[s["truth"]]
+    assert (ring["risk_score"] >= HIGH).mean() >= 0.8
+
+
+@pytest.mark.parametrize("mode", ["lottery", "batch"])
+def test_sweep_ring_reaches_review_list(mode):
+    """把錢回收到同一個錢包的集團：不判高風險（社員還錢長得一樣），但多數要進中風險名單給主辦方看"""
+    s = _scored("sweep_ring", mode)
+    ring = s[s["truth"]]
+    assert (ring["risk_score"] >= MEDIUM).mean() >= 0.6
+
+
+def test_individual_never_high_without_group():
+    """把票 0 元轉給別人：和「沒空去、送朋友」在鏈上一模一樣，個人最高只到中風險"""
+    s = _scored("offchain_mules", "lottery")
+    solo = s[s["cluster_size"] < 3]
+    assert (solo["risk_score"] < HIGH).all()
+    # 特徵確實看到了轉讓（分析當下還沒轉出的人頭除外）
+    assert s.loc[s["truth"] & s["acquired"], "gave_away_all"].mean() >= 0.5

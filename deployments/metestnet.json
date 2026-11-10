@@ -1,0 +1,10 @@
+{
+  "network": "metestnet",
+  "chainId": 400,
+  "address": "0xC9A5B0F5dC22563629eCA11E931F0f82ee72673A",
+  "sales": "0xB5794585faf665e0FAee4d0D6449925e7caFEe9E",
+  "deployBlock": 5242243,
+  "passSigner": "0xb7E0d82098BAEdB0281b6f842AB0a4D2087fE6b2",
+  "admin": "0x219920cefB4E3f39c0a784847F926dDB59756Cc6",
+  "deploymentId": "400:0xc9a5b0f5dc22563629eca11e931f0f82ee72673a:b7083ada"
+}

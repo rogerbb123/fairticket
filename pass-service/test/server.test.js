@@ -1,0 +1,336 @@
+// 身分驗證服務測試：node --test
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { Wallet, ZeroAddress, verifyMessage, getBytes } = require("ethers");
+const { createApp, metaMessage, rpcAllowed } = require("../src/app");
+const { mockIdentity } = require("../src/identity");
+const { memoryStore } = require("../src/store");
+const { passHash, computeNullifier, saltToBytes32, passAuthMessage } = require("../src/signing");
+const contractsSigning = require("../../contracts/lib/signing");
+
+const CONTRACT = "0x5FbDB2315678afecb367f032d93F642f64180aa3";
+const organizer = Wallet.createRandom();
+const signerKey = Wallet.createRandom().privateKey;
+const fan = Wallet.createRandom();
+const sameMeIdOther = Wallet.createRandom();
+const noMeId = Wallet.createRandom();
+const noKyc = Wallet.createRandom();
+const wheel = Wallet.createRandom();
+const GATES = new Set(); // 測試用：活動 1 的驗票人員
+
+function setup({ now, relayer } = {}) {
+  const identities = {
+    [fan.address.toLowerCase()]: { did: "did:me:alice", hasMeId: true, kyc: true },
+    [sameMeIdOther.address.toLowerCase()]: { did: "did:me:alice", hasMeId: true, kyc: true },
+    [noMeId.address.toLowerCase()]: { did: null, hasMeId: false, kyc: false },
+    [noKyc.address.toLowerCase()]: { did: "did:me:bob", hasMeId: true, kyc: false },
+    [wheel.address.toLowerCase()]: { did: "did:me:wheel", hasMeId: true, kyc: true, accessible: true },
+  };
+  const store = memoryStore({ 1: { title: "迎新晚會", description: "", venue: "", organizer_name: "", poster_url: "" } });
+  const logs = [];
+  const chain = {
+    chainId: async () => 31337,
+    latestBlock: async () => ({ number: 10, timestamp: 1000 }),
+    getOrganizer: async (id) => (id === 1 || id === 2 ? organizer.address : ZeroAddress),
+    isGate: async (id, w) => id === 1 && GATES.has(w.toLowerCase()),
+    findRevocation: async (id, tokenId) => (id === 1 && tokenId === 7 ? { wallet: fan.address, reasonCode: 2 } : null),
+    rpc: async (body) => ({ jsonrpc: "2.0", id: body.id, result: "0x1" }),
+  };
+  const cfg = { corsOrigins: ["*"], passSignerKey: signerKey, secretSalt: "test-salt", contractAddress: CONTRACT };
+  const app = createApp({ cfg, identity: mockIdentity({ identities, defaultKyc: false }), store, chain, relayer, now, chainNow: now ? async () => now() : undefined, log: { info: (m) => logs.push(m), warn: (m) => logs.push(m) } });
+  return { app, store, logs };
+}
+
+async function withServer(app, fn) {
+  const server = app.listen(0);
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    return await fn(base);
+  } finally {
+    server.close();
+  }
+}
+
+const post = (base, path, body, headers = {}) =>
+  fetch(base + path, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
+
+/** 以錢包本人的簽章申請通行證；t 是服務端的「現在」（測試注入的 now） */
+async function passAuthOf(w, t = Math.floor(Date.now() / 1000)) {
+  const until = t + 1800;
+  return { until, sig: await w.signMessage(passAuthMessage(w.address, until)) };
+}
+const passPost = async (base, w, eventId, extra = {}, t) =>
+  post(base, "/v1/pass", { address: w.address, eventId, ...extra, auth: await passAuthOf(w, t) });
+
+test("簽章格式與合約端（contracts/lib/signing.js）一致", () => {
+  const fields = { wallet: fan.address, nullifier: "0x" + "ab".repeat(32), eventId: 3, expiry: 1234, chainId: 400, contract: CONTRACT };
+  assert.equal(passHash(fields), contractsSigning.passHash(fields));
+  const salt = saltToBytes32("s");
+  assert.equal(computeNullifier(salt, "did:me:x", 3), contractsSigning.computeNullifier(salt, "did:me:x", 3));
+});
+
+test("ID-1、ID-3：簽發通行證，內容可由簽章者還原", async () => {
+  const { app } = setup({ now: () => 5000 });
+  await withServer(app, async (base) => {
+    const res = await passPost(base, fan, 1, {}, 5000);
+    assert.equal(res.status, 200);
+    const { nullifier, expiry, pass } = await res.json();
+    assert.equal(expiry, 5600); // ID-4：10 分鐘
+    const hash = passHash({ wallet: fan.address, nullifier, eventId: 1, expiry, chainId: 31337, contract: CONTRACT });
+    assert.equal(verifyMessage(getBytes(hash), pass), new Wallet(signerKey).address);
+  });
+});
+
+test("ID-2：同人同場代號相同（換錢包也一樣）、不同場不同", async () => {
+  const { app } = setup();
+  await withServer(app, async (base) => {
+    const a1 = await (await passPost(base, fan, 1)).json();
+    const a1b = await (await passPost(base, sameMeIdOther, 1)).json();
+    const a2 = await (await passPost(base, fan, 2)).json();
+    assert.equal(a1.nullifier, a1b.nullifier);
+    assert.notEqual(a1.nullifier, a2.nullifier);
+  });
+});
+
+test("ID-1：未綁定 ME ID、未完成 KYC、活動不存在、格式錯誤時不簽發", async () => {
+  const { app } = setup();
+  await withServer(app, async (base) => {
+    let r = await passPost(base, noMeId, 1);
+    assert.equal(r.status, 403);
+    assert.equal((await r.json()).error.code, "NO_ME_ID");
+    r = await passPost(base, noKyc, 1);
+    assert.equal((await r.json()).error.code, "KYC_INCOMPLETE");
+    r = await passPost(base, fan, 99);
+    assert.equal(r.status, 404);
+    r = await post(base, "/v1/pass", { address: "0x123", eventId: 1 });
+    assert.equal(r.status, 400);
+  });
+});
+
+test("12.3：同一地址 1 分鐘內超過 5 次即限流", async () => {
+  const { app } = setup();
+  await withServer(app, async (base) => {
+    const w = Wallet.createRandom();
+    const codes = [];
+    for (let i = 0; i < 6; i++) codes.push((await passPost(base, w, 1)).status);
+    assert.equal(codes[5], 429);
+  });
+});
+
+test("申請通行證要錢包本人簽章：別人不能用你的地址申請、也不能把你的限流次數用完", async () => {
+  const { app } = setup();
+  await withServer(app, async (base) => {
+    const attacker = Wallet.createRandom();
+    // 沒附簽章、簽章不是本人、期限過長或已過期 → 一律拒絕
+    const bad = [
+      undefined,
+      await passAuthOf(attacker),
+      { ...(await passAuthOf(fan)), until: Math.floor(Date.now() / 1000) + 7200 },
+      await passAuthOf(fan, Math.floor(Date.now() / 1000) - 3600),
+    ];
+    for (const auth of bad) {
+      const r = await post(base, "/v1/pass", { address: fan.address, eventId: 1, auth });
+      assert.equal(r.status, 401);
+      assert.equal((await r.json()).error.code, "AUTH_INVALID");
+    }
+    // 攻擊者狂送 10 次假申請後，本人仍然拿得到通行證
+    for (let i = 0; i < 10; i++) await post(base, "/v1/pass", { address: fan.address, eventId: 1, auth: await passAuthOf(attacker) });
+    assert.equal((await passPost(base, fan, 1)).status, 200);
+  });
+});
+
+test("ID-5：日誌與資料庫只見匿名代號前 8 碼，不含 ME ID", async () => {
+  const { app, store, logs } = setup();
+  await withServer(app, async (base) => {
+    const { nullifier } = await (await passPost(base, fan, 1)).json();
+    const all = JSON.stringify([logs, store.passRequests]);
+    assert.ok(!all.includes("did:me:alice"));
+    assert.ok(!all.includes(nullifier));
+    assert.ok(all.includes(nullifier.slice(0, 10)));
+  });
+});
+
+test("RPC 轉發：只允許讀取與已簽好的交易", async () => {
+  assert.ok(rpcAllowed("eth_call"));
+  assert.ok(rpcAllowed("eth_sendRawTransaction"));
+  for (const m of ["eth_sendTransaction", "eth_sign", "evm_increaseTime", "hardhat_setBalance", "personal_sign"]) assert.ok(!rpcAllowed(m), m);
+  const { app } = setup();
+  await withServer(app, async (base) => {
+    const ok = await post(base, "/v1/rpc", { jsonrpc: "2.0", id: 1, method: "eth_blockNumber", params: [] });
+    assert.equal((await ok.json()).result, "0x1");
+    const blocked = await post(base, "/v1/rpc", { jsonrpc: "2.0", id: 1, method: "evm_increaseTime", params: [100] });
+    assert.equal(blocked.status, 403);
+  });
+});
+
+test("EV-4：只有主辦方簽章才能更新活動資訊，任何人可讀", async () => {
+  const now = () => 7000;
+  const { app } = setup({ now });
+  await withServer(app, async (base) => {
+    const meta = { title: "新活動", description: "介紹", venue: "禮堂", organizer_name: "系學會", poster_url: "" };
+    const put = async (wallet) => {
+      const sig = await wallet.signMessage(metaMessage(2, 7000, meta));
+      return fetch(`${base}/v1/events/2`, {
+        method: "PUT",
+        headers: { "content-type": "application/json", "x-ft-address": wallet.address, "x-ft-timestamp": "7000", "x-ft-signature": sig },
+        body: JSON.stringify({ meta }),
+      });
+    };
+    assert.equal((await put(fan)).status, 403);
+    assert.equal((await put(organizer)).status, 200);
+    const got = await (await fetch(`${base}/v1/events/2`)).json();
+    assert.equal(got.title, "新活動");
+  });
+});
+
+test("活動資訊可帶票區名稱與購票須知；格式錯誤一律拒絕", async () => {
+  const now = () => 7000;
+  const { app } = setup({ now });
+  await withServer(app, async (base) => {
+    const put = async (meta) => {
+      const sig = await organizer.signMessage(metaMessage(2, 7000, meta));
+      return fetch(`${base}/v1/events/2`, {
+        method: "PUT",
+        headers: { "content-type": "application/json", "x-ft-address": organizer.address, "x-ft-timestamp": "7000", "x-ft-signature": sig },
+        body: JSON.stringify({ meta }),
+      });
+    };
+    const ok = { title: "演唱會", zones: [{ name: "搖滾區", color: "#ff3d8b" }, { name: "看台區", color: "", obstructed: true, note: "部分座位被音控台遮擋" }], notice: "每人限購 4 張" };
+    assert.equal((await put(ok)).status, 200);
+    const got = await (await fetch(`${base}/v1/events/2`)).json();
+    assert.deepEqual(got.zones.map((z) => z.name), ["搖滾區", "看台區"]);
+    assert.equal(got.notice, "每人限購 4 張");
+    assert.deepEqual(got.zones[1], { name: "看台區", color: "", obstructed: true, note: "部分座位被音控台遮擋" });
+    assert.equal(got.zones[0].obstructed, undefined);
+    assert.equal((await put({ title: "x", zones: [{ name: "A", obstructed: true, note: "x".repeat(81) }] })).status, 400);
+    assert.equal((await put({ title: "x", zones: [{ name: "", color: "#000000" }] })).status, 400);
+    assert.equal((await put({ title: "x", zones: [{ name: "A", color: "red" }] })).status, 400);
+    assert.equal((await put({ title: "x", zones: Array.from({ length: 17 }, () => ({ name: "A" })) })).status, 400);
+  });
+});
+
+test("CK-5：驗票手機備份待補送清單，只接受該場驗票人員的簽章", async () => {
+  const { gateMessage } = require("../src/app");
+  const gate = Wallet.createRandom();
+  const now = () => 9000;
+  const { app, store } = setup({ now });
+  GATES.add(gate.address.toLowerCase());
+  await withServer(app, async (base) => {
+    const send = async (wallet, body = { deviceId: "dev-1", pending: [{ tokenId: 3, scannedAt: 123 }] }) => {
+      const sig = await wallet.signMessage(gateMessage(1, 9000));
+      return fetch(`${base}/v1/gate/1/session`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-ft-address": wallet.address, "x-ft-timestamp": "9000", "x-ft-signature": sig },
+        body: JSON.stringify(body),
+      });
+    };
+    assert.equal((await send(fan)).status, 403);
+    assert.equal((await send(gate)).status, 200);
+    assert.equal(store.gateSessions.size, 1);
+    assert.equal((await send(gate, { deviceId: "x", pending: [{ tokenId: "abc" }] })).status, 400);
+  });
+  GATES.clear();
+});
+
+test("申訴：只有被取消票券的持票人能申訴；主辦方看得到內容並回覆；公開只有件數", async () => {
+  const { appealMessage, replyMessage, organizerAppealsMessage, myAppealsMessage } = require("../src/app");
+  const now = () => 8000;
+  const { app } = setup({ now });
+  const headers = async (wallet, msg) => ({ "x-ft-address": wallet.address, "x-ft-timestamp": "8000", "x-ft-signature": await wallet.signMessage(msg) });
+  await withServer(app, async (base) => {
+    const text = "我是本人，沒有轉賣，請重新審查";
+    // 不是被取消的持票人 → 拒絕
+    let r = await post(base, "/v1/appeals/1/7", { message: text }, await headers(noKyc, appealMessage(1, 7, 8000, text)));
+    assert.equal(r.status, 403);
+    // 這張票沒有被取消 → 拒絕
+    r = await post(base, "/v1/appeals/1/8", { message: text }, await headers(fan, appealMessage(1, 8, 8000, text)));
+    assert.equal(r.status, 403);
+    // 簽章內容不符 → 拒絕
+    r = await post(base, "/v1/appeals/1/7", { message: text }, await headers(fan, appealMessage(1, 7, 8000, "別的內容")));
+    assert.equal(r.status, 401);
+    r = await post(base, "/v1/appeals/1/7", { message: text }, await headers(fan, appealMessage(1, 7, 8000, text)));
+    assert.equal(r.status, 200);
+    // 公開統計
+    assert.deepEqual(await (await fetch(`${base}/v1/appeals/1/stats`)).json(), { total: 1, replied: 0 });
+    // 非主辦方看不到內容
+    r = await fetch(`${base}/v1/appeals/1`, { headers: await headers(fan, organizerAppealsMessage(1, 8000)) });
+    assert.equal(r.status, 403);
+    r = await fetch(`${base}/v1/appeals/1`, { headers: await headers(organizer, organizerAppealsMessage(1, 8000)) });
+    const list = (await r.json()).appeals;
+    assert.equal(list.length, 1);
+    assert.equal(list[0].message, text);
+    assert.equal(list[0].reason_code, 2);
+    // 主辦方回覆 → 持票人看得到；回覆後不能再改申訴
+    const reply = "已重新審查，確認為誤判，已私訊補償方式";
+    r = await post(base, "/v1/appeals/1/7/reply", { reply }, await headers(organizer, replyMessage(1, 7, 8000, reply)));
+    assert.equal(r.status, 200);
+    r = await post(base, "/v1/appeals/mine", {}, await headers(fan, myAppealsMessage(8000)));
+    const mine = (await r.json()).appeals;
+    assert.equal(mine[0].reply, reply);
+    assert.equal(mine[0].status, "replied");
+    r = await post(base, "/v1/appeals/1/7", { message: "再補充" }, await headers(fan, appealMessage(1, 7, 8000, "再補充")));
+    assert.equal(r.status, 409);
+  });
+});
+
+test("無障礙資格通行證：只發給有資格的人，格式與合約端一致", async () => {
+  const { accessPassHash } = require("../src/signing");
+  const fields = { wallet: fan.address, nullifier: "0x" + "cd".repeat(32), eventId: 4, expiry: 99, chainId: 400, contract: CONTRACT };
+  assert.equal(accessPassHash(fields), contractsSigning.accessPassHash(fields));
+  assert.notEqual(accessPassHash(fields), passHash(fields)); // 兩種通行證不能互用
+  const { app } = setup({ now: () => 1000 });
+  await withServer(app, async (base) => {
+    const denied = await passPost(base, fan, 1, { access: true }, 1000);
+    assert.equal(denied.status, 403);
+    assert.equal((await denied.json()).error.code, "NOT_ACCESSIBLE");
+    const ok = await passPost(base, wheel, 1, { access: true }, 1000);
+    assert.equal(ok.status, 200);
+    const p = await ok.json();
+    const signer = verifyMessage(getBytes(accessPassHash({ wallet: wheel.address, nullifier: p.nullifier, eventId: 1, expiry: p.expiry, chainId: 31337, contract: CONTRACT })), p.pass);
+    assert.equal(signer, new Wallet(signerKey).address);
+    const idn = await (await fetch(`${base}/v1/identity/${wheel.address}`)).json();
+    assert.equal(idn.accessible, true);
+  });
+});
+
+test("手續費代付：只代送格式正確、簽章有效、期限合理的操作；合約會拒絕的不送", async () => {
+  const relaySigning = require("../../contracts/lib/relay");
+  const sent = [];
+  const relayer = {
+    execute: async (action) => {
+      if (action.kind === 3) throw Object.assign(new Error("NotHolder"), { code: "RELAY_REJECTED", revert: "NotHolder" });
+      sent.push(action);
+      return { txHash: "0xabc", block: 11 };
+    },
+  };
+  const { app } = setup({ now: () => 1000, relayer });
+  const sign = async (wallet, kind, params) => {
+    const action = relaySigning.makeAction(kind, { nonce: 0, deadline: 1000 + 600, ...params });
+    const sig = await relaySigning.signAction(wallet, { chainId: 31337, contract: CONTRACT }, action);
+    const json = Object.fromEntries(Object.entries(action).map(([k, v]) => [k, typeof v === "bigint" ? v.toString() : v]));
+    return { action: json, sig };
+  };
+  await withServer(app, async (base) => {
+    const cfg = await (await fetch(`${base}/v1/config`)).json();
+    assert.equal(cfg.relay, true);
+    let r = await post(base, "/v1/relay", await sign(fan, relaySigning.KIND.withdraw, {}));
+    assert.equal(r.status, 200);
+    assert.equal(sent.length, 1);
+    // 合約會拒絕 → 不送、回報原因
+    r = await post(base, "/v1/relay", await sign(fan, relaySigning.KIND.release, { a: 5 }));
+    assert.equal(r.status, 400);
+    assert.equal((await r.json()).error.detail, "NotHolder");
+    // 期限超過 1 小時 → 拒絕
+    r = await post(base, "/v1/relay", await sign(fan, relaySigning.KIND.withdraw, { deadline: 1000 + 7200 }));
+    assert.equal(r.status, 401);
+    // 不支援的操作種類 → 拒絕
+    r = await post(base, "/v1/relay", await sign(fan, 9, {}));
+    assert.equal(r.status, 400);
+    assert.equal(sent.length, 1);
+  });
+  const { app: off } = setup({ now: () => 1000 });
+  await withServer(off, async (base) => {
+    const r = await post(base, "/v1/relay", await sign(fan, 7, {}));
+    assert.equal(r.status, 503);
+  });
+});

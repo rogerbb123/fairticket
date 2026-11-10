@@ -1,0 +1,200 @@
+import { formatEther } from "ethers";
+import { STATUS } from "./config";
+
+export const MODE = ["lottery", "batch"];
+export const ORDER_STATE = ["pending", "filled", "refunded"];
+
+export function normalizeEvent(id, info, effective) {
+  return {
+    id: Number(id),
+    organizer: info.organizer,
+    mode: MODE[Number(info.mode)] || "lottery",
+    maxPerPerson: Number(info.maxPerPerson),
+    royaltyBps: Number(info.royaltyBps),
+    transferLimit: Number(info.transferLimit),
+    onePerHolder: info.onePerHolder,
+    zoneCount: Number(info.zoneCount),
+    batchSecs: Number(info.batchSecs),
+    regStart: Number(info.regStart),
+    regEnd: Number(info.regEnd),
+    startTime: Number(info.startTime),
+    revealDeadline: Number(info.revealDeadline),
+    seedCommit: info.seedCommit,
+    drawBlock: Number(info.drawBlock),
+    randomness: info.randomness,
+    drawCursor: Number(info.drawCursor),
+    winners: Number(info.winners),
+    status: STATUS[Number(effective)],
+    refundUntil: Number(info.refundUntil),
+    refundFeeBps: Number(info.refundFeeBps),
+  };
+}
+
+/**
+ * 讀取一場活動。票區（zones）每區有 price、supply、issued（已配出座號）、left（剩餘）。
+ * 為了相容抽選的畫面：price = 第一個票區的價格、supply = 總張數。
+ */
+export async function loadEvent(contract, id) {
+  const [info, effective] = await contract.getEventInfo(id);
+  if (info.organizer === "0x0000000000000000000000000000000000000000") return null;
+  const ev = normalizeEvent(id, info, effective);
+  const zones = await contract.getZones(id);
+  ev.zones = zones.map((z, i) => ({ index: i, price: z.price, supply: Number(z.supply), issued: Number(z.issued), left: Number(z.supply) - Number(z.issued), accessible: z.accessible }));
+  ev.price = ev.zones[0]?.price ?? 0n;
+  ev.supply = ev.zones.reduce((s, z) => s + z.supply, 0);
+  ev.sold = ev.zones.reduce((s, z) => s + z.issued, 0);
+  if (ev.mode === "lottery") ev.entrants = Number(await contract.queueLength(id, 0));
+  else ev.orders = Number(await contract.ordersLength(id));
+  return ev;
+}
+
+export async function loadAllEvents(contract) {
+  const n = Number(await contract.nextEventId());
+  const ids = Array.from({ length: n - 1 }, (_, i) => i + 1);
+  return (await Promise.all(ids.map((id) => loadEvent(contract, id)))).filter(Boolean);
+}
+
+export async function loadTickets(contract) {
+  const n = Number(await contract.nextTokenId());
+  const out = [];
+  for (let from = 1; from < n; from += 500) {
+    const page = await contract.getTickets(from, from + 500);
+    for (const t of page) {
+      out.push({
+        tokenId: Number(t.tokenId),
+        eventId: Number(t.eventId),
+        owner: t.owner,
+        holder: t.holder,
+        used: t.used,
+        inPool: t.inPool,
+        refunded: t.refunded,
+        zone: Number(t.zone),
+        seat: Number(t.seat),
+        companion: t.companion,
+        offerTo: t.offerTo,
+        offerPrice: t.offerPrice,
+      });
+    }
+  }
+  return out;
+}
+
+/** 讀取某票區的登記／候補名單（抽選固定是票區 0），附上目前輪到的位置 head */
+export async function loadQueue(contract, eventId, zone = 0) {
+  const [len, head] = await Promise.all([contract.queueLength(eventId, zone), contract.queueHead(eventId, zone)]);
+  const out = [];
+  for (let off = 0; off < Number(len); off += 500) {
+    const page = await contract.getQueue(eventId, zone, off, 500);
+    page.forEach((e, i) => out.push({
+      position: off + i, zone, nullifier: e.nullifier, wallet: e.wallet, withdrawn: e.withdrawn, settled: e.settled,
+      pref1: Number(e.pref1), pref2: Number(e.pref2), assigned: Number(e.assigned),
+    }));
+  }
+  out.head = Number(head);
+  return out;
+}
+
+/** 候補排第幾位：從目前輪到的位置到自己之間，還在等待、而且想要同一個票區的人數 + 1（中籤者不算） */
+export function waitlistRank(queue, ev, position) {
+  const me = queue[position];
+  const wants = (e) => !me || e.pref1 === me.pref1 || e.pref2 === me.pref1 || e.pref1 === me.pref2;
+  let rank = 0;
+  for (let i = queue.head ?? 0; i <= position && i < queue.length; i++) {
+    const e = queue[i];
+    if (!e.withdrawn && !e.settled && e.assigned === 255 && wants(e)) rank++;
+  }
+  return rank;
+}
+
+/** 某錢包在分批搶購活動的訂單 */
+export async function loadMyOrders(contract, eventId, wallet) {
+  const list = await contract.ordersOf(eventId, wallet);
+  return list.map((o) => ({ zone: Number(o.zone), qty: Number(o.qty), batch: Number(o.batch), state: ORDER_STATE[Number(o.state)], nullifier: o.nullifier }));
+}
+
+/** 退票期是否開放中 */
+export const refundOpen = (ev, now) => ev.status === "Drawn" && ev.refundUntil > now && now < ev.startTime;
+
+// ── 顯示用 ──
+
+const ZONE_FALLBACK_COLORS = ["#ff3d8b", "#2d3bf0", "#f5c400", "#0f8a5f", "#7c3aed", "#ea580c"];
+
+/** 票區名稱與顏色：活動資訊（鏈下）沒有時用「A 區、B 區…」 */
+export function zoneInfo(meta, ev, zone) {
+  const m = meta?.zones?.[zone];
+  const name = m?.name || (ev && ev.zoneCount <= 1 ? "全區" : `${String.fromCharCode(65 + zone)} 區`);
+  return { name, color: m?.color || ZONE_FALLBACK_COLORS[zone % ZONE_FALLBACK_COLORS.length], obstructed: !!m?.obstructed, note: m?.note || "" };
+}
+
+/** 座位標籤，例如「搖滾區 012 號」 */
+export function seatLabel(meta, ev, t) {
+  if (!t?.seat) return zoneInfo(meta, ev, t?.zone || 0).name;
+  return `${zoneInfo(meta, ev, t.zone).name} ${String(t.seat).padStart(3, "0")} 號${t.companion ? "（陪同）" : ""}`;
+}
+
+/** 票價區間，例如「0.01 – 0.03 MEC」 */
+export function priceRange(ev) {
+  const ps = (ev.zones || []).map((z) => z.price);
+  if (!ps.length) return mec(ev.price || 0n);
+  const lo = ps.reduce((a, b) => (b < a ? b : a));
+  const hi = ps.reduce((a, b) => (b > a ? b : a));
+  return lo === hi ? mec(lo) : `${mec(lo).replace(" MEC", "")} – ${mec(hi)}`;
+}
+
+/** 票區剩餘狀態 */
+export function zoneStock(z) {
+  if (z.left <= 0) return { key: "soldout", label: "已售完", tone: "" };
+  if (z.left <= Math.max(3, Math.ceil(z.supply * 0.1))) return { key: "few", label: `剩 ${z.left} 張`, tone: "warn" };
+  return { key: "hot", label: "熱賣中", tone: "ok" };
+}
+
+/**
+ * 給粉絲看的售票狀態（取代合約的 Status 名稱）：
+ * 抽選：即將開放／登記中／等待開獎／開獎中／已開獎／已取消
+ * 搶購：即將開賣／販售中／已售完／已停售／已取消
+ */
+export function saleState(ev, now) {
+  if (ev.status === "Cancelled") return { key: "cancelled", label: "已取消", tone: "bad" };
+  if (ev.mode === "batch") {
+    if (now < ev.regStart) return { key: "upcoming", label: "即將開賣", tone: "" };
+    if (ev.sold >= ev.supply) return { key: "soldout", label: "已售完", tone: "warn" };
+    if (now < ev.regEnd) return { key: "selling", label: "販售中", tone: "brand" };
+    return { key: "ended", label: "已停售", tone: "" };
+  }
+  return null;
+}
+
+export const mec = (wei) => {
+  const s = formatEther(wei);
+  return `${s.includes(".") ? s.replace(/\.?0+$/, "") : s} MEC`;
+};
+
+export const short = (addr) => (addr ? `${addr.slice(0, 6)}…${addr.slice(-4)}` : "");
+
+export function fmtTime(unix) {
+  return new Date(unix * 1000).toLocaleString("zh-TW", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
+}
+
+export function fmtCountdown(sec) {
+  if (sec <= 0) return "時間到";
+  const d = Math.floor(sec / 86400);
+  const h = Math.floor((sec % 86400) / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = Math.floor(sec % 60);
+  if (d > 0) return `${d} 天 ${h} 小時`;
+  if (h > 0) return `${h} 小時 ${m} 分`;
+  return `${m} 分 ${s} 秒`;
+}
+
+/**
+ * 分段查詢合約事件。ME 測試網的 eth_getLogs 一次最多 10,000 個區塊，所以從部署區塊開始每 9,000 塊查一次。
+ * 用法：queryLogs(contract, contract.filters.Registered(id), cfg.deployBlock)
+ */
+export async function queryLogs(contract, filter, fromBlock = 0, step = 9000) {
+  const latest = await contract.runner.provider.getBlockNumber();
+  const out = [];
+  for (let start = Number(fromBlock) || 0; start <= latest; start += step) {
+    out.push(...(await contract.queryFilter(filter, start, Math.min(start + step - 1, latest))));
+  }
+  return out;
+}

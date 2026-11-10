@@ -1,0 +1,348 @@
+// G1 驗票掃描、G2 驗票結果（CK-2～CK-5）
+// 驗簽在手機本機完成、只讀鏈上狀態，2 秒內出結果；核銷交易在背景送出。
+// CK-5 離線模式：事先把這場的票券名單存在手機；離線時用名單驗證放行、排入「待補送」，恢復連線後用 checkInLate 補送。
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Html5Qrcode } from "html5-qrcode";
+import { useApp, useLoad } from "../lib/app";
+import { listEventMeta } from "../lib/api";
+import { loadAllEvents, loadTickets, queryLogs, seatLabel } from "../lib/chain";
+import { syncGateSession } from "../lib/api";
+import { decodeEntryCode, recoverEntryHolder, windowOf } from "../lib/signing";
+import { errorName } from "../lib/errors";
+import { ErrorBox, Loading, NeedAccount } from "../components/ui";
+
+export default function GateScan() {
+  return (
+    <div className="page">
+      <h1>驗票</h1>
+      <NeedAccount text="請先在右上角選擇驗票人員帳號">
+        <Content />
+      </NeedAccount>
+    </div>
+  );
+}
+
+function Content() {
+  const { contract, signer, address, cfg, chainNow } = useApp();
+  const [eventId, setEventId] = useState(null);
+  const [result, setResult] = useState(null);
+  const [log, setLog] = useState([]);
+  const [manual, setManual] = useState("");
+  const [camera, setCamera] = useState(false);
+  const [online, setOnline] = useState(navigator.onLine);
+  const [forceOffline, setForceOffline] = useState(false);
+  const [snapshot, setSnapshot] = useState(null); // { at, tickets: { [tokenId]: { owner, used, inPool } } }
+  const [pending, setPending] = useState([]);
+  const [syncing, setSyncing] = useState(false);
+  const seen = useRef(new Set());
+  const seenHolders = useRef(new Set()); // 一人一張入場：已放行的持票人（匿名代號）
+  const busy = useRef(false);
+  const pendingRef = useRef([]);
+  pendingRef.current = pending;
+  const offline = forceOffline || !online;
+  const store = useMemo(() => (eventId ? gateStore(cfg, eventId) : null), [cfg, eventId]);
+
+  // 載入這場活動的離線名單與待補送清單（存在手機）
+  useEffect(() => {
+    if (!store) return;
+    setSnapshot(store.get("snapshot"));
+    setPending(store.get("pending") || []);
+    seen.current = new Set(store.get("seen") || []);
+    seenHolders.current = new Set(store.get("seenHolders") || []);
+  }, [store]);
+
+  // 連線時每 60 秒更新票券名單
+  const refreshSnapshot = useCallback(async () => {
+    if (!store || offline) return;
+    try {
+      const all = await loadTickets(contract);
+      const tickets = {};
+      for (const t of all) if (t.eventId === eventId) tickets[t.tokenId] = { owner: t.owner, used: t.used, inPool: t.inPool, holder: t.holder, zone: t.zone, seat: t.seat, companion: t.companion };
+      const snap = { at: Date.now(), tickets };
+      store.set("snapshot", snap);
+      setSnapshot(snap);
+    } catch {
+      /* 網路不穩：沿用舊名單 */
+    }
+  }, [store, offline, contract, eventId]);
+  useEffect(() => {
+    refreshSnapshot();
+    const t = setInterval(refreshSnapshot, 60000);
+    return () => clearInterval(t);
+  }, [refreshSnapshot]);
+
+  const savePending = useCallback((list) => {
+    pendingRef.current = list;
+    setPending(list);
+    store?.set("pending", list);
+  }, [store]);
+
+  const { data, error, loading } = useLoad(async () => {
+    const [events, metas] = await Promise.all([loadAllEvents(contract), listEventMeta().catch(() => [])]);
+    const metaOf = Object.fromEntries(metas.map((m) => [Number(m.event_id), m]));
+    const mine = [];
+    for (const e of events) if (e.status === "Drawn" && (await contract.isGate(e.id, address))) mine.push({ ...e, meta: metaOf[e.id], title: metaOf[e.id]?.title });
+    return mine;
+  }, [address]);
+
+  const { data: count } = useLoad(async () => (eventId ? (await queryLogs(contract, contract.filters.CheckedIn(eventId), cfg.deployBlock)).length : 0), [eventId]);
+
+  useEffect(() => {
+    if (data?.length && !eventId) setEventId(data[0].id);
+  }, [data, eventId]);
+  const evObj = data?.find((e) => e.id === eventId) || null;
+  useEffect(() => {
+    const on = () => setOnline(true), off = () => setOnline(false);
+    window.addEventListener("online", on);
+    window.addEventListener("offline", off);
+    return () => { window.removeEventListener("online", on); window.removeEventListener("offline", off); };
+  }, []);
+
+  const verify = useCallback(async (text) => {
+    if (busy.current) return;
+    busy.current = true;
+    const t0 = performance.now();
+    const done = (ok, why, extra = {}) => {
+      const ms = Math.round(performance.now() - t0);
+      const r = { ok, why, ms, at: new Date().toLocaleTimeString("zh-TW", { hour12: false }), ...extra };
+      setResult(r);
+      setLog((l) => [r, ...l].slice(0, 20));
+      setTimeout(() => { setResult(null); busy.current = false; }, 2200);
+    };
+    try {
+      const code = decodeEntryCode(text);
+      if (!code) return done(false, "不是 FairTicket 入場碼");
+      if (code.chainId !== cfg.chainId) return done(false, "入場碼不屬於這個網路");
+      const nowWin = windowOf(chainNow());
+      if (Math.abs(code.window - nowWin) > 1) return done(false, "入場碼已過期（可能是截圖）", { tokenId: code.tokenId });
+      const { holder, why } = recoverEntryHolder(code, { chainId: cfg.chainId, contract: cfg.contract, now: chainNow() });
+      if (!holder) return done(false, why, { tokenId: Number(code.tokenId) });
+      const tokenId = Number(code.tokenId);
+      let t = null, owner = null;
+      if (!offline) {
+        try {
+          [t, owner] = await Promise.all([contract.tickets(code.tokenId), contract.ownerOf(code.tokenId).catch(() => null)]);
+        } catch {
+          t = null; // 讀鏈失敗：改用離線名單
+        }
+      }
+      if (!t) {
+        const snap = snapshot?.tickets?.[tokenId];
+        if (!snapshot) return done(false, "離線且沒有票券名單，無法驗證", { tokenId });
+        if (!snap) return done(false, "不是這場活動的票（離線名單）", { tokenId });
+        if (snap.used || seen.current.has(tokenId)) return done(false, "這張票已經使用過了", { tokenId });
+        if (snap.inPool) return done(false, "這張票已被釋出，不能入場", { tokenId });
+        if (holder.toLowerCase() !== snap.owner.toLowerCase()) return done(false, "出示者不是持票人", { tokenId });
+        if (evObj?.onePerHolder && !snap.companion && snap.holder && seenHolders.current.has(snap.holder)) return done(false, "這位持票人已經入場過了（本場一人一張）", { tokenId });
+        seen.current.add(tokenId);
+        store.set("seen", [...seen.current]);
+        if (snap.holder && !snap.companion) rememberHolder(snap.holder);
+        savePending([...pendingRef.current, { text: String(text).trim(), tokenId, scannedAt: Date.now() }]);
+        return done(true, `${seatText(snap, tokenId)}（離線放行）`, { tokenId, chain: "queued" });
+      }
+      if (Number(t.eventId) !== eventId) return done(false, "不是這場活動的票", { tokenId });
+      if (t.used || seen.current.has(tokenId)) return done(false, "這張票已經使用過了", { tokenId });
+      if (t.inPool) return done(false, "這張票已被釋出，不能入場", { tokenId });
+      if (!owner || holder.toLowerCase() !== owner.toLowerCase()) return done(false, "出示者不是持票人", { tokenId });
+      if (evObj?.onePerHolder && !t.companion && (seenHolders.current.has(t.holder) || (await contract.entered(eventId, t.holder)))) {
+        return done(false, "這位持票人已經入場過了（本場一人一張）", { tokenId });
+      }
+      seen.current.add(tokenId);
+      store?.set("seen", [...seen.current]);
+      if (!t.companion) rememberHolder(t.holder);
+      done(true, seatText({ zone: Number(t.zone), seat: Number(t.seat), companion: t.companion }, tokenId), { tokenId, chain: "pending" });
+      // 背景核銷
+      const gate = contract.connect(signer);
+      (code.v === 2
+        ? gate.checkInDelegated(code.tokenId, code.window, code.entryKey, code.validUntil, code.auth, code.sig)
+        : gate.checkIn(code.tokenId, code.window, code.sig))
+        .then((tx) => tx.wait())
+        .then(() => setLog((l) => l.map((x) => (x.tokenId === tokenId && x.ok ? { ...x, chain: "done" } : x))))
+        .catch((e) => {
+          const name = errorName(e, contract.interface);
+          setLog((l) => l.map((x) => (x.tokenId === tokenId && x.ok ? { ...x, chain: name === "TicketUsed" ? "dup" : "failed" } : x)));
+        });
+    } catch (e) {
+      console.error(e);
+      done(false, "讀取失敗，請再掃一次");
+    }
+  }, [cfg, chainNow, contract, signer, eventId, offline, snapshot, store, savePending, evObj]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function rememberHolder(h) {
+    seenHolders.current.add(h);
+    store?.set("seenHolders", [...seenHolders.current]);
+  }
+  /** 通過畫面顯示座位，例如「搖滾區 012 號 · #15」 */
+  function seatText(t, tokenId) {
+    return evObj && t?.seat ? `${seatLabel(evObj.meta, evObj, t)} · #${tokenId}` : `票券 #${tokenId}`;
+  }
+
+  // 恢復連線後補送（CK-5）：重複入場（TicketUsed）列為警示，網路錯誤保留在清單稍後再試
+  const flushing = useRef(false);
+  const flush = useCallback(async () => {
+    if (offline || flushing.current || !pendingRef.current.length) return;
+    flushing.current = true;
+    setSyncing(true);
+    const gate = contract.connect(signer);
+    const left = [];
+    const now = () => new Date().toLocaleTimeString("zh-TW", { hour12: false });
+    for (const item of pendingRef.current) {
+      const code = decodeEntryCode(item.text);
+      try {
+        const tx = code.v === 2
+          ? await gate.checkInLateDelegated(code.tokenId, code.window, code.entryKey, code.validUntil, code.auth, code.sig)
+          : await gate.checkInLate(code.tokenId, code.window, code.sig);
+        await tx.wait();
+        setLog((l) => [{ ok: true, why: `票券 #${item.tokenId} 補送上鏈`, ms: 0, at: now(), chain: "done" }, ...l].slice(0, 20));
+      } catch (e) {
+        const name = errorName(e, contract.interface);
+        if (!name) {
+          left.push(item); // 網路問題：稍後再試
+          continue;
+        }
+        const why = name === "TicketUsed" ? `⚠ 票券 #${item.tokenId} 重複入場（其他入口已核銷）` : `票券 #${item.tokenId} 補送被拒（${name}）`;
+        setLog((l) => [{ ok: false, why, ms: 0, at: now() }, ...l].slice(0, 20));
+      }
+    }
+    savePending(left);
+    setSyncing(false);
+    flushing.current = false;
+  }, [offline, contract, signer, savePending]);
+
+  useEffect(() => {
+    if (offline || !pending.length) return;
+    flush();
+    const t = setInterval(flush, 15000);
+    return () => clearInterval(t);
+  }, [offline, pending.length, flush]);
+
+  // 連線時把待補送清單（只有票號與掃描時間）備份到伺服器，主辦方看得到哪些入口有離線紀錄
+  useEffect(() => {
+    if (offline || !eventId || !signer) return;
+    syncGateSession(signer, eventId, deviceId(), pending.map((x) => ({ tokenId: x.tokenId, scannedAt: x.scannedAt }))).catch(() => {});
+  }, [pending.length, offline, eventId, signer]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (loading && !data) return <Loading />;
+  if (error) return <ErrorBox error={error} />;
+  if (!data.length) return <div className="notice warn">這個錢包沒有被任何進行中的活動授權驗票。請主辦方在管理頁新增你的錢包地址。</div>;
+
+  return (
+    <>
+      {result && (
+        <div className={`gate-result ${result.ok ? "pass" : "fail"}`} onClick={() => { setResult(null); busy.current = false; }}>
+          <div>
+            <div className="big">{result.ok ? "通過" : "不通過"}</div>
+            <div className="why">{result.why}</div>
+            <div style={{ opacity: 0.8, marginTop: 12 }}>{result.ms} 毫秒</div>
+          </div>
+        </div>
+      )}
+
+      <div className="card">
+        <div className="field">
+          <label>驗票活動</label>
+          <select value={eventId || ""} onChange={(e) => setEventId(Number(e.target.value))}>
+            {data.map((e) => <option key={e.id} value={e.id}>{e.title || `活動 #${e.id}`}</option>)}
+          </select>
+        </div>
+        <div className="row between small">
+          <span>今日已核銷 <b>{count ?? 0}</b> 張{pending.length > 0 && <>，待補送 <b>{pending.length}</b> 張</>}</span>
+          <span className={`badge ${offline ? "bad" : "ok"}`}>{offline ? "離線" : "線上"}</span>
+        </div>
+        <div className="row between small" style={{ marginTop: 8 }}>
+          <span className="muted">離線名單：{snapshot ? `${Object.keys(snapshot.tickets).length} 張，${new Date(snapshot.at).toLocaleTimeString("zh-TW", { hour12: false })} 更新` : "尚未下載"}</span>
+          <label className="check" style={{ margin: 0 }}>
+            <input type="checkbox" checked={forceOffline} onChange={(e) => setForceOffline(e.target.checked)} />模擬離線
+          </label>
+        </div>
+        {!offline && pending.length > 0 && (
+          <button className="btn ghost small block" style={{ marginTop: 8 }} disabled={syncing} onClick={flush}>
+            {syncing ? "補送中…" : `立即補送 ${pending.length} 張`}
+          </button>
+        )}
+      </div>
+
+      <Scanner active={camera} onScan={verify} />
+      <button className="btn block" onClick={() => setCamera((c) => !c)}>{camera ? "關閉相機" : "開啟相機掃描"}</button>
+
+      <div className="card" style={{ marginTop: 14 }}>
+        <label htmlFor="manual">或貼上入場碼文字</label>
+        <textarea id="manual" value={manual} onChange={(e) => setManual(e.target.value)} placeholder="FT1.… 或 FT2.…" style={{ minHeight: 70 }} />
+        <button className="btn ghost block" style={{ marginTop: 8 }} disabled={!manual.trim()} onClick={() => { verify(manual); setManual(""); }}>驗證</button>
+      </div>
+
+      {log.length > 0 && (
+        <div className="card">
+          <h2>最近紀錄</h2>
+          <ul className="list small">
+            {log.map((r, i) => (
+              <li key={i} className="row between">
+                <span>{r.at} · {r.ok ? "通過" : "不通過"} · {r.why}</span>
+                <span className="muted">
+                  {r.ms}ms{r.ok && (r.chain === "done" ? " · 已核銷" : r.chain === "dup" ? " · 鏈上顯示重複" : r.chain === "failed" ? " · 核銷失敗" : r.chain === "queued" ? " · 待補送" : " · 核銷中")}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </>
+  );
+}
+
+function Scanner({ active, onScan }) {
+  const ref = useRef(null);
+  const [err, setErr] = useState(null);
+  useEffect(() => {
+    if (!active) return;
+    const qr = new Html5Qrcode("ft-scanner");
+    ref.current = qr;
+    qr.start({ facingMode: "environment" }, { fps: 10, qrbox: { width: 240, height: 240 } }, (text) => onScan(text), () => {})
+      .catch(() => setErr("無法開啟相機，請確認已允許相機權限（需 HTTPS 或 localhost）"));
+    return () => {
+      qr.isScanning ? qr.stop().then(() => qr.clear()).catch(() => {}) : qr.clear();
+    };
+  }, [active, onScan]);
+  if (!active) return null;
+  return (
+    <div className="card">
+      <div id="ft-scanner" style={{ width: "100%" }} />
+      {err && <div className="notice bad">{err}</div>}
+    </div>
+  );
+}
+
+// 驗票手機的本機儲存（localStorage）：依網路、合約、活動區分
+function gateStore(cfg, eventId) {
+  const prefix = `fairticket.gate.${cfg.chainId}.${cfg.contract}.${eventId}.`.toLowerCase();
+  return {
+    get(k) {
+      try {
+        return JSON.parse(localStorage.getItem(prefix + k) || "null");
+      } catch {
+        return null;
+      }
+    },
+    set(k, v) {
+      try {
+        localStorage.setItem(prefix + k, JSON.stringify(v));
+      } catch {
+        /* 無痕模式：只存在記憶體 */
+      }
+    },
+  };
+}
+
+// 這支驗票手機的代號（備份待補送清單用，不含個資）
+function deviceId() {
+  try {
+    let id = localStorage.getItem("fairticket.gate.device");
+    if (!id) {
+      id = crypto.randomUUID();
+      localStorage.setItem("fairticket.gate.device", id);
+    }
+    return id;
+  } catch {
+    return "unknown";
+  }
+}

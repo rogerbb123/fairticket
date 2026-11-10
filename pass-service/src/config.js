@@ -1,0 +1,51 @@
+const fs = require("fs");
+const path = require("path");
+require("dotenv").config({ path: path.join(__dirname, "..", "..", ".env"), quiet: true });
+
+const ROOT = path.join(__dirname, "..", "..");
+const DEPLOY_DIR = process.env.DEPLOY_DIR || path.join(ROOT, "deployments");
+const NETWORK = process.env.FT_NETWORK || "localhost";
+
+function readJson(file, fallback) {
+  const p = path.join(DEPLOY_DIR, file);
+  return fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, "utf8")) : fallback;
+}
+
+function loadConfig() {
+  const deployment = readJson(`${NETWORK}.json`, null);
+  return {
+    network: NETWORK,
+    port: Number(process.env.PASS_SERVICE_PORT || 8787),
+    rpcUrl: NETWORK === "localhost" ? process.env.ME_EVM_RPC_URL_LOCAL || "http://127.0.0.1:8545" : process.env.ME_EVM_RPC_URL,
+    contractAddress: process.env.CONTRACT_ADDRESS || deployment?.address,
+    // Supabase 的活動資訊依部署區分（舊的 deployments 檔沒有 deploymentId：用網路＋合約地址）
+    deploymentId: process.env.DEPLOYMENT_ID || deployment?.deploymentId || `${NETWORK}:${String(process.env.CONTRACT_ADDRESS || deployment?.address || "").toLowerCase()}`,
+    deployBlock: Number(process.env.DEPLOY_BLOCK || deployment?.deployBlock || 0),
+    passSignerKey: process.env.PASS_SIGNER_KEY,
+    secretSalt: process.env.SECRET_SALT,
+    meHubRestUrl: process.env.ME_HUB_REST_URL || "http://118.175.0.249:1317",
+    kycMinLevel: process.env.ME_KYC_MIN_LEVEL || "KYC_LEVEL_TWO",
+    identityMode: process.env.IDENTITY_MODE || (NETWORK === "localhost" ? "mock" : "mehub"),
+    // mock 模式下，不在名單上的地址是否視為已 KYC 的獨立真人（方便用 MetaMask 測試）
+    mockDefaultKyc: (process.env.MOCK_DEFAULT_KYC || "true") === "true",
+    supabaseUrl: process.env.SUPABASE_URL,
+    supabaseKey: process.env.SUPABASE_SECRET_KEY,
+    corsOrigins: (process.env.CORS_ORIGINS || "http://localhost:5173").split(","),
+    abi: readJson("FairTicket.abi.json", []),
+    mockIdentities: readJson("mock-identities.json", {}),
+    seedMeta: readJson(`events-meta.${NETWORK}.json`, {}),
+    demoAccounts: NETWORK === "localhost" ? loadDemoAccounts() : null,
+  };
+}
+
+/** 本機鏈的 demo 帳號名單（只含索引與標籤，私鑰由前端從 Hardhat 公開助記詞推導） */
+function loadDemoAccounts() {
+  try {
+    const { DEMO_ACCOUNTS } = require(path.join(ROOT, "contracts", "lib", "demo-accounts.js"));
+    return Object.entries(DEMO_ACCOUNTS).map(([key, a]) => ({ key, index: a.index, role: a.role, label: a.label }));
+  } catch {
+    return null;
+  }
+}
+
+module.exports = { loadConfig, ROOT, DEPLOY_DIR };

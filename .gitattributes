@@ -1,0 +1,4 @@
+# 統一用 LF 換行（Windows 編輯器也一樣），避免跨平台的差異
+* text=auto eol=lf
+*.png binary
+*.jpg binary

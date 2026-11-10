@@ -1,0 +1,5499 @@
+{
+ "version": 1,
+ "seed": 42,
+ "event": {
+  "title": "資管系迎新晚會",
+  "description": "資管系年度迎新晚會，含表演、抽獎與宵夜。此場次重播了 200 位正常用戶與 1 個 20 人的人頭集團，用來展示 AI 黃牛偵測。",
+  "venue": "國際會議廳",
+  "supply": 80,
+  "priceWei": "10000000000000000",
+  "royaltyBps": 500,
+  "regDurationSec": 172800,
+  "daysBeforeOpen": 61,
+  "startAfterRegEndSec": 1209600
+ },
+ "funders": [
+  {
+   "id": "F-n000",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -4519732,
+   "balanceWei": "1420000000000000000"
+  },
+  {
+   "id": "F-n001",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -5535843,
+   "balanceWei": "780000000000000000"
+  },
+  {
+   "id": "F-n002",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -4781291,
+   "balanceWei": "1670000000000000000"
+  },
+  {
+   "id": "F-n003",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -4896362,
+   "balanceWei": "440000000000000000"
+  },
+  {
+   "id": "F-n004",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -1074112,
+   "balanceWei": "780000000000000000"
+  },
+  {
+   "id": "F-n005",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -6014828,
+   "balanceWei": "1680000000000000000"
+  },
+  {
+   "id": "F-n006",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -3330514,
+   "balanceWei": "1390000000000000000"
+  },
+  {
+   "id": "F-n007",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -3523494,
+   "balanceWei": "950000000000000000"
+  },
+  {
+   "id": "F-n008",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -2289925,
+   "balanceWei": "1550000000000000000"
+  },
+  {
+   "id": "F-n009",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -5655037,
+   "balanceWei": "860000000000000000"
+  },
+  {
+   "id": "F-n010",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -2589711,
+   "balanceWei": "1149999999999999872"
+  },
+  {
+   "id": "F-n011",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -864151,
+   "balanceWei": "1470000000000000000"
+  },
+  {
+   "id": "F-n012",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -1530121,
+   "balanceWei": "800000000000000000"
+  },
+  {
+   "id": "F-n013",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -4308835,
+   "balanceWei": "1420000000000000000"
+  },
+  {
+   "id": "F-n014",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -6187549,
+   "balanceWei": "250000000000000000"
+  },
+  {
+   "id": "F-n015",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -4668498,
+   "balanceWei": "1540000000000000000"
+  },
+  {
+   "id": "F-n016",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -4329413,
+   "balanceWei": "870000000000000000"
+  },
+  {
+   "id": "F-n017",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -4576422,
+   "balanceWei": "1860000000000000000"
+  },
+  {
+   "id": "F-n018",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -2026336,
+   "balanceWei": "1590000000000000000"
+  },
+  {
+   "id": "F-n019",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -4897847,
+   "balanceWei": "710000000000000000"
+  },
+  {
+   "id": "F-n020",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -3144532,
+   "balanceWei": "1139999999999999872"
+  },
+  {
+   "id": "F-n021",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -2003571,
+   "balanceWei": "1850000000000000000"
+  },
+  {
+   "id": "F-n022",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -805481,
+   "balanceWei": "680000000000000000"
+  },
+  {
+   "id": "F-n023",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -2924066,
+   "balanceWei": "910000000000000000"
+  },
+  {
+   "id": "F-n024",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -4692654,
+   "balanceWei": "680000000000000000"
+  },
+  {
+   "id": "F-n025",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -2541900,
+   "balanceWei": "530000000000000000"
+  },
+  {
+   "id": "F-n026",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -5052747,
+   "balanceWei": "440000000000000000"
+  },
+  {
+   "id": "F-n027",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -1572843,
+   "balanceWei": "320000000000000000"
+  },
+  {
+   "id": "F-n028",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -776025,
+   "balanceWei": "1630000000000000000"
+  },
+  {
+   "id": "F-n029",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -5829554,
+   "balanceWei": "1010000000000000000"
+  },
+  {
+   "id": "F-n030",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -7137695,
+   "balanceWei": "1300000000000000000"
+  },
+  {
+   "id": "F-n031",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -5935695,
+   "balanceWei": "970000000000000000"
+  },
+  {
+   "id": "F-n032",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -2161430,
+   "balanceWei": "1100000000000000128"
+  },
+  {
+   "id": "F-n033",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -2357202,
+   "balanceWei": "1750000000000000000"
+  },
+  {
+   "id": "F-n034",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -2583965,
+   "balanceWei": "190000000000000000"
+  },
+  {
+   "id": "F-n035",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -3569679,
+   "balanceWei": "620000000000000000"
+  },
+  {
+   "id": "F-n036",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -2014324,
+   "balanceWei": "1210000000000000000"
+  },
+  {
+   "id": "F-n037",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -2937461,
+   "balanceWei": "410000000000000000"
+  },
+  {
+   "id": "F-n038",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -3674136,
+   "balanceWei": "1080000000000000000"
+  },
+  {
+   "id": "F-n039",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -6508057,
+   "balanceWei": "1970000000000000000"
+  },
+  {
+   "id": "F-n040",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -6566404,
+   "balanceWei": "1060000000000000000"
+  },
+  {
+   "id": "F-n041",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -3537351,
+   "balanceWei": "870000000000000000"
+  },
+  {
+   "id": "F-n042",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -4015387,
+   "balanceWei": "640000000000000000"
+  },
+  {
+   "id": "F-n043",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -4273172,
+   "balanceWei": "1630000000000000000"
+  },
+  {
+   "id": "F-n044",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -5694944,
+   "balanceWei": "1740000000000000000"
+  },
+  {
+   "id": "F-n045",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -4133354,
+   "balanceWei": "1930000000000000000"
+  },
+  {
+   "id": "F-n046",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -3246151,
+   "balanceWei": "1210000000000000000"
+  },
+  {
+   "id": "F-n047",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -4905458,
+   "balanceWei": "1550000000000000000"
+  },
+  {
+   "id": "F-n048",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -3862439,
+   "balanceWei": "230000000000000000"
+  },
+  {
+   "id": "F-n049",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -6229059,
+   "balanceWei": "590000000000000000"
+  },
+  {
+   "id": "F-n050",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -2024001,
+   "balanceWei": "810000000000000000"
+  },
+  {
+   "id": "F-n051",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -5967014,
+   "balanceWei": "1460000000000000000"
+  },
+  {
+   "id": "F-n052",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -2103365,
+   "balanceWei": "1400000000000000000"
+  },
+  {
+   "id": "F-n053",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -933146,
+   "balanceWei": "1850000000000000000"
+  },
+  {
+   "id": "F-n054",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -2376961,
+   "balanceWei": "270000000000000000"
+  },
+  {
+   "id": "F-n055",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -1966943,
+   "balanceWei": "340000000000000000"
+  },
+  {
+   "id": "F-n056",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -3222803,
+   "balanceWei": "160000000000000000"
+  },
+  {
+   "id": "F-n057",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -7426982,
+   "balanceWei": "1570000000000000000"
+  },
+  {
+   "id": "F-n058",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -5780823,
+   "balanceWei": "1510000000000000000"
+  },
+  {
+   "id": "F-n059",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -2437176,
+   "balanceWei": "1970000000000000000"
+  },
+  {
+   "id": "F-n060",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -1328521,
+   "balanceWei": "400000000000000000"
+  },
+  {
+   "id": "F-n061",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -6020266,
+   "balanceWei": "340000000000000000"
+  },
+  {
+   "id": "F-n062",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -2821080,
+   "balanceWei": "350000000000000000"
+  },
+  {
+   "id": "F-n063",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -1354859,
+   "balanceWei": "890000000000000000"
+  },
+  {
+   "id": "F-n064",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -5707596,
+   "balanceWei": "680000000000000000"
+  },
+  {
+   "id": "F-n065",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -4913189,
+   "balanceWei": "1320000000000000000"
+  },
+  {
+   "id": "F-n066",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -4191381,
+   "balanceWei": "760000000000000000"
+  },
+  {
+   "id": "F-n067",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -3530437,
+   "balanceWei": "670000000000000000"
+  },
+  {
+   "id": "F-n068",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -4072145,
+   "balanceWei": "610000000000000000"
+  },
+  {
+   "id": "F-n069",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -5906833,
+   "balanceWei": "790000000000000000"
+  },
+  {
+   "id": "F-n070",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -4251543,
+   "balanceWei": "1570000000000000000"
+  },
+  {
+   "id": "F-n071",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -4071802,
+   "balanceWei": "1080000000000000000"
+  },
+  {
+   "id": "F-n072",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -2620639,
+   "balanceWei": "1990000000000000000"
+  },
+  {
+   "id": "F-n073",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -3750216,
+   "balanceWei": "350000000000000000"
+  },
+  {
+   "id": "F-n074",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -6586093,
+   "balanceWei": "1200000000000000000"
+  },
+  {
+   "id": "F-n075",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -3898492,
+   "balanceWei": "1550000000000000000"
+  },
+  {
+   "id": "F-n076",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -3742636,
+   "balanceWei": "1560000000000000000"
+  },
+  {
+   "id": "F-n077",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -4352615,
+   "balanceWei": "1100000000000000128"
+  },
+  {
+   "id": "F-n078",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -2792488,
+   "balanceWei": "430000000000000000"
+  },
+  {
+   "id": "F-n079",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -2927794,
+   "balanceWei": "1430000000000000000"
+  },
+  {
+   "id": "F-n080",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -5831850,
+   "balanceWei": "1470000000000000000"
+  },
+  {
+   "id": "F-n081",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -4833427,
+   "balanceWei": "1340000000000000000"
+  },
+  {
+   "id": "F-n082",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -5879751,
+   "balanceWei": "300000000000000000"
+  },
+  {
+   "id": "F-n083",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -2388491,
+   "balanceWei": "1610000000000000000"
+  },
+  {
+   "id": "F-n084",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -5388662,
+   "balanceWei": "790000000000000000"
+  },
+  {
+   "id": "F-n085",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -5775479,
+   "balanceWei": "1620000000000000000"
+  },
+  {
+   "id": "F-n086",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -3183643,
+   "balanceWei": "120000000000000000"
+  },
+  {
+   "id": "F-n087",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -6991705,
+   "balanceWei": "1720000000000000000"
+  },
+  {
+   "id": "F-n088",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -3772441,
+   "balanceWei": "730000000000000000"
+  },
+  {
+   "id": "F-n089",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -4689193,
+   "balanceWei": "1180000000000000000"
+  },
+  {
+   "id": "F-n090",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -2191708,
+   "balanceWei": "770000000000000000"
+  },
+  {
+   "id": "F-n091",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -3416540,
+   "balanceWei": "880000000000000000"
+  },
+  {
+   "id": "F-n092",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -3789166,
+   "balanceWei": "1830000000000000000"
+  },
+  {
+   "id": "F-n093",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -4333189,
+   "balanceWei": "690000000000000000"
+  },
+  {
+   "id": "F-n094",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -4461223,
+   "balanceWei": "990000000000000000"
+  },
+  {
+   "id": "F-n095",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -4355691,
+   "balanceWei": "1159999999999999872"
+  },
+  {
+   "id": "F-n096",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -7355948,
+   "balanceWei": "260000000000000000"
+  },
+  {
+   "id": "F-n097",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -464111,
+   "balanceWei": "280000000000000032"
+  },
+  {
+   "id": "F-n098",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -790651,
+   "balanceWei": "870000000000000000"
+  },
+  {
+   "id": "F-n099",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -1101273,
+   "balanceWei": "900000000000000000"
+  },
+  {
+   "id": "F-n100",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -5240969,
+   "balanceWei": "1390000000000000000"
+  },
+  {
+   "id": "F-n101",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -1454897,
+   "balanceWei": "150000000000000016"
+  },
+  {
+   "id": "F-n102",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -6004582,
+   "balanceWei": "1270000000000000000"
+  },
+  {
+   "id": "F-n103",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -4410827,
+   "balanceWei": "380000000000000000"
+  },
+  {
+   "id": "F-n104",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -4656590,
+   "balanceWei": "1980000000000000000"
+  },
+  {
+   "id": "F-n105",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -3788963,
+   "balanceWei": "680000000000000000"
+  },
+  {
+   "id": "F-n106",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -1022488,
+   "balanceWei": "1440000000000000000"
+  },
+  {
+   "id": "F-n107",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -5300551,
+   "balanceWei": "400000000000000000"
+  },
+  {
+   "id": "F-n108",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -6628024,
+   "balanceWei": "310000000000000000"
+  },
+  {
+   "id": "F-n109",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -3908530,
+   "balanceWei": "630000000000000000"
+  },
+  {
+   "id": "F-n110",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -5956834,
+   "balanceWei": "550000000000000064"
+  },
+  {
+   "id": "F-n111",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -3417595,
+   "balanceWei": "1980000000000000000"
+  },
+  {
+   "id": "F-n112",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -4711944,
+   "balanceWei": "240000000000000000"
+  },
+  {
+   "id": "F-n113",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -4082931,
+   "balanceWei": "1740000000000000000"
+  },
+  {
+   "id": "F-n114",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -1401219,
+   "balanceWei": "1070000000000000000"
+  },
+  {
+   "id": "F-n115",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -5896167,
+   "balanceWei": "1620000000000000000"
+  },
+  {
+   "id": "F-n116",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -3542431,
+   "balanceWei": "1460000000000000000"
+  },
+  {
+   "id": "F-n117",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -1699588,
+   "balanceWei": "1880000000000000000"
+  },
+  {
+   "id": "F-n118",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -1213955,
+   "balanceWei": "1390000000000000000"
+  },
+  {
+   "id": "F-n119",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -2562513,
+   "balanceWei": "450000000000000000"
+  },
+  {
+   "id": "F-n120",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -3384512,
+   "balanceWei": "1930000000000000000"
+  },
+  {
+   "id": "F-n121",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -3896849,
+   "balanceWei": "1820000000000000000"
+  },
+  {
+   "id": "F-n122",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -6198199,
+   "balanceWei": "1139999999999999872"
+  },
+  {
+   "id": "F-n123",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -2820961,
+   "balanceWei": "1720000000000000000"
+  },
+  {
+   "id": "F-n124",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -3949117,
+   "balanceWei": "1570000000000000000"
+  },
+  {
+   "id": "F-n125",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -4477462,
+   "balanceWei": "940000000000000000"
+  },
+  {
+   "id": "F-n126",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -4572710,
+   "balanceWei": "540000000000000000"
+  },
+  {
+   "id": "F-n127",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -2798538,
+   "balanceWei": "1090000000000000128"
+  },
+  {
+   "id": "F-n128",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -2684982,
+   "balanceWei": "1920000000000000000"
+  },
+  {
+   "id": "F-n129",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -3263864,
+   "balanceWei": "690000000000000000"
+  },
+  {
+   "id": "F-n130",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -4632670,
+   "balanceWei": "970000000000000000"
+  },
+  {
+   "id": "F-n131",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -5053787,
+   "balanceWei": "1520000000000000000"
+  },
+  {
+   "id": "F-n132",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -1896867,
+   "balanceWei": "2000000000000000000"
+  },
+  {
+   "id": "F-n133",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -3639225,
+   "balanceWei": "1860000000000000000"
+  },
+  {
+   "id": "F-n134",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -5152142,
+   "balanceWei": "1910000000000000000"
+  },
+  {
+   "id": "F-n135",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -3876702,
+   "balanceWei": "1520000000000000000"
+  },
+  {
+   "id": "F-n136",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -3819338,
+   "balanceWei": "1500000000000000000"
+  },
+  {
+   "id": "F-n137",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -2730850,
+   "balanceWei": "730000000000000000"
+  },
+  {
+   "id": "F-n138",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -3122745,
+   "balanceWei": "1350000000000000000"
+  },
+  {
+   "id": "F-n139",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -6473841,
+   "balanceWei": "310000000000000000"
+  },
+  {
+   "id": "F-n140",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -2209985,
+   "balanceWei": "1120000000000000128"
+  },
+  {
+   "id": "F-n141",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -6276665,
+   "balanceWei": "840000000000000000"
+  },
+  {
+   "id": "F-n142",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -2401585,
+   "balanceWei": "1890000000000000000"
+  },
+  {
+   "id": "F-n143",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -4846798,
+   "balanceWei": "1840000000000000000"
+  },
+  {
+   "id": "F-n144",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -6009849,
+   "balanceWei": "1000000000000000000"
+  },
+  {
+   "id": "F-n145",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -2999261,
+   "balanceWei": "490000000000000000"
+  },
+  {
+   "id": "F-n146",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -5083879,
+   "balanceWei": "1700000000000000000"
+  },
+  {
+   "id": "F-n147",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -5310345,
+   "balanceWei": "880000000000000000"
+  },
+  {
+   "id": "F-n148",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -6078091,
+   "balanceWei": "590000000000000000"
+  },
+  {
+   "id": "F-n149",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -4100795,
+   "balanceWei": "1040000000000000000"
+  },
+  {
+   "id": "F-n150",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -3723178,
+   "balanceWei": "1480000000000000000"
+  },
+  {
+   "id": "F-n151",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -4894505,
+   "balanceWei": "1600000000000000000"
+  },
+  {
+   "id": "F-n152",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -4850824,
+   "balanceWei": "1020000000000000000"
+  },
+  {
+   "id": "F-n153",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -1695006,
+   "balanceWei": "160000000000000000"
+  },
+  {
+   "id": "F-n154",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -2269275,
+   "balanceWei": "350000000000000000"
+  },
+  {
+   "id": "F-n155",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -5806761,
+   "balanceWei": "1500000000000000000"
+  },
+  {
+   "id": "F-n156",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -2755471,
+   "balanceWei": "470000000000000000"
+  },
+  {
+   "id": "F-n157",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -2505869,
+   "balanceWei": "840000000000000000"
+  },
+  {
+   "id": "F-n158",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -7473119,
+   "balanceWei": "1760000000000000000"
+  },
+  {
+   "id": "F-n159",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -2209368,
+   "balanceWei": "1130000000000000128"
+  },
+  {
+   "id": "F-n160",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -3919792,
+   "balanceWei": "880000000000000000"
+  },
+  {
+   "id": "F-n161",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -5469706,
+   "balanceWei": "670000000000000000"
+  },
+  {
+   "id": "F-n162",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -5706062,
+   "balanceWei": "400000000000000000"
+  },
+  {
+   "id": "F-n163",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -3686401,
+   "balanceWei": "1200000000000000000"
+  },
+  {
+   "id": "F-n164",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -3204019,
+   "balanceWei": "320000000000000000"
+  },
+  {
+   "id": "F-n165",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -2806997,
+   "balanceWei": "1250000000000000000"
+  },
+  {
+   "id": "F-club-officer",
+   "kind": "club_officer",
+   "fundedBy": null,
+   "createdAtSec": -34560000,
+   "balanceWei": "5010000000000000000"
+  },
+  {
+   "id": "F-c00",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -647783,
+   "balanceWei": "1270000000000000000"
+  },
+  {
+   "id": "F-c01",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -5580746,
+   "balanceWei": "2000000000000000000"
+  },
+  {
+   "id": "F-c02",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -6844927,
+   "balanceWei": "390000000000000000"
+  },
+  {
+   "id": "F-c03",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -4689151,
+   "balanceWei": "840000000000000000"
+  },
+  {
+   "id": "F-c04",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -6402493,
+   "balanceWei": "1210000000000000000"
+  },
+  {
+   "id": "F-c05",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -4064061,
+   "balanceWei": "1880000000000000000"
+  },
+  {
+   "id": "F-c06",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -3279621,
+   "balanceWei": "1139999999999999872"
+  },
+  {
+   "id": "F-c07",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -4359211,
+   "balanceWei": "1470000000000000000"
+  },
+  {
+   "id": "F-c08",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -4912338,
+   "balanceWei": "1870000000000000000"
+  },
+  {
+   "id": "F-c09",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -5884778,
+   "balanceWei": "1860000000000000000"
+  },
+  {
+   "id": "F-p00",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -616183,
+   "balanceWei": "1510000000000000000"
+  },
+  {
+   "id": "F-p01",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -6379334,
+   "balanceWei": "700000000000000000"
+  },
+  {
+   "id": "F-p02",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -1296251,
+   "balanceWei": "1570000000000000000"
+  },
+  {
+   "id": "F-p03",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -6861758,
+   "balanceWei": "430000000000000000"
+  },
+  {
+   "id": "F-p04",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -4856708,
+   "balanceWei": "1000000000000000000"
+  },
+  {
+   "id": "F-p05",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -2309330,
+   "balanceWei": "870000000000000000"
+  },
+  {
+   "id": "F-company-welfare",
+   "kind": "company",
+   "fundedBy": null,
+   "createdAtSec": -43200000,
+   "balanceWei": "182000000000000000"
+  },
+  {
+   "id": "F-w00",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -6917262,
+   "balanceWei": "110000000000000000"
+  },
+  {
+   "id": "F-w01",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -6085343,
+   "balanceWei": "790000000000000000"
+  },
+  {
+   "id": "F-w02",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -3923250,
+   "balanceWei": "430000000000000000"
+  },
+  {
+   "id": "F-w03",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -5174686,
+   "balanceWei": "1960000000000000000"
+  },
+  {
+   "id": "F-w04",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -4483291,
+   "balanceWei": "900000000000000000"
+  },
+  {
+   "id": "F-w05",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -4093844,
+   "balanceWei": "1440000000000000000"
+  },
+  {
+   "id": "F-w06",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -5136216,
+   "balanceWei": "290000000000000032"
+  },
+  {
+   "id": "F-w07",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -6405906,
+   "balanceWei": "1170000000000000000"
+  },
+  {
+   "id": "F-w08",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -4595856,
+   "balanceWei": "430000000000000000"
+  },
+  {
+   "id": "F-w09",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -4453151,
+   "balanceWei": "1680000000000000000"
+  },
+  {
+   "id": "F-w10",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -5318958,
+   "balanceWei": "1120000000000000128"
+  },
+  {
+   "id": "F-w11",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -5871368,
+   "balanceWei": "950000000000000000"
+  },
+  {
+   "id": "F-ring-boss",
+   "kind": "ring_boss",
+   "fundedBy": null,
+   "createdAtSec": -172800,
+   "balanceWei": "269999999999999968"
+  },
+  {
+   "id": "F-ring-mule",
+   "kind": "ring_mule",
+   "fundedBy": "F-ring-boss",
+   "createdAtSec": -21511,
+   "balanceWei": "229999999999999968"
+  },
+  {
+   "id": "F-aged-r10",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -5126381,
+   "balanceWei": "30000000000000000"
+  },
+  {
+   "id": "F-aged-r15",
+   "kind": "personal",
+   "fundedBy": null,
+   "createdAtSec": -2582451,
+   "balanceWei": "30000000000000000"
+  }
+ ],
+ "actors": [
+  {
+   "id": "n000",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n000",
+     "atSec": -2293738,
+     "wei": "1410000000000000000"
+    }
+   ],
+   "regDelaySec": 75838,
+   "claimDelaySec": 77517,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n001",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n001",
+     "atSec": -5059732,
+     "wei": "770000000000000000"
+    }
+   ],
+   "regDelaySec": 627,
+   "claimDelaySec": 133717,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n002",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n002",
+     "atSec": -4612507,
+     "wei": "1660000000000000000"
+    }
+   ],
+   "regDelaySec": 54,
+   "claimDelaySec": 26798,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": false
+  },
+  {
+   "id": "n003",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n003",
+     "atSec": -3950828,
+     "wei": "430000000000000000"
+    }
+   ],
+   "regDelaySec": 134504,
+   "claimDelaySec": 69127,
+   "releaseAfterClaimSec": 589765,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n004",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n004",
+     "atSec": -872906,
+     "wei": "770000000000000000"
+    }
+   ],
+   "regDelaySec": 56302,
+   "claimDelaySec": 69525,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n005",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n005",
+     "atSec": -4879704,
+     "wei": "1670000000000000000"
+    }
+   ],
+   "regDelaySec": 178,
+   "claimDelaySec": 17250,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n006",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n006",
+     "atSec": -1678720,
+     "wei": "1380000000000000000"
+    }
+   ],
+   "regDelaySec": 49823,
+   "claimDelaySec": 23221,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": true,
+   "checkIn": true
+  },
+  {
+   "id": "n007",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n007",
+     "atSec": -1499055,
+     "wei": "940000000000000000"
+    }
+   ],
+   "regDelaySec": 121852,
+   "claimDelaySec": 8831,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n008",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n008",
+     "atSec": -799029,
+     "wei": "1540000000000000000"
+    }
+   ],
+   "regDelaySec": 97672,
+   "claimDelaySec": 92714,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n009",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n009",
+     "atSec": -5096007,
+     "wei": "850000000000000000"
+    }
+   ],
+   "regDelaySec": 573,
+   "claimDelaySec": 8470,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": true,
+   "checkIn": true
+  },
+  {
+   "id": "n010",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n010",
+     "atSec": -1278929,
+     "wei": "1140000000000000000"
+    }
+   ],
+   "regDelaySec": 114379,
+   "claimDelaySec": 113659,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n011",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n011",
+     "atSec": -627472,
+     "wei": "1460000000000000000"
+    }
+   ],
+   "regDelaySec": 70,
+   "claimDelaySec": 104275,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n012",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n012",
+     "atSec": -908499,
+     "wei": "790000000000000000"
+    }
+   ],
+   "regDelaySec": 77095,
+   "claimDelaySec": 45932,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n013",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n013",
+     "atSec": -1953465,
+     "wei": "1410000000000000000"
+    }
+   ],
+   "regDelaySec": 1351,
+   "claimDelaySec": 110897,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n014",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n014",
+     "atSec": -5026873,
+     "wei": "240000000000000000"
+    }
+   ],
+   "regDelaySec": 47043,
+   "claimDelaySec": 130325,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n015",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n015",
+     "atSec": -2447638,
+     "wei": "1530000000000000000"
+    }
+   ],
+   "regDelaySec": 30546,
+   "claimDelaySec": 96727,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n016",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n016",
+     "atSec": -2289037,
+     "wei": "860000000000000000"
+    }
+   ],
+   "regDelaySec": 14591,
+   "claimDelaySec": 9442,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n017",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n017",
+     "atSec": -4131260,
+     "wei": "1850000000000000000"
+    }
+   ],
+   "regDelaySec": 1637,
+   "claimDelaySec": 66364,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n018",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n018",
+     "atSec": -1854603,
+     "wei": "1580000000000000000"
+    }
+   ],
+   "regDelaySec": 83342,
+   "claimDelaySec": 15215,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": false
+  },
+  {
+   "id": "n019",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n019",
+     "atSec": -4203208,
+     "wei": "700000000000000000"
+    }
+   ],
+   "regDelaySec": 81818,
+   "claimDelaySec": 122908,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": true,
+   "checkIn": true
+  },
+  {
+   "id": "n020",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n020",
+     "atSec": -2323795,
+     "wei": "1130000000000000000"
+    }
+   ],
+   "regDelaySec": 24235,
+   "claimDelaySec": 18844,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n021",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n021",
+     "atSec": -1721095,
+     "wei": "1840000000000000000"
+    }
+   ],
+   "regDelaySec": 132822,
+   "claimDelaySec": 36798,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n022",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n022",
+     "atSec": -277114,
+     "wei": "670000000000000000"
+    }
+   ],
+   "regDelaySec": 139665,
+   "claimDelaySec": 137387,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n023",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n023",
+     "atSec": -2804220,
+     "wei": "900000000000000000"
+    }
+   ],
+   "regDelaySec": 28444,
+   "claimDelaySec": 24876,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n024",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n024",
+     "atSec": -4631814,
+     "wei": "670000000000000000"
+    }
+   ],
+   "regDelaySec": 89658,
+   "claimDelaySec": 111990,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n025",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n025",
+     "atSec": -113453,
+     "wei": "520000000000000000"
+    }
+   ],
+   "regDelaySec": 45353,
+   "claimDelaySec": 13097,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n026",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n026",
+     "atSec": -4323079,
+     "wei": "430000000000000000"
+    }
+   ],
+   "regDelaySec": 151124,
+   "claimDelaySec": 47169,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n027",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n027",
+     "atSec": -974802,
+     "wei": "310000000000000000"
+    }
+   ],
+   "regDelaySec": 4,
+   "claimDelaySec": 139691,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n028",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n028",
+     "atSec": -707453,
+     "wei": "1620000000000000000"
+    }
+   ],
+   "regDelaySec": 34521,
+   "claimDelaySec": 104043,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n029",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n029",
+     "atSec": -5046979,
+     "wei": "1000000000000000000"
+    }
+   ],
+   "regDelaySec": 68701,
+   "claimDelaySec": 47648,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": false
+  },
+  {
+   "id": "n030",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n030",
+     "atSec": -4957785,
+     "wei": "1290000000000000000"
+    }
+   ],
+   "regDelaySec": 902,
+   "claimDelaySec": 18467,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": false
+  },
+  {
+   "id": "n031",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n031",
+     "atSec": -3850088,
+     "wei": "960000000000000000"
+    }
+   ],
+   "regDelaySec": 161226,
+   "claimDelaySec": 122515,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n032",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n032",
+     "atSec": -177324,
+     "wei": "1090000000000000000"
+    }
+   ],
+   "regDelaySec": 40200,
+   "claimDelaySec": 88684,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n033",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n033",
+     "atSec": -666144,
+     "wei": "1740000000000000000"
+    }
+   ],
+   "regDelaySec": 73592,
+   "claimDelaySec": 78154,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n034",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n034",
+     "atSec": -1349786,
+     "wei": "180000000000000000"
+    }
+   ],
+   "regDelaySec": 18192,
+   "claimDelaySec": 87058,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n035",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n035",
+     "atSec": -3137617,
+     "wei": "610000000000000000"
+    }
+   ],
+   "regDelaySec": 1852,
+   "claimDelaySec": 67574,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": true,
+   "checkIn": true
+  },
+  {
+   "id": "n036",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n036",
+     "atSec": -675122,
+     "wei": "1200000000000000000"
+    }
+   ],
+   "regDelaySec": 132,
+   "claimDelaySec": 99172,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n037",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n037",
+     "atSec": -2821331,
+     "wei": "400000000000000000"
+    }
+   ],
+   "regDelaySec": 147075,
+   "claimDelaySec": 35621,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n038",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n038",
+     "atSec": -1357678,
+     "wei": "1070000000000000000"
+    }
+   ],
+   "regDelaySec": 215,
+   "claimDelaySec": 17874,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": true,
+   "checkIn": false
+  },
+  {
+   "id": "n039",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n039",
+     "atSec": -4168030,
+     "wei": "1960000000000000000"
+    }
+   ],
+   "regDelaySec": 147,
+   "claimDelaySec": 84942,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n040",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n040",
+     "atSec": -4059864,
+     "wei": "1050000000000000000"
+    }
+   ],
+   "regDelaySec": 699,
+   "claimDelaySec": 124003,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n041",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n041",
+     "atSec": -2296814,
+     "wei": "860000000000000000"
+    }
+   ],
+   "regDelaySec": 24151,
+   "claimDelaySec": 51088,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n042",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n042",
+     "atSec": -1959828,
+     "wei": "630000000000000000"
+    }
+   ],
+   "regDelaySec": 118496,
+   "claimDelaySec": 136819,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n043",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n043",
+     "atSec": -2580415,
+     "wei": "1620000000000000000"
+    }
+   ],
+   "regDelaySec": 146631,
+   "claimDelaySec": 111186,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n044",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n044",
+     "atSec": -3312760,
+     "wei": "1730000000000000000"
+    }
+   ],
+   "regDelaySec": 142,
+   "claimDelaySec": 22147,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": true,
+   "checkIn": true
+  },
+  {
+   "id": "n045",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n045",
+     "atSec": -3774088,
+     "wei": "1920000000000000000"
+    }
+   ],
+   "regDelaySec": 930,
+   "claimDelaySec": 60703,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n046",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n046",
+     "atSec": -3112753,
+     "wei": "1200000000000000000"
+    }
+   ],
+   "regDelaySec": 43784,
+   "claimDelaySec": 16944,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n047",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n047",
+     "atSec": -3549078,
+     "wei": "1540000000000000000"
+    }
+   ],
+   "regDelaySec": 80522,
+   "claimDelaySec": 76285,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": false
+  },
+  {
+   "id": "n048",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n048",
+     "atSec": -2595200,
+     "wei": "220000000000000000"
+    }
+   ],
+   "regDelaySec": 326,
+   "claimDelaySec": 95964,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n049",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n049",
+     "atSec": -4251721,
+     "wei": "580000000000000000"
+    }
+   ],
+   "regDelaySec": 155237,
+   "claimDelaySec": 78320,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n050",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n050",
+     "atSec": -1689289,
+     "wei": "800000000000000000"
+    }
+   ],
+   "regDelaySec": 75669,
+   "claimDelaySec": 106047,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n051",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n051",
+     "atSec": -3409617,
+     "wei": "1450000000000000000"
+    }
+   ],
+   "regDelaySec": 65034,
+   "claimDelaySec": 63102,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n052",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n052",
+     "atSec": -690356,
+     "wei": "1390000000000000000"
+    }
+   ],
+   "regDelaySec": 713,
+   "claimDelaySec": 5327,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n053",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n053",
+     "atSec": -148038,
+     "wei": "1840000000000000000"
+    }
+   ],
+   "regDelaySec": 76431,
+   "claimDelaySec": 80104,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n054",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n054",
+     "atSec": -650135,
+     "wei": "260000000000000000"
+    }
+   ],
+   "regDelaySec": 144615,
+   "claimDelaySec": 143874,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n055",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n055",
+     "atSec": -1339984,
+     "wei": "330000000000000000"
+    }
+   ],
+   "regDelaySec": 5011,
+   "claimDelaySec": 117092,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n056",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n056",
+     "atSec": -1096765,
+     "wei": "150000000000000000"
+    }
+   ],
+   "regDelaySec": 5,
+   "claimDelaySec": 88671,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n057",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n057",
+     "atSec": -5021877,
+     "wei": "1560000000000000000"
+    }
+   ],
+   "regDelaySec": 936,
+   "claimDelaySec": 118699,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": true,
+   "checkIn": true
+  },
+  {
+   "id": "n058",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n058",
+     "atSec": -4358087,
+     "wei": "1500000000000000000"
+    }
+   ],
+   "regDelaySec": 281,
+   "claimDelaySec": 92053,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n059",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n059",
+     "atSec": -596059,
+     "wei": "1960000000000000000"
+    }
+   ],
+   "regDelaySec": 890,
+   "claimDelaySec": 75107,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n060",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n060",
+     "atSec": -364220,
+     "wei": "390000000000000000"
+    }
+   ],
+   "regDelaySec": 122615,
+   "claimDelaySec": 16477,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n061",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n061",
+     "atSec": -4535032,
+     "wei": "330000000000000000"
+    }
+   ],
+   "regDelaySec": 109971,
+   "claimDelaySec": 79592,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n062",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n062",
+     "atSec": -1622524,
+     "wei": "340000000000000000"
+    }
+   ],
+   "regDelaySec": 162534,
+   "claimDelaySec": 74972,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n063",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n063",
+     "atSec": -562562,
+     "wei": "880000000000000000"
+    }
+   ],
+   "regDelaySec": 17,
+   "claimDelaySec": 59870,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n064",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n064",
+     "atSec": -3321485,
+     "wei": "670000000000000000"
+    }
+   ],
+   "regDelaySec": 580,
+   "claimDelaySec": 8662,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n065",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n065",
+     "atSec": -3092527,
+     "wei": "1310000000000000000"
+    }
+   ],
+   "regDelaySec": 97765,
+   "claimDelaySec": 90176,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n066",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n066",
+     "atSec": -1698333,
+     "wei": "750000000000000000"
+    }
+   ],
+   "regDelaySec": 108174,
+   "claimDelaySec": 75588,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": false
+  },
+  {
+   "id": "n067",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n067",
+     "atSec": -1456453,
+     "wei": "660000000000000000"
+    }
+   ],
+   "regDelaySec": 89903,
+   "claimDelaySec": 57503,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n068",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n068",
+     "atSec": -2605336,
+     "wei": "600000000000000000"
+    }
+   ],
+   "regDelaySec": 9602,
+   "claimDelaySec": 50511,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n069",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n069",
+     "atSec": -3686145,
+     "wei": "780000000000000000"
+    }
+   ],
+   "regDelaySec": 1323,
+   "claimDelaySec": 37214,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n070",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n070",
+     "atSec": -3149244,
+     "wei": "1560000000000000000"
+    }
+   ],
+   "regDelaySec": 172016,
+   "claimDelaySec": 47258,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n071",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n071",
+     "atSec": -3527078,
+     "wei": "1070000000000000000"
+    }
+   ],
+   "regDelaySec": 1853,
+   "claimDelaySec": 103495,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": false
+  },
+  {
+   "id": "n072",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n072",
+     "atSec": -932126,
+     "wei": "1980000000000000000"
+    }
+   ],
+   "regDelaySec": 144991,
+   "claimDelaySec": 23480,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n073",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n073",
+     "atSec": -2531811,
+     "wei": "340000000000000000"
+    }
+   ],
+   "regDelaySec": 74957,
+   "claimDelaySec": 37869,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": true,
+   "checkIn": true
+  },
+  {
+   "id": "n074",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n074",
+     "atSec": -4710451,
+     "wei": "1190000000000000000"
+    }
+   ],
+   "regDelaySec": 84706,
+   "claimDelaySec": 72857,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n075",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n075",
+     "atSec": -2160138,
+     "wei": "1540000000000000000"
+    }
+   ],
+   "regDelaySec": 112172,
+   "claimDelaySec": 105382,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n076",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n076",
+     "atSec": -1955222,
+     "wei": "1550000000000000000"
+    }
+   ],
+   "regDelaySec": 83388,
+   "claimDelaySec": 123222,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n077",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n077",
+     "atSec": -3057878,
+     "wei": "1090000000000000000"
+    }
+   ],
+   "regDelaySec": 58854,
+   "claimDelaySec": 6680,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n078",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n078",
+     "atSec": -2118061,
+     "wei": "420000000000000000"
+    }
+   ],
+   "regDelaySec": 598,
+   "claimDelaySec": 7085,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n079",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n079",
+     "atSec": -2204562,
+     "wei": "1420000000000000000"
+    }
+   ],
+   "regDelaySec": 1263,
+   "claimDelaySec": 103772,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n080",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n080",
+     "atSec": -5091253,
+     "wei": "1460000000000000000"
+    }
+   ],
+   "regDelaySec": 156095,
+   "claimDelaySec": 138834,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n081",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n081",
+     "atSec": -3398174,
+     "wei": "1330000000000000000"
+    }
+   ],
+   "regDelaySec": 76047,
+   "claimDelaySec": 18658,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n082",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n082",
+     "atSec": -5105385,
+     "wei": "290000000000000000"
+    }
+   ],
+   "regDelaySec": 59873,
+   "claimDelaySec": 9348,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": false
+  },
+  {
+   "id": "n083",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n083",
+     "atSec": -1319568,
+     "wei": "1600000000000000000"
+    }
+   ],
+   "regDelaySec": 168984,
+   "claimDelaySec": 34758,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": false
+  },
+  {
+   "id": "n084",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n084",
+     "atSec": -2917921,
+     "wei": "780000000000000000"
+    }
+   ],
+   "regDelaySec": 6388,
+   "claimDelaySec": 10437,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n085",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n085",
+     "atSec": -3857935,
+     "wei": "1610000000000000000"
+    }
+   ],
+   "regDelaySec": 149550,
+   "claimDelaySec": 131057,
+   "releaseAfterClaimSec": 401046,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n086",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n086",
+     "atSec": -1426953,
+     "wei": "110000000000000000"
+    }
+   ],
+   "regDelaySec": 628,
+   "claimDelaySec": 101854,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n087",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n087",
+     "atSec": -4651988,
+     "wei": "1710000000000000000"
+    }
+   ],
+   "regDelaySec": 60139,
+   "claimDelaySec": 45571,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n088",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n088",
+     "atSec": -3549315,
+     "wei": "720000000000000000"
+    }
+   ],
+   "regDelaySec": 32416,
+   "claimDelaySec": 63254,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n089",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n089",
+     "atSec": -4202363,
+     "wei": "1170000000000000000"
+    }
+   ],
+   "regDelaySec": 23642,
+   "claimDelaySec": 143660,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n090",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n090",
+     "atSec": -1840313,
+     "wei": "760000000000000000"
+    }
+   ],
+   "regDelaySec": 85867,
+   "claimDelaySec": 52861,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": true,
+   "checkIn": true
+  },
+  {
+   "id": "n091",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n091",
+     "atSec": -1116008,
+     "wei": "870000000000000000"
+    }
+   ],
+   "regDelaySec": 59320,
+   "claimDelaySec": 138272,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n092",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n092",
+     "atSec": -2943449,
+     "wei": "1820000000000000000"
+    }
+   ],
+   "regDelaySec": 40624,
+   "claimDelaySec": 141752,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n093",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n093",
+     "atSec": -3870439,
+     "wei": "680000000000000000"
+    }
+   ],
+   "regDelaySec": 41709,
+   "claimDelaySec": 25423,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n094",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n094",
+     "atSec": -3322905,
+     "wei": "980000000000000000"
+    }
+   ],
+   "regDelaySec": 135444,
+   "claimDelaySec": 86298,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": false
+  },
+  {
+   "id": "n095",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n095",
+     "atSec": -3525228,
+     "wei": "1150000000000000000"
+    }
+   ],
+   "regDelaySec": 31998,
+   "claimDelaySec": 17905,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n096",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n096",
+     "atSec": -4868068,
+     "wei": "250000000000000000"
+    }
+   ],
+   "regDelaySec": 6193,
+   "claimDelaySec": 10795,
+   "releaseAfterClaimSec": 408021,
+   "leaveQueue": true,
+   "checkIn": true
+  },
+  {
+   "id": "n097",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n097",
+     "atSec": -328605,
+     "wei": "270000000000000000"
+    }
+   ],
+   "regDelaySec": 54012,
+   "claimDelaySec": 112763,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n098",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n098",
+     "atSec": -394949,
+     "wei": "860000000000000000"
+    }
+   ],
+   "regDelaySec": 68104,
+   "claimDelaySec": 3833,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n099",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n099",
+     "atSec": -235493,
+     "wei": "890000000000000000"
+    }
+   ],
+   "regDelaySec": 84585,
+   "claimDelaySec": 69199,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n100",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n100",
+     "atSec": -4374520,
+     "wei": "1380000000000000000"
+    }
+   ],
+   "regDelaySec": 1391,
+   "claimDelaySec": 35646,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n101",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n101",
+     "atSec": -1061862,
+     "wei": "140000000000000000"
+    }
+   ],
+   "regDelaySec": 122957,
+   "claimDelaySec": 6486,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": true,
+   "checkIn": true
+  },
+  {
+   "id": "n102",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n102",
+     "atSec": -4770193,
+     "wei": "1260000000000000000"
+    }
+   ],
+   "regDelaySec": 101,
+   "claimDelaySec": 37526,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n103",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n103",
+     "atSec": -2804700,
+     "wei": "370000000000000000"
+    }
+   ],
+   "regDelaySec": 129,
+   "claimDelaySec": 143323,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": false
+  },
+  {
+   "id": "n104",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n104",
+     "atSec": -4447353,
+     "wei": "1970000000000000000"
+    }
+   ],
+   "regDelaySec": 104271,
+   "claimDelaySec": 54359,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n105",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n105",
+     "atSec": -2713698,
+     "wei": "670000000000000000"
+    }
+   ],
+   "regDelaySec": 37386,
+   "claimDelaySec": 124607,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n106",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n106",
+     "atSec": -238485,
+     "wei": "1430000000000000000"
+    }
+   ],
+   "regDelaySec": 1983,
+   "claimDelaySec": 107296,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n107",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n107",
+     "atSec": -3502943,
+     "wei": "390000000000000000"
+    }
+   ],
+   "regDelaySec": 157,
+   "claimDelaySec": 20637,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": true,
+   "checkIn": true
+  },
+  {
+   "id": "n108",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n108",
+     "atSec": -5142069,
+     "wei": "300000000000000000"
+    }
+   ],
+   "regDelaySec": 101025,
+   "claimDelaySec": 129581,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n109",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n109",
+     "atSec": -2365952,
+     "wei": "620000000000000000"
+    }
+   ],
+   "regDelaySec": 8729,
+   "claimDelaySec": 140729,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": true,
+   "checkIn": true
+  },
+  {
+   "id": "n110",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n110",
+     "atSec": -4349243,
+     "wei": "540000000000000000"
+    }
+   ],
+   "regDelaySec": 122,
+   "claimDelaySec": 89352,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n111",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n111",
+     "atSec": -1450895,
+     "wei": "1970000000000000000"
+    }
+   ],
+   "regDelaySec": 97966,
+   "claimDelaySec": 133361,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": true,
+   "checkIn": true
+  },
+  {
+   "id": "n112",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n112",
+     "atSec": -2709538,
+     "wei": "230000000000000000"
+    }
+   ],
+   "regDelaySec": 70495,
+   "claimDelaySec": 128507,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n113",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n113",
+     "atSec": -3562837,
+     "wei": "1730000000000000000"
+    }
+   ],
+   "regDelaySec": 30834,
+   "claimDelaySec": 37824,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n114",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n114",
+     "atSec": -1167842,
+     "wei": "1060000000000000000"
+    }
+   ],
+   "regDelaySec": 65500,
+   "claimDelaySec": 107736,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n115",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n115",
+     "atSec": -3652120,
+     "wei": "1610000000000000000"
+    }
+   ],
+   "regDelaySec": 1298,
+   "claimDelaySec": 4055,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n116",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n116",
+     "atSec": -1128336,
+     "wei": "1450000000000000000"
+    }
+   ],
+   "regDelaySec": 65170,
+   "claimDelaySec": 128214,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n117",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n117",
+     "atSec": -138355,
+     "wei": "1870000000000000000"
+    }
+   ],
+   "regDelaySec": 70699,
+   "claimDelaySec": 13102,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n118",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n118",
+     "atSec": -1089312,
+     "wei": "1380000000000000000"
+    }
+   ],
+   "regDelaySec": 280,
+   "claimDelaySec": 51262,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n119",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n119",
+     "atSec": -1839045,
+     "wei": "440000000000000000"
+    }
+   ],
+   "regDelaySec": 152243,
+   "claimDelaySec": 70832,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n120",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n120",
+     "atSec": -2747409,
+     "wei": "1920000000000000000"
+    }
+   ],
+   "regDelaySec": 202,
+   "claimDelaySec": 95213,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n121",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n121",
+     "atSec": -1623971,
+     "wei": "1810000000000000000"
+    }
+   ],
+   "regDelaySec": 132158,
+   "claimDelaySec": 89800,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n122",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n122",
+     "atSec": -5094112,
+     "wei": "1130000000000000000"
+    }
+   ],
+   "regDelaySec": 380,
+   "claimDelaySec": 17215,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n123",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n123",
+     "atSec": -2402410,
+     "wei": "1710000000000000000"
+    }
+   ],
+   "regDelaySec": 463,
+   "claimDelaySec": 77173,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n124",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n124",
+     "atSec": -3833795,
+     "wei": "1560000000000000000"
+    }
+   ],
+   "regDelaySec": 131330,
+   "claimDelaySec": 32636,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n125",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n125",
+     "atSec": -3403383,
+     "wei": "930000000000000000"
+    }
+   ],
+   "regDelaySec": 87,
+   "claimDelaySec": 127011,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n126",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n126",
+     "atSec": -3706945,
+     "wei": "530000000000000000"
+    }
+   ],
+   "regDelaySec": 91730,
+   "claimDelaySec": 37969,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n127",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n127",
+     "atSec": -1525049,
+     "wei": "1080000000000000000"
+    }
+   ],
+   "regDelaySec": 89451,
+   "claimDelaySec": 119494,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n128",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n128",
+     "atSec": -2301628,
+     "wei": "1910000000000000000"
+    }
+   ],
+   "regDelaySec": 83294,
+   "claimDelaySec": 26566,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n129",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n129",
+     "atSec": -887094,
+     "wei": "680000000000000000"
+    }
+   ],
+   "regDelaySec": 199,
+   "claimDelaySec": 13674,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n130",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n130",
+     "atSec": -2456856,
+     "wei": "960000000000000000"
+    }
+   ],
+   "regDelaySec": 939,
+   "claimDelaySec": 25063,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n131",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n131",
+     "atSec": -3438368,
+     "wei": "1510000000000000000"
+    }
+   ],
+   "regDelaySec": 137282,
+   "claimDelaySec": 119757,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n132",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n132",
+     "atSec": -1166859,
+     "wei": "1990000000000000000"
+    }
+   ],
+   "regDelaySec": 398,
+   "claimDelaySec": 43037,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n133",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n133",
+     "atSec": -2618572,
+     "wei": "1850000000000000000"
+    }
+   ],
+   "regDelaySec": 315,
+   "claimDelaySec": 61716,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n134",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n134",
+     "atSec": -3788175,
+     "wei": "1900000000000000000"
+    }
+   ],
+   "regDelaySec": 81697,
+   "claimDelaySec": 51716,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n135",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n135",
+     "atSec": -1562987,
+     "wei": "1510000000000000000"
+    }
+   ],
+   "regDelaySec": 433,
+   "claimDelaySec": 67182,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n136",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n136",
+     "atSec": -2795335,
+     "wei": "1490000000000000000"
+    }
+   ],
+   "regDelaySec": 63302,
+   "claimDelaySec": 60200,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n137",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n137",
+     "atSec": -1052370,
+     "wei": "720000000000000000"
+    }
+   ],
+   "regDelaySec": 72455,
+   "claimDelaySec": 68797,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n138",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n138",
+     "atSec": -2329599,
+     "wei": "1340000000000000000"
+    }
+   ],
+   "regDelaySec": 113273,
+   "claimDelaySec": 6375,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n139",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n139",
+     "atSec": -4741581,
+     "wei": "300000000000000000"
+    }
+   ],
+   "regDelaySec": 42626,
+   "claimDelaySec": 111131,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n140",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n140",
+     "atSec": -793205,
+     "wei": "1110000000000000000"
+    }
+   ],
+   "regDelaySec": 34995,
+   "claimDelaySec": 102075,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n141",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n141",
+     "atSec": -3746455,
+     "wei": "830000000000000000"
+    }
+   ],
+   "regDelaySec": 55380,
+   "claimDelaySec": 80044,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n142",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n142",
+     "atSec": -204804,
+     "wei": "1880000000000000000"
+    }
+   ],
+   "regDelaySec": 76713,
+   "claimDelaySec": 123499,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n143",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n143",
+     "atSec": -4211098,
+     "wei": "1830000000000000000"
+    }
+   ],
+   "regDelaySec": 57734,
+   "claimDelaySec": 47972,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n144",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n144",
+     "atSec": -4385322,
+     "wei": "990000000000000000"
+    }
+   ],
+   "regDelaySec": 131775,
+   "claimDelaySec": 67685,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n145",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n145",
+     "atSec": -1934463,
+     "wei": "480000000000000000"
+    }
+   ],
+   "regDelaySec": 101254,
+   "claimDelaySec": 44414,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n146",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n146",
+     "atSec": -4473241,
+     "wei": "1690000000000000000"
+    }
+   ],
+   "regDelaySec": 137809,
+   "claimDelaySec": 23021,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n147",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n147",
+     "atSec": -4908226,
+     "wei": "870000000000000000"
+    }
+   ],
+   "regDelaySec": 33279,
+   "claimDelaySec": 126833,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n148",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n148",
+     "atSec": -4841955,
+     "wei": "580000000000000000"
+    }
+   ],
+   "regDelaySec": 866,
+   "claimDelaySec": 127832,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n149",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n149",
+     "atSec": -2667920,
+     "wei": "1030000000000000000"
+    }
+   ],
+   "regDelaySec": 334,
+   "claimDelaySec": 115424,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": false
+  },
+  {
+   "id": "n150",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n150",
+     "atSec": -3413535,
+     "wei": "1470000000000000000"
+    }
+   ],
+   "regDelaySec": 16450,
+   "claimDelaySec": 140723,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n151",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n151",
+     "atSec": -3976326,
+     "wei": "1590000000000000000"
+    }
+   ],
+   "regDelaySec": 137,
+   "claimDelaySec": 130816,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n152",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n152",
+     "atSec": -4272706,
+     "wei": "1010000000000000000"
+    }
+   ],
+   "regDelaySec": 138480,
+   "claimDelaySec": 128981,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n153",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n153",
+     "atSec": -1516642,
+     "wei": "150000000000000000"
+    }
+   ],
+   "regDelaySec": 341,
+   "claimDelaySec": 15789,
+   "releaseAfterClaimSec": 523084,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n154",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n154",
+     "atSec": -1830822,
+     "wei": "340000000000000000"
+    }
+   ],
+   "regDelaySec": 142236,
+   "claimDelaySec": 41285,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n155",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n155",
+     "atSec": -4282360,
+     "wei": "1490000000000000000"
+    }
+   ],
+   "regDelaySec": 928,
+   "claimDelaySec": 39746,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n156",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n156",
+     "atSec": -2184522,
+     "wei": "460000000000000000"
+    }
+   ],
+   "regDelaySec": 63573,
+   "claimDelaySec": 138642,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": true,
+   "checkIn": true
+  },
+  {
+   "id": "n157",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n157",
+     "atSec": -692557,
+     "wei": "830000000000000000"
+    }
+   ],
+   "regDelaySec": 218,
+   "claimDelaySec": 142650,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n158",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n158",
+     "atSec": -4944288,
+     "wei": "1750000000000000000"
+    }
+   ],
+   "regDelaySec": 151214,
+   "claimDelaySec": 90248,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n159",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n159",
+     "atSec": -1211939,
+     "wei": "1120000000000000000"
+    }
+   ],
+   "regDelaySec": 97877,
+   "claimDelaySec": 119927,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": true,
+   "checkIn": true
+  },
+  {
+   "id": "n160",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n160",
+     "atSec": -3242731,
+     "wei": "870000000000000000"
+    }
+   ],
+   "regDelaySec": 84013,
+   "claimDelaySec": 18175,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n161",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n161",
+     "atSec": -4300134,
+     "wei": "660000000000000000"
+    }
+   ],
+   "regDelaySec": 90187,
+   "claimDelaySec": 82798,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": true,
+   "checkIn": true
+  },
+  {
+   "id": "n162",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n162",
+     "atSec": -4029603,
+     "wei": "390000000000000000"
+    }
+   ],
+   "regDelaySec": 463,
+   "claimDelaySec": 16945,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": false
+  },
+  {
+   "id": "n163",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n163",
+     "atSec": -2482047,
+     "wei": "1190000000000000000"
+    }
+   ],
+   "regDelaySec": 72,
+   "claimDelaySec": 31046,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n164",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n164",
+     "atSec": -2744503,
+     "wei": "310000000000000000"
+    }
+   ],
+   "regDelaySec": 580,
+   "claimDelaySec": 28912,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "n165",
+   "role": "normal",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "F-n165",
+     "atSec": -1719656,
+     "wei": "1240000000000000000"
+    }
+   ],
+   "regDelaySec": 45758,
+   "claimDelaySec": 32436,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "c00",
+   "role": "club",
+   "isScalper": false,
+   "group": "club",
+   "fundings": [
+    {
+     "funder": "F-c00",
+     "atSec": -345673,
+     "wei": "1260000000000000000"
+    },
+    {
+     "funder": "F-club-officer",
+     "atSec": -172800,
+     "wei": "500000000000000000"
+    }
+   ],
+   "regDelaySec": 18559,
+   "claimDelaySec": 31563,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "c01",
+   "role": "club",
+   "isScalper": false,
+   "group": "club",
+   "fundings": [
+    {
+     "funder": "F-c01",
+     "atSec": -4431504,
+     "wei": "1990000000000000000"
+    },
+    {
+     "funder": "F-club-officer",
+     "atSec": -172740,
+     "wei": "500000000000000000"
+    }
+   ],
+   "regDelaySec": 90903,
+   "claimDelaySec": 9802,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": false
+  },
+  {
+   "id": "c02",
+   "role": "club",
+   "isScalper": false,
+   "group": "club",
+   "fundings": [
+    {
+     "funder": "F-c02",
+     "atSec": -4754583,
+     "wei": "380000000000000000"
+    },
+    {
+     "funder": "F-club-officer",
+     "atSec": -172680,
+     "wei": "500000000000000000"
+    }
+   ],
+   "regDelaySec": 99681,
+   "claimDelaySec": 49374,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": false
+  },
+  {
+   "id": "c03",
+   "role": "club",
+   "isScalper": false,
+   "group": "club",
+   "fundings": [
+    {
+     "funder": "F-c03",
+     "atSec": -2628264,
+     "wei": "830000000000000000"
+    },
+    {
+     "funder": "F-club-officer",
+     "atSec": -172620,
+     "wei": "500000000000000000"
+    }
+   ],
+   "regDelaySec": 65790,
+   "claimDelaySec": 85699,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "c04",
+   "role": "club",
+   "isScalper": false,
+   "group": "club",
+   "fundings": [
+    {
+     "funder": "F-c04",
+     "atSec": -4156965,
+     "wei": "1200000000000000000"
+    },
+    {
+     "funder": "F-club-officer",
+     "atSec": -172560,
+     "wei": "500000000000000000"
+    }
+   ],
+   "regDelaySec": 17847,
+   "claimDelaySec": 97206,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "c05",
+   "role": "club",
+   "isScalper": false,
+   "group": "club",
+   "fundings": [
+    {
+     "funder": "F-c05",
+     "atSec": -2169633,
+     "wei": "1870000000000000000"
+    },
+    {
+     "funder": "F-club-officer",
+     "atSec": -172500,
+     "wei": "500000000000000000"
+    }
+   ],
+   "regDelaySec": 160145,
+   "claimDelaySec": 58565,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "c06",
+   "role": "club",
+   "isScalper": false,
+   "group": "club",
+   "fundings": [
+    {
+     "funder": "F-c06",
+     "atSec": -1570904,
+     "wei": "1130000000000000000"
+    },
+    {
+     "funder": "F-club-officer",
+     "atSec": -172440,
+     "wei": "500000000000000000"
+    }
+   ],
+   "regDelaySec": 79802,
+   "claimDelaySec": 139821,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "c07",
+   "role": "club",
+   "isScalper": false,
+   "group": "club",
+   "fundings": [
+    {
+     "funder": "F-c07",
+     "atSec": -1848797,
+     "wei": "1460000000000000000"
+    },
+    {
+     "funder": "F-club-officer",
+     "atSec": -172380,
+     "wei": "500000000000000000"
+    }
+   ],
+   "regDelaySec": 28695,
+   "claimDelaySec": 58229,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "c08",
+   "role": "club",
+   "isScalper": false,
+   "group": "club",
+   "fundings": [
+    {
+     "funder": "F-c08",
+     "atSec": -2768676,
+     "wei": "1860000000000000000"
+    },
+    {
+     "funder": "F-club-officer",
+     "atSec": -172320,
+     "wei": "500000000000000000"
+    }
+   ],
+   "regDelaySec": 44482,
+   "claimDelaySec": 18285,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": true,
+   "checkIn": false
+  },
+  {
+   "id": "c09",
+   "role": "club",
+   "isScalper": false,
+   "group": "club",
+   "fundings": [
+    {
+     "funder": "F-c09",
+     "atSec": -3496427,
+     "wei": "1850000000000000000"
+    },
+    {
+     "funder": "F-club-officer",
+     "atSec": -172260,
+     "wei": "500000000000000000"
+    }
+   ],
+   "regDelaySec": 67821,
+   "claimDelaySec": 84888,
+   "releaseAfterClaimSec": 632126,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "p00",
+   "role": "friends",
+   "isScalper": false,
+   "group": "friends",
+   "fundings": [
+    {
+     "funder": "F-p00",
+     "atSec": -221651,
+     "wei": "1500000000000000000"
+    }
+   ],
+   "regDelaySec": 215,
+   "claimDelaySec": 123241,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "p01",
+   "role": "friends",
+   "isScalper": false,
+   "group": "friends",
+   "fundings": [
+    {
+     "funder": "F-p01",
+     "atSec": -4096425,
+     "wei": "690000000000000000"
+    }
+   ],
+   "regDelaySec": 245,
+   "claimDelaySec": 126978,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "p02",
+   "role": "friends",
+   "isScalper": false,
+   "group": "friends",
+   "fundings": [
+    {
+     "funder": "F-p02",
+     "atSec": -905014,
+     "wei": "1560000000000000000"
+    }
+   ],
+   "regDelaySec": 251,
+   "claimDelaySec": 73321,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": false
+  },
+  {
+   "id": "p03",
+   "role": "friends",
+   "isScalper": false,
+   "group": "friends",
+   "fundings": [
+    {
+     "funder": "F-p03",
+     "atSec": -4448121,
+     "wei": "420000000000000000"
+    }
+   ],
+   "regDelaySec": 258,
+   "claimDelaySec": 87035,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "p04",
+   "role": "friends",
+   "isScalper": false,
+   "group": "friends",
+   "fundings": [
+    {
+     "funder": "F-p04",
+     "atSec": -4220364,
+     "wei": "990000000000000000"
+    }
+   ],
+   "regDelaySec": 234,
+   "claimDelaySec": 82840,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "p05",
+   "role": "friends",
+   "isScalper": false,
+   "group": "friends",
+   "fundings": [
+    {
+     "funder": "F-p05",
+     "atSec": -1972432,
+     "wei": "860000000000000000"
+    }
+   ],
+   "regDelaySec": 267,
+   "claimDelaySec": 20223,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "w00",
+   "role": "company",
+   "isScalper": false,
+   "group": "company",
+   "fundings": [
+    {
+     "funder": "F-w00",
+     "atSec": -4480561,
+     "wei": "100000000000000000"
+    },
+    {
+     "funder": "F-company-welfare",
+     "atSec": -10573,
+     "wei": "11000000000000000"
+    }
+   ],
+   "regDelaySec": 61646,
+   "claimDelaySec": 76672,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "w01",
+   "role": "company",
+   "isScalper": false,
+   "group": "company",
+   "fundings": [
+    {
+     "funder": "F-w01",
+     "atSec": -4035594,
+     "wei": "780000000000000000"
+    },
+    {
+     "funder": "F-company-welfare",
+     "atSec": -10543,
+     "wei": "11000000000000000"
+    }
+   ],
+   "regDelaySec": 61614,
+   "claimDelaySec": 90467,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "w02",
+   "role": "company",
+   "isScalper": false,
+   "group": "company",
+   "fundings": [
+    {
+     "funder": "F-w02",
+     "atSec": -3558249,
+     "wei": "420000000000000000"
+    },
+    {
+     "funder": "F-company-welfare",
+     "atSec": -10513,
+     "wei": "11000000000000000"
+    }
+   ],
+   "regDelaySec": 61565,
+   "claimDelaySec": 29676,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "w03",
+   "role": "company",
+   "isScalper": false,
+   "group": "company",
+   "fundings": [
+    {
+     "funder": "F-w03",
+     "atSec": -3077150,
+     "wei": "1950000000000000000"
+    },
+    {
+     "funder": "F-company-welfare",
+     "atSec": -10483,
+     "wei": "11000000000000000"
+    }
+   ],
+   "regDelaySec": 61456,
+   "claimDelaySec": 85385,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "w04",
+   "role": "company",
+   "isScalper": false,
+   "group": "company",
+   "fundings": [
+    {
+     "funder": "F-w04",
+     "atSec": -3369200,
+     "wei": "890000000000000000"
+    },
+    {
+     "funder": "F-company-welfare",
+     "atSec": -10453,
+     "wei": "11000000000000000"
+    }
+   ],
+   "regDelaySec": 61622,
+   "claimDelaySec": 32307,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "w05",
+   "role": "company",
+   "isScalper": false,
+   "group": "company",
+   "fundings": [
+    {
+     "funder": "F-w05",
+     "atSec": -2679262,
+     "wei": "1430000000000000000"
+    },
+    {
+     "funder": "F-company-welfare",
+     "atSec": -10423,
+     "wei": "11000000000000000"
+    }
+   ],
+   "regDelaySec": 61625,
+   "claimDelaySec": 45967,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": true,
+   "checkIn": true
+  },
+  {
+   "id": "w06",
+   "role": "company",
+   "isScalper": false,
+   "group": "company",
+   "fundings": [
+    {
+     "funder": "F-w06",
+     "atSec": -4400947,
+     "wei": "280000000000000000"
+    },
+    {
+     "funder": "F-company-welfare",
+     "atSec": -10393,
+     "wei": "11000000000000000"
+    }
+   ],
+   "regDelaySec": 61655,
+   "claimDelaySec": 11999,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "w07",
+   "role": "company",
+   "isScalper": false,
+   "group": "company",
+   "fundings": [
+    {
+     "funder": "F-w07",
+     "atSec": -4570008,
+     "wei": "1160000000000000000"
+    },
+    {
+     "funder": "F-company-welfare",
+     "atSec": -10363,
+     "wei": "11000000000000000"
+    }
+   ],
+   "regDelaySec": 61447,
+   "claimDelaySec": 59371,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": true,
+   "checkIn": true
+  },
+  {
+   "id": "w08",
+   "role": "company",
+   "isScalper": false,
+   "group": "company",
+   "fundings": [
+    {
+     "funder": "F-w08",
+     "atSec": -3263013,
+     "wei": "420000000000000000"
+    },
+    {
+     "funder": "F-company-welfare",
+     "atSec": -10333,
+     "wei": "11000000000000000"
+    }
+   ],
+   "regDelaySec": 61513,
+   "claimDelaySec": 43761,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": true,
+   "checkIn": true
+  },
+  {
+   "id": "w09",
+   "role": "company",
+   "isScalper": false,
+   "group": "company",
+   "fundings": [
+    {
+     "funder": "F-w09",
+     "atSec": -4120942,
+     "wei": "1670000000000000000"
+    },
+    {
+     "funder": "F-company-welfare",
+     "atSec": -10303,
+     "wei": "11000000000000000"
+    }
+   ],
+   "regDelaySec": 61465,
+   "claimDelaySec": 140616,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "w10",
+   "role": "company",
+   "isScalper": false,
+   "group": "company",
+   "fundings": [
+    {
+     "funder": "F-w10",
+     "atSec": -4310903,
+     "wei": "1110000000000000000"
+    },
+    {
+     "funder": "F-company-welfare",
+     "atSec": -10273,
+     "wei": "11000000000000000"
+    }
+   ],
+   "regDelaySec": 61703,
+   "claimDelaySec": 79906,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "w11",
+   "role": "company",
+   "isScalper": false,
+   "group": "company",
+   "fundings": [
+    {
+     "funder": "F-w11",
+     "atSec": -3635146,
+     "wei": "940000000000000000"
+    },
+    {
+     "funder": "F-company-welfare",
+     "atSec": -10243,
+     "wei": "11000000000000000"
+    }
+   ],
+   "regDelaySec": 61656,
+   "claimDelaySec": 57842,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "s00",
+   "role": "solo",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "__exchange__",
+     "atSec": -195575,
+     "wei": "11868000000000000"
+    }
+   ],
+   "regDelaySec": 14,
+   "claimDelaySec": 1949,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "s01",
+   "role": "solo",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "__exchange__",
+     "atSec": -73412,
+     "wei": "11767000000000000"
+    }
+   ],
+   "regDelaySec": 2,
+   "claimDelaySec": 20123,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "s02",
+   "role": "solo",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "__exchange__",
+     "atSec": -101426,
+     "wei": "11523000000000000"
+    }
+   ],
+   "regDelaySec": 29,
+   "claimDelaySec": 3655,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "s03",
+   "role": "solo",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "__exchange__",
+     "atSec": -217327,
+     "wei": "11709000000000000"
+    }
+   ],
+   "regDelaySec": 28,
+   "claimDelaySec": 4958,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "s04",
+   "role": "solo",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "__exchange__",
+     "atSec": -229507,
+     "wei": "11542000000000000"
+    }
+   ],
+   "regDelaySec": 3,
+   "claimDelaySec": 21114,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "s05",
+   "role": "solo",
+   "isScalper": false,
+   "group": null,
+   "fundings": [
+    {
+     "funder": "__exchange__",
+     "atSec": -110670,
+     "wei": "11438000000000000"
+    }
+   ],
+   "regDelaySec": 7,
+   "claimDelaySec": 3571,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "r00",
+   "role": "ring",
+   "isScalper": true,
+   "group": "ring-1",
+   "fundings": [
+    {
+     "funder": "F-ring-mule",
+     "atSec": -6917,
+     "wei": "11125000000000000"
+    }
+   ],
+   "regDelaySec": 22,
+   "claimDelaySec": 1974,
+   "releaseAfterClaimSec": 8718,
+   "leaveQueue": false,
+   "checkIn": false
+  },
+  {
+   "id": "r01",
+   "role": "ring",
+   "isScalper": true,
+   "group": "ring-1",
+   "fundings": [
+    {
+     "funder": "F-ring-mule",
+     "atSec": -2948,
+     "wei": "11018000000000000"
+    }
+   ],
+   "regDelaySec": 38,
+   "claimDelaySec": 1448,
+   "releaseAfterClaimSec": 4610,
+   "leaveQueue": false,
+   "checkIn": false
+  },
+  {
+   "id": "r02",
+   "role": "ring",
+   "isScalper": true,
+   "group": "ring-1",
+   "fundings": [
+    {
+     "funder": "F-ring-mule",
+     "atSec": -5740,
+     "wei": "11108000000000000"
+    }
+   ],
+   "regDelaySec": 31,
+   "claimDelaySec": 2334,
+   "releaseAfterClaimSec": 3708,
+   "leaveQueue": false,
+   "checkIn": false
+  },
+  {
+   "id": "r03",
+   "role": "ring",
+   "isScalper": true,
+   "group": "ring-1",
+   "fundings": [
+    {
+     "funder": "F-ring-mule",
+     "atSec": -9071,
+     "wei": "11144000000000000"
+    }
+   ],
+   "regDelaySec": 18,
+   "claimDelaySec": 1054,
+   "releaseAfterClaimSec": 7825,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "r04",
+   "role": "ring",
+   "isScalper": true,
+   "group": "ring-1",
+   "fundings": [
+    {
+     "funder": "F-ring-mule",
+     "atSec": -10230,
+     "wei": "11104000000000000"
+    }
+   ],
+   "regDelaySec": 478,
+   "claimDelaySec": 1213,
+   "releaseAfterClaimSec": 10745,
+   "leaveQueue": false,
+   "checkIn": false
+  },
+  {
+   "id": "r05",
+   "role": "ring",
+   "isScalper": true,
+   "group": "ring-1",
+   "fundings": [
+    {
+     "funder": "F-ring-mule",
+     "atSec": -10559,
+     "wei": "11119000000000000"
+    }
+   ],
+   "regDelaySec": 18,
+   "claimDelaySec": 520,
+   "releaseAfterClaimSec": 7873,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "r06",
+   "role": "ring",
+   "isScalper": true,
+   "group": "ring-1",
+   "fundings": [
+    {
+     "funder": "F-ring-mule",
+     "atSec": -7538,
+     "wei": "11179000000000000"
+    }
+   ],
+   "regDelaySec": 19,
+   "claimDelaySec": 2666,
+   "releaseAfterClaimSec": 989,
+   "leaveQueue": false,
+   "checkIn": false
+  },
+  {
+   "id": "r07",
+   "role": "ring",
+   "isScalper": true,
+   "group": "ring-1",
+   "fundings": [
+    {
+     "funder": "F-ring-mule",
+     "atSec": -9930,
+     "wei": "11128000000000000"
+    }
+   ],
+   "regDelaySec": 31,
+   "claimDelaySec": 1712,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": false
+  },
+  {
+   "id": "r08",
+   "role": "ring",
+   "isScalper": true,
+   "group": "ring-1",
+   "fundings": [
+    {
+     "funder": "F-ring-mule",
+     "atSec": -8802,
+     "wei": "11192000000000000"
+    }
+   ],
+   "regDelaySec": 27,
+   "claimDelaySec": 2517,
+   "releaseAfterClaimSec": 6614,
+   "leaveQueue": false,
+   "checkIn": false
+  },
+  {
+   "id": "r09",
+   "role": "ring",
+   "isScalper": true,
+   "group": "ring-1",
+   "fundings": [
+    {
+     "funder": "F-ring-mule",
+     "atSec": -5625,
+     "wei": "11092000000000000"
+    }
+   ],
+   "regDelaySec": 29,
+   "claimDelaySec": 2273,
+   "releaseAfterClaimSec": 8139,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "r10",
+   "role": "ring",
+   "isScalper": true,
+   "group": "ring-1",
+   "fundings": [
+    {
+     "funder": "F-aged-r10",
+     "atSec": -3664923,
+     "wei": "20000000000000000"
+    },
+    {
+     "funder": "F-ring-mule",
+     "atSec": -2820,
+     "wei": "11179000000000000"
+    }
+   ],
+   "regDelaySec": 586,
+   "claimDelaySec": 665,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "r11",
+   "role": "ring",
+   "isScalper": true,
+   "group": "ring-1",
+   "fundings": [
+    {
+     "funder": "F-ring-mule",
+     "atSec": -4752,
+     "wei": "11177000000000000"
+    }
+   ],
+   "regDelaySec": 304,
+   "claimDelaySec": 2046,
+   "releaseAfterClaimSec": 9090,
+   "leaveQueue": false,
+   "checkIn": false
+  },
+  {
+   "id": "r12",
+   "role": "ring",
+   "isScalper": true,
+   "group": "ring-1",
+   "fundings": [
+    {
+     "funder": "F-ring-mule",
+     "atSec": -3376,
+     "wei": "11055000000000000"
+    }
+   ],
+   "regDelaySec": 7,
+   "claimDelaySec": 1562,
+   "releaseAfterClaimSec": 1688,
+   "leaveQueue": false,
+   "checkIn": false
+  },
+  {
+   "id": "r13",
+   "role": "ring",
+   "isScalper": true,
+   "group": "ring-1",
+   "fundings": [
+    {
+     "funder": "F-ring-mule",
+     "atSec": -5605,
+     "wei": "11156000000000000"
+    }
+   ],
+   "regDelaySec": 4,
+   "claimDelaySec": 1887,
+   "releaseAfterClaimSec": 1498,
+   "leaveQueue": false,
+   "checkIn": false
+  },
+  {
+   "id": "r14",
+   "role": "ring",
+   "isScalper": true,
+   "group": "ring-1",
+   "fundings": [
+    {
+     "funder": "F-ring-mule",
+     "atSec": -9135,
+     "wei": "11072000000000000"
+    }
+   ],
+   "regDelaySec": 11,
+   "claimDelaySec": 1063,
+   "releaseAfterClaimSec": 5240,
+   "leaveQueue": false,
+   "checkIn": false
+  },
+  {
+   "id": "r15",
+   "role": "ring",
+   "isScalper": true,
+   "group": "ring-1",
+   "fundings": [
+    {
+     "funder": "F-aged-r15",
+     "atSec": -2541490,
+     "wei": "20000000000000000"
+    },
+    {
+     "funder": "F-ring-mule",
+     "atSec": -3372,
+     "wei": "11055000000000000"
+    }
+   ],
+   "regDelaySec": 691,
+   "claimDelaySec": 1748,
+   "releaseAfterClaimSec": 9343,
+   "leaveQueue": false,
+   "checkIn": false
+  },
+  {
+   "id": "r16",
+   "role": "ring",
+   "isScalper": true,
+   "group": "ring-1",
+   "fundings": [
+    {
+     "funder": "__exchange__",
+     "atSec": -5123,
+     "wei": "11100000000000000"
+    }
+   ],
+   "regDelaySec": 37,
+   "claimDelaySec": 378,
+   "releaseAfterClaimSec": 9413,
+   "leaveQueue": false,
+   "checkIn": false
+  },
+  {
+   "id": "r17",
+   "role": "ring",
+   "isScalper": true,
+   "group": "ring-1",
+   "fundings": [
+    {
+     "funder": "__exchange__",
+     "atSec": -9291,
+     "wei": "11158000000000000"
+    }
+   ],
+   "regDelaySec": 35,
+   "claimDelaySec": 3298,
+   "releaseAfterClaimSec": 8296,
+   "leaveQueue": false,
+   "checkIn": true
+  },
+  {
+   "id": "r18",
+   "role": "ring",
+   "isScalper": true,
+   "group": "ring-1",
+   "fundings": [
+    {
+     "funder": "__exchange__",
+     "atSec": -2530,
+     "wei": "11081000000000000"
+    }
+   ],
+   "regDelaySec": 20,
+   "claimDelaySec": 2819,
+   "releaseAfterClaimSec": 6124,
+   "leaveQueue": false,
+   "checkIn": false
+  },
+  {
+   "id": "r19",
+   "role": "ring",
+   "isScalper": true,
+   "group": "ring-1",
+   "fundings": [
+    {
+     "funder": "__exchange__",
+     "atSec": -3571,
+     "wei": "11170000000000000"
+    }
+   ],
+   "regDelaySec": 249,
+   "claimDelaySec": 2916,
+   "releaseAfterClaimSec": null,
+   "leaveQueue": false,
+   "checkIn": false
+  }
+ ]
+}

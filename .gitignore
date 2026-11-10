@@ -1,0 +1,36 @@
+# 機密
+.env
+.env.*
+!.env.example
+
+# 依賴與建置
+node_modules/
+dist/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Hardhat
+contracts/artifacts/
+contracts/cache/
+contracts/typechain-types/
+contracts/coverage/
+
+# 本機鏈產生的檔案（每次重新部署都會變）
+deployments/localhost.json
+deployments/*.localhost.json
+deployments/mock-identities.json
+ai/data/risk-*.json
+ai/data/graph-*.json
+ai/data/chain-cache-*.json
+ai/data/posts-*.json
+ai/data/*.tmp
+
+# 主辦方的種子檔絕不可提交
+seed-event-*.json
+
+.DS_Store
+
+# 前端截圖（web/scripts/screens.mjs 產生）
+web/screens/

@@ -1,0 +1,163 @@
+import { keccak256, toUtf8Bytes } from "ethers";
+import { AI_URL, PASS_URL } from "./config";
+import { PASS_AUTH_TTL, passAuthMessage } from "./signing";
+
+export class ApiError extends Error {
+  constructor(code, message, status) {
+    super(message);
+    this.code = code;
+    this.status = status;
+  }
+}
+
+async function request(base, path, { method = "GET", body, headers = {} } = {}) {
+  let res;
+  try {
+    res = await fetch(base + path, {
+      method,
+      headers: { ...(body ? { "content-type": "application/json" } : {}), ...headers },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new ApiError("NETWORK", "連不上服務，請確認網路後再試", 0);
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = data.error || data.detail || {};
+    const ex = new ApiError(err.code || "ERROR", err.message || "發生錯誤，請稍後再試", res.status);
+    ex.detail = err.detail;
+    throw ex;
+  }
+  return data;
+}
+
+// ── 身分驗證服務 ──
+export const getConfig = () => request(PASS_URL, "/v1/config");
+export const getHealth = () => request(PASS_URL, "/v1/health");
+export const getIdentity = (address) => request(PASS_URL, `/v1/identity/${address}`);
+// 申請通行證的本人證明：錢包簽一次，30 分鐘內重複使用（存在這個分頁）
+const passAuthKey = (address) => `fairticket.passauth.${address.toLowerCase()}`;
+async function passAuth(signer, address, fresh) {
+  const now = Math.floor(Date.now() / 1000);
+  if (!fresh) {
+    try {
+      const a = JSON.parse(sessionStorage.getItem(passAuthKey(address)) || "null");
+      if (a && a.until - 120 > now) return a;
+    } catch {
+      /* 讀不到就重新簽 */
+    }
+  }
+  const until = now + PASS_AUTH_TTL;
+  const a = { until, sig: await signer.signMessage(passAuthMessage(address, until)) };
+  try {
+    sessionStorage.setItem(passAuthKey(address), JSON.stringify(a));
+  } catch {
+    /* 無痕模式：下次再簽 */
+  }
+  return a;
+}
+
+/** 通行證；access=true 時申請無障礙資格通行證（購買無障礙席）。需要錢包簽章證明是本人申請。 */
+export async function requestPass(signer, eventId, { access = false } = {}) {
+  const address = await signer.getAddress();
+  const send = async (fresh) =>
+    request(PASS_URL, "/v1/pass", {
+      method: "POST",
+      body: { address, eventId: Number(eventId), ...(access ? { access: true } : {}), auth: await passAuth(signer, address, fresh) },
+    });
+  try {
+    return await send(false);
+  } catch (e) {
+    if (e.code !== "AUTH_INVALID") throw e;
+    return send(true); // 存著的證明過期或電腦時間有落差：重新簽一次
+  }
+}
+export const listEventMeta = () => request(PASS_URL, "/v1/events").then((r) => r.events);
+export const getEventMeta = (eventId) => request(PASS_URL, `/v1/events/${eventId}`).catch(() => null);
+export const devTimeTravel = (seconds) => request(PASS_URL, "/v1/dev/time-travel", { method: "POST", body: { seconds } });
+export const devMine = (blocks) => request(PASS_URL, "/v1/dev/mine", { method: "POST", body: { blocks } });
+
+export function metaMessage(eventId, ts, meta) {
+  return `FairTicket 活動資訊\n活動:${eventId}\n時間:${ts}\n內容:${keccak256(toUtf8Bytes(JSON.stringify(meta)))}`;
+}
+
+export async function putEventMeta(signer, eventId, meta) {
+  const ts = Math.floor(Date.now() / 1000);
+  const sig = await signer.signMessage(metaMessage(eventId, ts, meta));
+  return request(PASS_URL, `/v1/events/${eventId}`, {
+    method: "PUT",
+    body: { meta },
+    headers: { "x-ft-address": await signer.getAddress(), "x-ft-timestamp": String(ts), "x-ft-signature": sig },
+  });
+}
+
+// ── AI 服務（主辦方簽章） ──
+async function adminHeaders(signer, eventId) {
+  const ts = Math.floor(Date.now() / 1000);
+  const sig = await signer.signMessage(`FairTicket 風險儀表板\n活動:${eventId}\n時間:${ts}`);
+  return { "x-ft-address": await signer.getAddress(), "x-ft-timestamp": String(ts), "x-ft-signature": sig };
+}
+
+export async function getRisk(signer, eventId) {
+  return request(AI_URL, `/v1/risk/${eventId}`, { headers: await adminHeaders(signer, eventId) });
+}
+export async function recomputeRisk(signer, eventId) {
+  return request(AI_URL, `/v1/risk/${eventId}/recompute`, { method: "POST", headers: await adminHeaders(signer, eventId) });
+}
+export async function markReviewed(signer, eventId, nullifier, reviewed = true) {
+  return request(AI_URL, `/v1/risk/${eventId}/review`, { method: "POST", body: { nullifier, reviewed }, headers: await adminHeaders(signer, eventId) });
+}
+
+// ── 社群巡檢（AI-6） ──
+export async function checkPost(signer, eventId, text) {
+  return request(AI_URL, `/v1/posts/${eventId}`, { method: "POST", body: { text }, headers: await adminHeaders(signer, eventId) });
+}
+export async function listPosts(signer, eventId) {
+  return request(AI_URL, `/v1/posts/${eventId}`, { headers: await adminHeaders(signer, eventId) });
+}
+export async function postSamples(signer, eventId) {
+  return request(AI_URL, `/v1/posts/${eventId}/samples`, { headers: await adminHeaders(signer, eventId) });
+}
+
+// ── 驗票離線模式（CK-5）：備份待補送清單（只有票號與掃描時間），驗票人員錢包簽章 ──
+export const gateMessage = (eventId, ts) => `FairTicket 驗票同步\n活動:${eventId}\n時間:${ts}`;
+export async function syncGateSession(signer, eventId, deviceId, pending) {
+  const ts = Math.floor(Date.now() / 1000);
+  const sig = await signer.signMessage(gateMessage(eventId, ts));
+  return request(PASS_URL, `/v1/gate/${eventId}/session`, {
+    method: "POST",
+    body: { deviceId, pending },
+    headers: { "x-ft-address": await signer.getAddress(), "x-ft-timestamp": String(ts), "x-ft-signature": sig },
+  });
+}
+
+// ── 申訴（被取消票券的持票人 ↔ 主辦方）：簽章格式與 pass-service/src/app.js 相同 ──
+const hashText = (t) => keccak256(toUtf8Bytes(t));
+const nowTs = () => Math.floor(Date.now() / 1000);
+async function signedHeaders(signer, message) {
+  return { "x-ft-address": await signer.getAddress(), "x-ft-timestamp": String(message.ts), "x-ft-signature": await signer.signMessage(message.text) };
+}
+export async function submitAppeal(signer, eventId, tokenId, message) {
+  const ts = nowTs();
+  const text = `FairTicket 申訴\n活動:${eventId}\n票號:${tokenId}\n時間:${ts}\n內容:${hashText(message)}`;
+  return request(PASS_URL, `/v1/appeals/${eventId}/${tokenId}`, { method: "POST", body: { message }, headers: await signedHeaders(signer, { ts, text }) });
+}
+export async function myAppeals(signer) {
+  const ts = nowTs();
+  const r = await request(PASS_URL, "/v1/appeals/mine", { method: "POST", body: {}, headers: await signedHeaders(signer, { ts, text: `FairTicket 我的申訴\n時間:${ts}` }) });
+  return r.appeals;
+}
+export async function eventAppeals(signer, eventId) {
+  const ts = nowTs();
+  const r = await request(PASS_URL, `/v1/appeals/${eventId}`, { headers: await signedHeaders(signer, { ts, text: `FairTicket 申訴管理\n活動:${eventId}\n時間:${ts}` }) });
+  return r.appeals;
+}
+export async function replyAppeal(signer, eventId, tokenId, reply) {
+  const ts = nowTs();
+  const text = `FairTicket 申訴回覆\n活動:${eventId}\n票號:${tokenId}\n時間:${ts}\n內容:${hashText(reply)}`;
+  return request(PASS_URL, `/v1/appeals/${eventId}/${tokenId}/reply`, { method: "POST", body: { reply }, headers: await signedHeaders(signer, { ts, text }) });
+}
+export const appealStats = (eventId) => request(PASS_URL, `/v1/appeals/${eventId}/stats`).catch(() => null);
+
+// ── 手續費代付 ──
+export const relayAction = (action, sig) => request(PASS_URL, "/v1/relay", { method: "POST", body: { action, sig } });

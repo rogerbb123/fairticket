@@ -1,0 +1,158 @@
+/* 首頁「一人一票」示意動畫。全部規則限定在 .oi 底下，不影響網站其他地方。 */
+.oi {
+  /* 版面：視窗離舞台上、左、右各一個間距，往下超出舞台（pinned, bottom bleed） */
+  & .ss-stage {
+    --gutter: 32px;
+    overflow: hidden;
+    border-radius: 16px;
+    background: var(--ss-well);
+  }
+
+  .oi-win {
+    position: absolute;
+    top: var(--gutter);
+    left: var(--gutter);
+    width: 624px;
+    height: 400px;
+    box-shadow: var(--ss-shadow-hero);
+  }
+
+  .oi-page {
+    display: grid;
+    align-content: start;
+    gap: 18px;
+    height: 100%;
+    padding: 24px 28px;
+    background: var(--ss-surface);
+  }
+
+  .oi-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .oi-titles { display: grid; gap: 10px; }
+  .oi-title { color: var(--ss-text-strong); font-size: 20px; font-weight: 700; line-height: 1.3; }
+  .oi-meta { display: flex; gap: 8px; }
+
+  /* 帳號切換：右上角，選單向下展開 */
+  .oi-account { position: relative; flex: none; }
+  .oi-wallet {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 32px;
+    padding: 0 10px 0 6px;
+    border-radius: 999px;
+    background: var(--ss-surface);
+    box-shadow: inset 0 0 0 1px var(--ss-line);
+    color: var(--ss-text-strong);
+    font-size: 13px;
+    font-weight: 600;
+    transition: background-color 0.15s ease;
+  }
+  .oi-wallet[data-hover],
+  .oi-wallet[data-open] { background: var(--ss-canvas); }
+  .oi-chev { color: var(--ss-icon); flex: none; }
+
+  .oi-menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    width: 168px;
+    padding: 4px;
+    z-index: 2;
+  }
+  .oi-menu__row {
+    display: grid;
+    grid-template-columns: 18px 1fr 14px;
+    align-items: center;
+    gap: 8px;
+    height: 34px;
+    padding: 0 10px;
+    border-radius: 6px;
+    color: var(--ss-text-strong);
+    font-size: 13px;
+  }
+  .oi-menu__row[data-hover] { background: var(--ss-canvas); }
+  .oi-menu__tick { display: grid; place-items: center; color: var(--ss-accent); }
+
+  /* 身分與人數：同一塊淺色面板 */
+  .oi-panel {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 16px;
+    border-radius: 10px;
+    background: var(--ss-canvas);
+  }
+  .oi-verified {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--ss-success-text, var(--ss-success));
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .oi-count {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    color: var(--ss-text-strong);
+  }
+  .oi-count .ss-count { font-size: 22px; font-weight: 700; }
+  .oi-count__unit { color: var(--ss-text); font-size: 13px; }
+
+  .oi-lines { display: grid; gap: 9px; padding-top: 18px; border-top: 1px solid var(--ss-line); }
+
+  /* 動作：按鈕狀態在同一顆按鈕上變化，說明文字有自己固定的一行，不會推動版面 */
+  .oi-action { display: grid; justify-items: start; gap: 10px; }
+  .oi-join { transition: background-color 0.2s ease; }
+  .oi-join[data-phase="done"] { background: var(--ss-success); }
+  .oi-join[data-phase="error"] { background: var(--ss-danger); }
+  .oi-lane { height: 18px; }
+  .oi-msg { color: var(--ss-text); font-size: 12px; }
+  .oi-msg--ok { color: var(--ss-success-text, var(--ss-success)); }
+  .oi-msg--error { color: var(--ss-danger-text, var(--ss-danger)); font-weight: 600; }
+  .oi-spin { animation: oi-spin 0.9s linear infinite; }
+
+  /* 手機欄寬（358）：重新排版，不是單純縮小 */
+  & .ss-stage[data-layout="compact"] {
+    --gutter: 16px;
+  }
+  & .ss-stage[data-layout="compact"] .oi-win { width: 326px; height: 420px; }
+  & .ss-stage[data-layout="compact"] .oi-page { padding: 20px 18px; gap: 16px; }
+  & .ss-stage[data-layout="compact"] .oi-head { flex-direction: column; gap: 14px; }
+  & .ss-stage[data-layout="compact"] .oi-menu { left: 0; right: auto; }
+  & .ss-stage[data-layout="compact"] .oi-msg { white-space: normal; }
+  & .ss-stage[data-layout="compact"] .oi-lane { height: 34px; }
+}
+
+@keyframes oi-spin { to { transform: rotate(360deg); } }
+
+/* 動畫外框與重播按鈕（網站本身的樣式） */
+.oi-figure { margin: 0; }
+.oi-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.oi-replay {
+  flex: none;
+  appearance: none;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--brand);
+  font: inherit;
+  font-weight: 700;
+  padding: 4px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+}
