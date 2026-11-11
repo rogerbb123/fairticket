@@ -68,7 +68,7 @@ npm run dev:phone   # 同上，但網頁改用 HTTPS，手機才能開相機掃�
 `npm run rush` 會另外建立一場「搶票模擬」：1 支搶票腳本、30 位手快的真人、8 位慢一點的真人同時搶 10 張票，印出結果並模擬 2000 次，比較腳本與真人的中選率（腳本約 32%、同批真人約 32%、晚一批 0%）。
 
 開獎需要的種子檔放在 `deployments/seed-event-<編號>.localhost.json`，在主辦方管理頁上傳即可。
-完整的 demo 腳本與簡報規劃見 [docs/presentation.md](docs/presentation.md)。
+完整的 demo 腳本與簡報規劃見 [docs/presentation.md](docs/presentation.md)；隊友的安裝、操作與開發說明見 [docs/使用說明.md](docs/使用說明.md)。
 
 ## 測試
 
