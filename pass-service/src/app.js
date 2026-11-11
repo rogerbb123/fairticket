@@ -502,7 +502,10 @@ function createApp({ cfg, identity, store, chain, chainNow, relayer = null, spon
       const organizer = await eventExists(eventId);
       if (!organizer) return fail(res, "EVENT_NOT_FOUND");
       if (organizer.toLowerCase() !== who.toLowerCase()) return fail(res, "NOT_ORGANIZER");
-      const row = await store.replyAppeal(eventId, tokenId, reply.trim());
+      // C-8：沿用既有取消紀錄查詢，只補上申訴錢包。
+      const revoked = await chain.findRevocation(eventId, tokenId);
+      if (!revoked) return fail(res, "APPEAL_NOT_FOUND");
+      const row = await store.replyAppeal(eventId, tokenId, reply.trim(), revoked.wallet);
       if (!row) return fail(res, "APPEAL_NOT_FOUND");
       res.json({ ok: true });
     } catch {

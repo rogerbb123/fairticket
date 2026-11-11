@@ -141,3 +141,41 @@ create table if not exists public.appeals (
 );
 create index if not exists appeals_wallet on public.appeals (deployment, wallet);
 alter table public.appeals enable row level security;
+
+-- ── C-7 第六版：鏈下資料依部署區分；保留舊資料 ──
+alter table public.risk_scores add column if not exists deployment text not null default '';
+alter table public.gate_sessions add column if not exists deployment text not null default '';
+alter table public.social_posts add column if not exists deployment text not null default '';
+alter table public.pass_requests add column if not exists deployment text not null default '';
+do $$
+begin
+  if not exists (
+    select 1 from information_schema.key_column_usage
+    where table_schema = 'public' and table_name = 'risk_scores' and constraint_name = 'risk_scores_pkey' and column_name = 'deployment'
+  ) then
+    alter table public.risk_scores drop constraint if exists risk_scores_pkey;
+    alter table public.risk_scores add constraint risk_scores_pkey primary key (deployment, event_id, nullifier);
+  end if;
+end $$;
+do $$
+begin
+  if not exists (
+    select 1 from information_schema.key_column_usage
+    where table_schema = 'public' and table_name = 'gate_sessions' and constraint_name = 'gate_sessions_pkey' and column_name = 'deployment'
+  ) then
+    alter table public.gate_sessions drop constraint if exists gate_sessions_pkey;
+    alter table public.gate_sessions add constraint gate_sessions_pkey primary key (deployment, event_id, gate_wallet, device_id);
+  end if;
+end $$;
+do $$
+begin
+  if not exists (
+    select 1 from information_schema.key_column_usage
+    where table_schema = 'public' and table_name = 'appeals' and constraint_name = 'appeals_pkey' and column_name = 'wallet'
+  ) then
+    alter table public.appeals drop constraint if exists appeals_pkey;
+    alter table public.appeals add constraint appeals_pkey primary key (deployment, event_id, token_id, wallet);
+  end if;
+end $$;
+create index if not exists social_posts_deployment_event on public.social_posts (deployment, event_id, created_at desc);
+create index if not exists pass_requests_deployment_time on public.pass_requests (deployment, requested_at desc);
