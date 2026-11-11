@@ -13,3 +13,4 @@
 | [review-2026-11-11.md](review-2026-11-11.md) | 審查報告 |
 | [review-poc/](review-poc/) | 合約問題的概念驗證 |
 | [presentation.md](presentation.md) | Demo Day、影片、評審問答 |
+| [使用說明.md](使用說明.md) | 隊友用：安裝、各角色操作、測試、開發約定、常見問題 |
