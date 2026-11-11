@@ -87,6 +87,12 @@ test("RPC 轉發：送交易不重試、讀取逾時會中止", async () => {
   const slow = (_url, { signal }) => new Promise((_, reject) => signal.addEventListener("abort", () => reject(new Error("aborted"))));
   const chain = createChain({ rpcUrl: "http://x", contractAddress: null, abi: [], timeoutMs: 50, fetchImpl: slow });
   const t = Date.now();
-  await assert.rejects(chain.rpc({ jsonrpc: "2.0", id: 1, method: "eth_blockNumber" }), /aborted/);
+  // AbortSignal.timeout 的計時器不會撐住事件迴圈（Node 22 會直接結束並把這個測試標成取消），用一個一般計時器撐住
+  const keepAlive = setTimeout(() => {}, 5000);
+  try {
+    await assert.rejects(chain.rpc({ jsonrpc: "2.0", id: 1, method: "eth_blockNumber" }), /aborted/);
+  } finally {
+    clearTimeout(keepAlive);
+  }
   assert.ok(Date.now() - t < 1000);
 });

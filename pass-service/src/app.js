@@ -49,6 +49,7 @@ const wallNow = () => Math.floor(Date.now() / 1000);
 function createApp({ cfg, identity, store, chain, chainNow, relayer = null, sponsor = null, now = wallNow, log = console }) {
   chainNow = chainNow || (async () => Number((await chain.latestBlock()).timestamp));
   const app = express();
+  if (cfg.trustProxy) app.set("trust proxy", cfg.trustProxy);
   app.use(cors({ origin: cfg.corsOrigins }));
   app.use(express.json({ limit: "256kb" }));
 

@@ -38,6 +38,8 @@ function loadConfig() {
     supabaseUrl: process.env.SUPABASE_URL,
     supabaseKey: process.env.SUPABASE_SECRET_KEY,
     corsOrigins: (process.env.CORS_ORIGINS || "http://localhost:5173").split(","),
+    // 部署在反向代理（Render、Railway…）後面時設定，例如 1＝信任一層代理；沒設定時限流看到的來源 IP 全是代理的 IP
+    trustProxy: /^\d+$/.test(process.env.TRUST_PROXY || "") ? Number(process.env.TRUST_PROXY) : process.env.TRUST_PROXY || false,
     abi: readJson("FairTicket.abi.json", []),
     mockIdentities: readJson("mock-identities.json", {}),
     seedMeta: readJson(`events-meta.${NETWORK}.json`, {}),
