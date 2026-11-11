@@ -73,7 +73,7 @@ npm run dev:phone   # 同上，但網頁改用 HTTPS，手機才能開相機掃�
 ## 測試
 
 ```bash
-npm test                      # 合約 102 項＋身分驗證服務 23 項＋AI 15 項
+npm test                      # 合約 104 項＋身分驗證服務 26 項＋AI 32 項
 npm run e2e                   # 端對端 22 項（需先 npm run dev；會改變 demo 狀態，重跑 dev 即可重置）
 npm run rush                  # 搶票模擬（需先 npm run dev）：腳本與真人的中選率比較
 npm run verify-draw -- 2      # LT-8：用鏈上公開資料重算活動 #2 的抽選
@@ -102,17 +102,32 @@ node scripts/run-py.js -m fairticket_ai.posts --eval 1        # AI-6：10 則假
 
 模擬中有四種「看起來可疑、其實正常」的群體：社團幹部統一儲值、朋友約好同時登記、**公司福委會補助票價**（同一金主＋同時登記＋剛好票價，騙過關係圖）、**熱血單人粉絲**（新錢包＋剛好票價＋秒登記，騙過孤立森林）。三者合成時兩群都不會被標成高風險。轉賣貼文比對：AI 解析 10／10、只用規則 8／10。
 
+## 文件
+
+| 文件 | 內容 |
+| --- | --- |
+| [docs/spec/01-product.md](docs/spec/01-product.md) | 產品規格與需求目錄（需求編號以此為準） |
+| [docs/spec/02-architecture.md](docs/spec/02-architecture.md) | 系統架構、信任模型、失效模式、部署拓樸 |
+| [docs/spec/03-contracts.md](docs/spec/03-contracts.md) | 合約：狀態機、函式、簽章格式、不變量 |
+| [docs/spec/04-services.md](docs/spec/04-services.md) | 身分驗證服務、AI 服務、資料庫 |
+| [docs/spec/05-web.md](docs/spec/05-web.md) | 前端路由、帳號、文案規則 |
+| [docs/spec/06-testing.md](docs/spec/06-testing.md) | 測試層級、需求追溯、紅隊清單 |
+| [docs/spec/07-changes.md](docs/spec/07-changes.md) | 已定案、尚未實作的變更規格（做完會併回 01–06） |
+| [docs/plan.md](docs/plan.md) | 到 12/6 的時程、決策結論、工作包與分工 |
+| [docs/review-2026-11-11.md](docs/review-2026-11-11.md) | 審查報告（已知問題與處理狀態） |
+| [docs/presentation.md](docs/presentation.md) | Demo Day、demo 影片與評審問答 |
+
 ## 專案結構
 
 ```text
 fairticket/
-├── contracts/      Hardhat：FairTicket.sol（主合約）＋FairTicketSales.sol（售票模組）、測試、部署、種子與搶票模擬；lib/ 是共用的簽章、抽選、批次重算
+├── contracts/      Hardhat：FairTicket.sol（主合約）→ FairTicketSales.sol（售票模組）→ FairTicketRelay.sol（代付與查詢），共用 FairTicketBase／FairTicketActions；測試、部署、種子與搶票模擬；lib/ 是共用的簽章、抽選、批次重算
 ├── pass-service/   身分驗證服務（Node.js＋Express）：通行證、ME Hub 查詢、RPC 轉發、驗票同步
 ├── ai/             AI（Python）：simulate → features → models → explain／posts → api；indexer 讀鏈
 ├── web/            React＋Vite：14 個畫面；scripts/screens.mjs 截圖檢查
 ├── supabase/       schema.sql（貼到 Supabase SQL Editor 執行，可重複執行）
 ├── scripts/        setup、dev、e2e、verify-draw、check-meid
-├── docs/           demo 腳本與簡報規劃
+├── docs/           spec/（完整規格）、plan.md（計畫）、review-2026-11-11.md（審查報告）、presentation.md（demo 腳本與簡報規劃）
 └── deployments/    部署地址、ABI、本機種子產物（本機產物不進版本控制）
 ```
 
@@ -210,6 +225,7 @@ ME 測試網實測（2026-11）：約 4.9 秒一個區塊、`eth_getLogs` 一次
 
 ## 已知限制與待辦
 
+- **2026-11-11 審查發現的合約問題尚未修補**（[審查報告](docs/review-2026-11-11.md) F-01～F-04，概念驗證在 `docs/review-poc/`）：分批搶購可靠「釋出→買回」累積轉讓次數；釋出到候補池的票無法取回，搶購票區沒賣完就停售時釋出必定損失。修補排在 [計畫](docs/plan.md) WP-1，部署測試網前完成。
 - **「二級＝進階認證」待確認**（規格書 19.3）。實測 ME Hub 回傳 `kycLevel`，測試網 225 個 ME ID 只有 `KYC_LEVEL_ONE`（82）與 `KYC_LEVEL_TWO`（143）。隊員完成進階認證前後各跑一次 `npm run check-meid` 即可確認；同時建議向官方詢問。
 - **ME Pass 尚未開放網頁簽章**：本機用 demo 帳號；測試網可連 MetaMask 或匯入測試子帳戶私鑰（只存在該分頁）。MetaMask 已改用「授權手機入場金鑰」，只需簽一次。
 - **人頭即時代簽入場仍擋不住**：入場授權最長 15 分鐘，人頭必須在買家入場當下遠端按簽章。系統只能確認「是持票人的錢包簽的」，無法確認「站在門口的是本人」，要做到只能比對長相（人工或刷臉），本專案選擇不做人工作業。靠「一個 ME ID 每場只能入場一張」＋「每次都要人頭即時配合」讓它難以規模化。

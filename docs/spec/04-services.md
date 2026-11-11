@@ -1,0 +1,139 @@
+# 04 後端服務與資料模型
+
+> 版本 2026-11-11。對應 `pass-service/src/`、`ai/fairticket_ai/`、`supabase/schema.sql`。本文件描述**目前的程式**；`→ C-x` 是 [07-changes.md](07-changes.md) 中已定案、待實作的修法。
+
+## 1. 共通約定
+
+- 錯誤格式：`{ "error": { "code": "…", "message": "繁體中文白話訊息", "detail"?: … } }`（AI 服務包在 FastAPI 的 `detail` 裡，前端 `request()` 兩種都認）。
+- **錢包簽章登入**（主辦方、驗票人員、申訴）：三個 header `X-FT-Address`、`X-FT-Timestamp`、`X-FT-Signature`；EIP-191 簽下表的訊息；時間與伺服器真實時間相差 ≤ 300 秒。訊息文字前後端各有一份，改一邊要改另一邊。
+- 時間：通行證期限、代付期限用**鏈上時間**；簽章登入的時效用伺服器真實時間。
+- 隱私：ME ID 明文不寫入日誌、資料庫、LLM 提示詞；日誌只記匿名代號前 8 碼。
+
+| 用途 | 訊息（`\n` 換行） |
+| --- | --- |
+| 申請通行證的本人證明 | `FairTicket 申請購票通行證\n錢包：{小寫地址}\n有效到：{until}\n（只用來證明是本人申請，不會花費任何款項）`（放在 body 的 `auth`，前端效期 30 分鐘、服務上限 1 小時） |
+| 活動資訊 | `FairTicket 活動資訊\n活動:{id}\n時間:{ts}\n內容:{keccak(JSON.stringify(meta))}` |
+| 驗票同步 | `FairTicket 驗票同步\n活動:{id}\n時間:{ts}` |
+| 提出申訴 | `FairTicket 申訴\n活動:{id}\n票號:{tokenId}\n時間:{ts}\n內容:{keccak(message)}` |
+| 回覆申訴 | `FairTicket 申訴回覆\n活動:{id}\n票號:{tokenId}\n時間:{ts}\n內容:{keccak(reply)}` |
+| 主辦方看申訴 | `FairTicket 申訴管理\n活動:{id}\n時間:{ts}` |
+| 我的申訴 | `FairTicket 我的申訴\n時間:{ts}` |
+| 紅隊演練 | `FairTicket 紅隊演練\n活動:{id}\n時間:{ts}` |
+| 風險儀表板（AI） | `FairTicket 風險儀表板\n活動:{id}\n時間:{ts}` |
+
+已知限制：這些訊息沒有綁定鏈 ID 與合約地址，同一把主辦方錢包在兩個部署有相同活動編號時，簽章 5 分鐘內可跨部署重放。
+
+## 2. 身分驗證服務（`pass-service`，預設 8787）
+
+`createApp({ cfg, identity, store, chain, chainNow, relayer, sponsor, now, log })` 可注入所有相依物件供測試。
+
+### 2.1 端點
+
+| 方法與路徑 | 驗證 | 說明 |
+| --- | --- | --- |
+| `GET /v1/health` | — | 鏈 ID、最新區塊、鏈上時間、合約、身分模式、儲存種類 |
+| `GET /v1/config` | — | 前端執行時設定：網路、合約、部署區塊、合併 ABI、是否代付、demo 帳號（只有 31337）、區塊瀏覽器、身分模式、體驗工具、水龍頭 |
+| `GET /v1/identity/:address` | — | `{hasMeId, kycVerified, kycLevel, accessible}`。⚠ `accessible`（無障礙資格）不需驗證就查得到，見審查報告 F-07 → C-10 |
+| `POST /v1/pass` | 本人證明 | body `{address, eventId, access?, auth:{until, sig}}` → `{nullifier, expiry, pass}`。先驗本人再計限流（每地址每分鐘 5 次） |
+| `POST /v1/rpc` | — | 轉發 JSON-RPC（單筆或 ≤ 50 筆批次）。只放行 `net_version`、`web3_clientVersion`、`eth_*`（排除節點代簽與 `eth_accounts`）。讀取重試 3 次，`eth_sendRawTransaction` 不重試。⚠ 沒有限流（F-13 → C-11） |
+| `GET /v1/events`、`GET /v1/events/:id` | — | 鏈下活動資訊 |
+| `PUT /v1/events/:id` | 主辦方簽章 | body `{meta}`；欄位長度：標題 80、介紹 2000、地點 120、主辦名稱 60、海報網址 500（須 https）、購票須知 2000；票區 ≤ 16（名稱 ≤ 20、顏色 `#RRGGBB`、`obstructed` 時附 ≤ 80 字說明） |
+| `POST /v1/relay` | EIP-712 | body `{action, sig}`；期限須在鏈上時間之後 1 小時內；每簽章者每分鐘 10 次；先 `staticCall` |
+| `POST /v1/appeals/:eventId/:tokenId` | 本人簽章 | 鏈上須有此票的 `TicketRevoked` 且錢包相符（⚠ 只看第一次取消，F-09 → C-12）；≤ 500 字；主辦方回覆前可修改 |
+| `POST /v1/appeals/mine` | 本人簽章 | 自己的申訴與回覆 |
+| `GET /v1/appeals/:eventId/stats` | — | 公開件數 `{total, replied}` |
+| `GET /v1/appeals/:eventId` | 主辦方簽章 | 申訴內容 |
+| `POST /v1/appeals/:eventId/:tokenId/reply` | 主辦方簽章 | 回覆（≤ 500 字），之後不可再改申訴 |
+| `POST /v1/gate/:eventId/session` | 驗票人員簽章 | 備份待補送清單 `{deviceId, pending:[{tokenId, scannedAt}]}`（≤ 2000 筆） |
+| `POST /v1/demo/faucet` | —（僅體驗模式） | 餘額不到一半才發；每地址 10 分鐘 1 次、每 IP 每小時 10 次、全站每天 300 次 |
+| `POST /v1/demo/sybils/:eventId` | 主辦方簽章（僅體驗模式） | 現場建立 1 個金主＋3–15 個人頭登記；開獎後自動領票 |
+| `POST /v1/dev/time-travel`、`/v1/dev/mine` | —（僅 31337） | 本機鏈快轉與出塊 |
+
+錯誤碼：`BAD_REQUEST 400`、`AUTH_INVALID 401`、`NO_ME_ID 403`、`KYC_INCOMPLETE 403`、`NOT_ACCESSIBLE 403`、`NOT_ORGANIZER 403`、`NOT_GATE 403`、`NOT_REVOKED 403`、`METHOD_NOT_ALLOWED 403`、`EVENT_NOT_FOUND 404`、`APPEAL_NOT_FOUND 404`、`APPEAL_CLOSED 409`、`RATE_LIMITED 429`、`RELAY_REJECTED 400`、`CHAIN_UNAVAILABLE 502`、`RELAY_DISABLED 503`。
+
+### 2.2 身分來源（`identity.js`）
+
+| 模式 | 行為 |
+| --- | --- |
+| `mock` | 讀 `deployments/mock-identities.json`；名單外的地址在 `MOCK_DEFAULT_KYC=true` 時視為獨立且已 KYC 的真人 |
+| `mehub` | 0x 轉 me1 → 查子帳戶 `/metaearth/kyc/QuerySubAccountDidResponse`，查不到再查主帳戶 `/metaearth/did/did`。通過條件：`DID_STATUS_ACTIVE` 且 `kycLevel ≥ ME_KYC_MIN_LEVEL`（預設二級）。查無此人 → 沒有 ME ID；連不上或 5xx → `CHAIN_UNAVAILABLE`。無障礙資格一律 false |
+
+### 2.3 背景工作
+
+- **keeper**（`keeper.js`）：每 3 秒，對每個分批搶購活動 `staticCall settleBatch`，會成功才送，每場每輪最多 5 步、每步 40 筆訂單。
+- **relayer**（`relay.js`）：與 keeper 共用同一個 `NonceManager`。
+- 本機鏈每 5 秒出一塊，讓鏈上時間跟上真實時間。
+
+### 2.4 設定
+
+| 變數 | 說明 |
+| --- | --- |
+| `FT_NETWORK` | `localhost`／`metestnet`／`metestnetdemo`，決定讀哪個 `deployments/<network>.json` |
+| `PASS_SIGNER_KEY`、`SECRET_SALT` | 信任根。測試網必須重新產生；鹽值上線後不可更換 |
+| `IDENTITY_MODE`、`MOCK_DEFAULT_KYC`、`ME_HUB_REST_URL`、`ME_KYC_MIN_LEVEL` | 身分來源 |
+| `KEEPER_KEY`、`KEEPER`、`RELAY` | 平台錢包；`off` 可分別關閉自動結算與代付 |
+| `PASS_HOST`、`PASS_SERVICE_PORT`、`CORS_ORIGINS` | 預設只聽 127.0.0.1 |
+| `TRUST_PROXY` | 部署在反向代理後面時設定（例如 `1`），限流才看得到真實來源 IP |
+| `DEMO_TOOLS`、`FAUCET_MEC` | 體驗模式 |
+| `SUPABASE_URL`、`SUPABASE_SECRET_KEY` | 沒設定時改存記憶體 |
+| `CONTRACT_ADDRESS`、`DEPLOYMENT_ID`、`DEPLOY_BLOCK`、`DEPLOY_DIR`、`EXPLORER_URL`、`RPC_TIMEOUT_MS` | 覆寫部署資訊 |
+
+## 3. AI 服務（`ai`，預設 8100）
+
+### 3.1 端點（全部需要該場主辦方簽章，`/v1/health` 除外）
+
+| 方法與路徑 | 說明 |
+| --- | --- |
+| `GET /v1/health` | LLM 後端、Supabase、鏈上同步進度 |
+| `GET /v1/risk/:eventId` | 上次的分數與關係圖 |
+| `POST /v1/risk/:eventId/recompute` | 重新分析（同步執行，含 LLM 約 10–20 秒） |
+| `POST /v1/risk/:eventId/review` | 標記已人工審查 `{nullifier, reviewed}` |
+| `POST /v1/posts/:eventId` | 解析一則轉賣貼文（1–2000 字）並比對票券 |
+| `GET /v1/posts/:eventId`、`GET /v1/posts/:eventId/samples` | 歷史紀錄、自製範例貼文 |
+
+### 3.2 流程
+
+`indexer`（讀鏈＋快取）→ `features`（一列＝一場活動的一個匿名代號）→ `models`（三種方法＋合成）→ `explain`（LLM 或模板）→ `pipeline`（輸出格式）→ `store`。
+
+| 階段 | 重點 |
+| --- | --- |
+| 讀鏈 | 事件每 10,000 塊查一次；資金轉帳逐塊批次讀（一次 100 塊、4 執行緒），快取 `ai/data/chain-cache-*.json`；往前最多 60,000 塊 |
+| 特徵 | 開放後登記秒數、共同金主資助人數、錢包年齡、是否剛好注資票價（容許 0.002）、領票後多久釋出、是否用過指定轉讓、票是否全部轉出、轉讓折價、資金回收錢包、群組人數、群組登記時間離散 |
+| 關係圖 | 節點＝錢包；邊＝資金轉帳（排除注資對象 > 50 的熱錢包與 `KNOWN_EXCHANGE_WALLETS`）、指定轉讓、資金回收（≥ 3 人轉到同一錢包）、金額指紋 |
+| 規則 | R1 集中注資且秒登記、R2 新錢包剛好注資、R3 票全部低價轉出、R4 大群組同步登記、R6 群組成員領票後一天內釋出；分批搶購不使用登記時間 |
+| 孤立森林 | 300 棵；分數＝百分位 × 原始異常分數門檻 |
+| 群組風險 | 人數分數 ×（六個行為訊號中最明顯的三個平均） |
+| 合成 | `max(0.4 × 孤立森林 + 0.4 × 群組 + 0.2 × 規則, 群組)` × 100；≥ 80 高、50–79 中 |
+| **硬性規則** | 高風險只給所屬群組 ≥ 3 人（`MIN_HIGH_CLUSTER`）的帳號；個人最高 79 |
+| 說明 | 只送特徵數值給 LLM，不送地址與匿名代號；≤ 60 字；任何失敗退回模板 |
+
+改模型後必跑：`python -m fairticket_ai.redteam` 與 `tests/test_redteam.py`（任何手法都不能讓正常人被標高風險）。
+
+### 3.3 LLM 後端（`llm.py`）
+
+| `LLM_BACKEND` | 做法 | 限制 |
+| --- | --- | --- |
+| `claude-cli` | `claude -p`，不給工具、`--strict-mcp-config`、不留紀錄、空暫存資料夾、移除 `ANTHROPIC_API_KEY` | 只限本機 demo |
+| `api` | Anthropic API，結構化 JSON 輸出 | 公開部署用；⚠ 目前沒有自動化測試涵蓋這條路徑（F-17 → C-17） |
+| `template` | 不呼叫 LLM | 永遠可用的退路 |
+
+## 4. 資料庫（Supabase）
+
+所有資料表開啟 RLS；只有 `events_meta` 有公開讀取 policy，其餘只有 secret key 能存取。
+
+| 資料表 | 主鍵 | 寫入者 | 依部署區分 |
+| --- | --- | --- | --- |
+| `events_meta` | `(deployment, event_id)` | 身分驗證服務 | 是 |
+| `appeals` | `(deployment, event_id, token_id)` | 身分驗證服務 | 是 |
+| `pass_requests` | 流水號 | 身分驗證服務 | ⚠ 否 → C-7 |
+| `gate_sessions` | `(event_id, gate_wallet, device_id)` | 身分驗證服務 | ⚠ 否 → C-7 |
+| `risk_scores` | `(event_id, nullifier)` | AI 服務 | ⚠ 否 → C-7 |
+| `social_posts` | 流水號 | AI 服務 | ⚠ 否 → C-7 |
+| `chain_events` | `(tx_hash, log_index)` | AI 服務 | 交易雜湊本身唯一 |
+| `funding_edges` | `tx_hash` 唯一 | AI 服務 | 同上 |
+
+`deployment` = `鏈 ID:合約地址:部署區塊雜湊前 8 碼`，來自 `deployments/<network>.json` 的 `deploymentId`。
+
+⚠ 真實模式與體驗模式若共用同一個 Supabase 專案，未依部署區分的表會互相覆蓋（兩邊都有活動 #1）。**D6 定案：C-7～C-9（schema 第六版）上線前，兩個模式各用一個 Supabase 專案**；完成後可以共用。
+
+AI 服務以本機檔案為準（`ai/data/risk-*.json`、`graph-*.json`、`posts-*.json`），Supabase 只是備份；雲端平台的檔案系統若不持久，重啟後分數會消失，需要重新分析（C-9 定案：不自動還原，只保住人工審查標記）。

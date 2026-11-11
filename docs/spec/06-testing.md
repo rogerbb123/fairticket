@@ -1,0 +1,98 @@
+# 06 測試與驗收
+
+> 版本 2026-11-11。數字為 2026-11-11 在 Node 22.21、WSL2 上實際執行的結果。
+
+## 1. 測試層級
+
+| 層級 | 指令 | 數量 | 需要 | 涵蓋 |
+| --- | --- | --- | --- | --- |
+| 合約單元＋紅隊 | `npm --prefix contracts test` | 104 | 無 | 所有合約規則、R-01～R-11、資金守恆、鏈下重算一致 |
+| 身分驗證服務 | `npm --prefix pass-service test` | 26 | 無（全部注入假物件） | 通行證、限流、RPC 轉發、活動資訊、申訴、代付、驗票備份、簽章格式交叉比對、儲存層 |
+| AI | `node scripts/run-py.js -m pytest -q tests`（工作目錄 `ai/`） | 32（16 個測試函式，含參數化；WSL 上約 4 分鐘） | Python 虛擬環境 | 偵測成效、紅隊情境、LLM 退路 |
+| 端對端 | `npm run e2e` | 22 個檢查 | 先 `npm run dev`（會改變 demo 狀態） | 跨模組流程 |
+| 畫面 | `node web/scripts/screens.mjs` | 全部畫面 | 先 `npm run dev` | 截圖＋瀏覽器錯誤 |
+| 搶票模擬 | `npm run rush` | 2000 次模擬 | 先 `npm run dev` | 腳本與真人中選率 |
+| AI 評估 | `fairticket_ai.evaluate`、`fairticket_ai.redteam`、`fairticket_ai.posts --eval` | — | — | 精確率、召回率、誤判 |
+
+`npm test` 依序跑前三項，任何一項失敗就停。
+
+## 2. 什麼時候跑什麼
+
+| 改了什麼 | 必跑 |
+| --- | --- |
+| 任何 `.sol` | 合約測試；確認三個合約都 < 24,576 bytes；同步檢查 `contracts/lib/`、`web/src/lib/signing.js`、`pass-service/src/signing.js` |
+| 簽章或重算函式 | 合約測試＋`pass-service/test/signing-web.test.js` |
+| `pass-service/` | 身分驗證服務測試 |
+| AI 模型或特徵 | AI 測試＋`python -m fairticket_ai.redteam` |
+| `web/` | `npm --prefix web run build`＋`screens.mjs` |
+| 跨模組或部署前 | 全部＋`npm run e2e` |
+
+## 3. 需求追溯
+
+| 需求 | 合約測試 | 服務／AI 測試 | 端對端 |
+| --- | --- | --- | --- |
+| EV-1～EV-6 | `FairTicket.test.js` 活動管理 | EV-4 `server.test.js` | — |
+| EV-7～EV-8 | `BatchSale.test.js` 建立活動 | 票區資訊格式 `server.test.js` | 分批搶購 |
+| ID-1～ID-7 | R-02～R-04（`RedTeam.test.js`） | `server.test.js`、`identity.test.js` | ID-1 |
+| LT-1～LT-8 | T-01～T-10 | — | LT-1、LT-3～LT-5、LT-8 |
+| LT-9 | `LotteryZones.test.js` | — | 多票區抽選 #6 |
+| BS-1～BS-6 | `BatchSale.test.js` 下單、批次結算 | — | 分批搶購、R-11 |
+| TR-1～TR-9 | T-11～T-14、TR-2、TR-3、TR-6、R-05、R-06、`BatchSale.test.js` 售完後的候補與釋出 | — | TR-2～TR-4 |
+| RF-1～RF-3 | `RefundWindow.test.js` | — | 退票期 |
+| CK-1～CK-3 | T-15、T-16、R-07～R-09 | 入場碼格式 `signing-web.test.js` | CK-1～CK-3、R-07、R-09 |
+| CK-5 | `OfflineGate.test.js` | CK-5 `server.test.js` | CK-5 |
+| CK-6 | `EntryKey.test.js` | FT2 `signing-web.test.js` | CK-1 改良 |
+| CK-7 | `BatchSale.test.js` 一人一張入場 | — | — |
+| AD-1、AD-2、AD-4、AD-5 | T-17～T-19、結算、更換簽章者 | — | — |
+| AC-1～AC-3 | `Accessible.test.js` | 無障礙通行證 `server.test.js` | 無障礙席 |
+| RL-1～RL-3 | `Relay.test.js` | 手續費代付 `server.test.js` | 手續費代付 |
+| AI-1～AI-8 | — | `test_detection.py`、`test_redteam.py`、`test_llm_cli.py` | AI-1～AI-4、AI-6 |
+| TP-1～TP-2 | — | 申訴 `server.test.js` | 申訴 |
+| INV-1 | T-19 `assertSolvent` | — | — |
+
+## 4. 紅隊清單
+
+| 編號 | 攻擊 | 結果 |
+| --- | --- | --- |
+| R-01 | 同一 ME ID 換 5 個錢包登記 | 只有第一次成功 |
+| R-02 | 拿別人的通行證 | `InvalidPass` |
+| R-03、R-03b | 過期或長效通行證 | `InvalidPass` |
+| R-04 | A 活動的通行證用在 B 活動 | `InvalidPass` |
+| R-05 | 用 ERC-721 標準轉帳 | `TransferDisabled` |
+| R-06 | 1.5 倍原價指定轉讓 | `PriceAboveFace` |
+| R-07 | 90 秒前的入場碼截圖 | `BadCheckIn` |
+| R-08 | 非持有人簽入場碼 | `BadCheckIn` |
+| R-09 | 同一張票掃兩次 | `TicketUsed` |
+| R-10 | 主辦方換種子 | `SeedMismatch` |
+| R-11 | 搶購換錢包 | `LimitReached` |
+| **R-12** | **釋出後自己買回，累積轉讓次數，把票連續轉給指定買家** | **⚠ 目前成功**（審查 F-01，`docs/review-poc/`）；C-1 實作後預期 `LimitReached` |
+
+R-12 修好前，對外不要說「紅隊攻擊全部擋下」。
+
+## 5. 目前的缺口
+
+| 缺口 | 影響 | 計畫 |
+| --- | --- | --- |
+| 沒有 CI | 壞掉的提交不會被發現 | WP-0（C-21） |
+| 審查發現的 5 個合約行為沒有回歸測試 | 見 `docs/review-poc/review-poc.test.js` | WP-1（C-1～C-5 各有測試案例表） |
+| LLM `api` 後端沒有自動化測試 | 公開部署走的正是這條路徑 | WP-4（C-17） |
+| 前端沒有單元測試 | 靠 `screens.mjs` 與 e2e | 黑客松範圍內不補 |
+| 測試網整合測試（4 人走完整流程、手機驗票 10 次計時）未做 | 成功指標「單人驗票 ≤ 2 秒」只有本機數字 | 11/27 前 |
+| ME Hub 在開賣瞬間的吞吐量未測 | 通行證是購票的必要前置 | 11/27 前 |
+
+## 6. 已定案、待新增的測試
+
+每一項變更的測試案例寫在 [07-changes.md](07-changes.md) 該項底下，實作時照表新增，編號寫進測試名稱：
+
+| 模組 | 案例 | 放在 |
+| --- | --- | --- |
+| 合約 | R-12、C1-a～e、C2-a～d、C3-a～i、C4-a～f、C-5 | `RedTeam.test.js`、`BatchSale.test.js`、`FairTicket.test.js`、新檔 `Reclaim.test.js` |
+| 身分驗證服務 | C-8、C-10～C-14 | `store.test.js`、`server.test.js`、`identity.test.js` |
+| AI | C-9、C-16～C-18 | 新檔 `test_store.py`、`test_detection.py`、`test_llm_cli.py` 或新檔 |
+
+做完後更新第 1 節的數量、第 3 節的追溯表、第 4 節 R-12 的結果。
+
+## 7. 2026-11-11 修掉的測試問題
+
+- **合約測試依賴機器速度**：`loadFixture` 還原快照後 `time.latest()` 是快照當時的時間，下一筆交易的區塊時間卻會加上經過的真實時間；整套測試跑超過約 10 秒時 `regStart` 已過，`time.increaseTo` 失敗（實測 70 項失敗）。`helpers.js` 的 `createEvent`／`createBatch` 改成先出一個區塊再讀時間。
+- **Node 22 下 `npm test` 會在身分驗證服務中斷**：`RPC 轉發：…讀取逾時會中止` 用的 `AbortSignal.timeout` 不會撐住事件迴圈，測試被標成取消，`npm test` 以失敗結束，後面的 AI 測試不會跑。測試內加一個一般計時器撐住。

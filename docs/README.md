@@ -1,0 +1,15 @@
+# FairTicket 文件索引
+
+| 文件 | 內容 |
+| --- | --- |
+| [spec/01-product.md](spec/01-product.md) | 產品規格與需求目錄（需求編號以此為準） |
+| [spec/02-architecture.md](spec/02-architecture.md) | 系統架構、信任模型、失效模式、部署拓樸 |
+| [spec/03-contracts.md](spec/03-contracts.md) | 合約：狀態機、函式、簽章格式、不變量 |
+| [spec/04-services.md](spec/04-services.md) | 身分驗證服務、AI 服務、資料庫 |
+| [spec/05-web.md](spec/05-web.md) | 前端路由、帳號、文案規則 |
+| [spec/06-testing.md](spec/06-testing.md) | 測試層級、需求追溯、紅隊清單 |
+| [spec/07-changes.md](spec/07-changes.md) | **已定案、尚未實作**的變更規格（C-1～C-21）：規則、介面、測試案例、驗收 |
+| [plan.md](plan.md) | 時程、決策結論、工作包與分工、部署檢查清單 |
+| [review-2026-11-11.md](review-2026-11-11.md) | 審查報告 |
+| [review-poc/](review-poc/) | 合約問題的概念驗證 |
+| [presentation.md](presentation.md) | Demo Day、影片、評審問答 |
