@@ -1,8 +1,9 @@
-"""呼叫 Claude 取得結構化 JSON（AI-4 說明、AI-6 貼文解析共用）。
+"""呼叫 LLM 取得結構化 JSON（AI-4 說明、AI-6 貼文解析共用）。
 
 LLM_BACKEND（.env）：
 - claude-cli：本機 Claude Code（`claude -p`），用登入的 Claude 訂閱。只適合本機 demo；公開部署請用 api。
 - api：Anthropic API（ANTHROPIC_API_KEY）。
+- opencode：C-22，本機 demo 的無工具代理；旗標與代理定義格式未對安裝版本驗證。
 - template：不呼叫 LLM（呼叫端改用模板或規則）。
 任何失敗都丟出 LLMUnavailable，由呼叫端退回不用 LLM 的做法。
 """
@@ -10,6 +11,8 @@ from __future__ import annotations
 
 import json
 import os
+import math
+import re
 import shutil
 import subprocess
 import tempfile
@@ -25,16 +28,24 @@ class LLMUnavailable(Exception):
 
 
 def backend() -> str:
-    return config.LLM_BACKEND if config.LLM_BACKEND in ("claude-cli", "api") else "template"
+    return config.LLM_BACKEND if config.LLM_BACKEND in ("claude-cli", "api", "opencode") else "template"
 
 
 def call_json(system: str, prompt: str, schema: dict, mode: str | None = None) -> dict:
     mode = mode or backend()
+    # C-22、AI-6：外部貼文也不能把鏈上地址或匿名代號送入提示詞。
+    system, prompt = (_hide_chain_identity(s) for s in (system, prompt))
     if mode == "claude-cli":
         return _cli(system, prompt, schema)
     if mode == "api":
         return _api(system, prompt, schema)
+    if mode == "opencode":
+        return _opencode(system, prompt, schema)
     raise LLMUnavailable("未啟用 LLM")
+
+
+def _hide_chain_identity(text: str) -> str:
+    return re.sub(r"(?i)0x(?:[0-9a-f]{64}|[0-9a-f]{40})(?![0-9a-f])", "[已隱去身分]", text)
 
 
 # ---- Anthropic API ----
@@ -53,14 +64,17 @@ def _api(system: str, prompt: str, schema: dict) -> dict:
             fallbacks="default",
         ) as stream:
             resp = stream.get_final_message()
-    except anthropic.APIError as e:
-        raise LLMUnavailable(f"API 錯誤：{e}") from e
-    if resp.stop_reason == "refusal":
-        raise LLMUnavailable("LLM 拒答")
-    try:
-        return json.loads("".join(b.text for b in resp.content if b.type == "text"))
-    except json.JSONDecodeError as e:
-        raise LLMUnavailable(f"回應不是 JSON：{e}") from e
+        if resp.stop_reason == "refusal":
+            raise LLMUnavailable("C-17：LLM 拒答")
+        data = json.loads("".join(b.text for b in resp.content if b.type == "text"))
+        if not isinstance(data, dict):
+            raise LLMUnavailable("C-17：API 回應不是物件")
+        return data
+    except LLMUnavailable:
+        raise
+    except Exception as e:
+        # C-17：建構、串流與解析失敗都退回模板，不把供應商原文寫入日誌。
+        raise LLMUnavailable("C-17：API 呼叫或回應解析失敗") from e
 
 
 # ---- Claude Code（claude -p）----
@@ -140,3 +154,178 @@ def _cli(system: str, prompt: str, schema: dict) -> dict:
     if p.returncode != 0 and not p.stdout:
         raise LLMUnavailable(f"claude 結束碼 {p.returncode}：{p.stderr.decode('utf-8', 'replace')[:200]}")
     return parse_cli_output(p.stdout)
+
+
+# ---- OpenCode（C-22，只限本機 demo）----
+
+OPENCODE_AGENT = "fairticket-json"
+
+
+def find_opencode() -> str | None:
+    candidate = config.OPENCODE_CLI_PATH or shutil.which("opencode")
+    if not candidate:
+        return None
+    path = Path(candidate).resolve()
+    # C-22：不透過 shell 包裝檔，避免提示詞被當成指令。
+    if not path.is_file() or path.suffix.lower() in (".cmd", ".bat", ".ps1"):
+        return None
+    return str(path)
+
+
+def opencode_command(exe: str, prompt: str) -> list[str]:
+    # C-22：旗標集中於此；旗標與代理定義格式未對安裝版本驗證。
+    # --standalone 避免連上使用者既有的背景伺服器與對話。
+    return [exe, "run", "--standalone", "--model", config.OPENCODE_MODEL,
+            "--agent", OPENCODE_AGENT, "--format", "json", "--", prompt]
+
+
+def opencode_config(system: str, schema: dict) -> dict:
+    # C-22：依官方 config／agents 文件使用新版 permissions；未對安裝版本驗證。
+    # 不依賴提示詞約束工具，代理與全域權限都拒絕所有工具。
+    deny = [{"action": "*", "resource": "*", "effect": "deny"}]
+    return {
+        "agents": {OPENCODE_AGENT: {
+            "description": "C-22：只回傳結構化資料的無工具代理",
+            "mode": "primary", "permissions": deny,
+            "system": system + "\n只回傳符合以下 JSON schema 的 JSON，不要使用工具：\n"
+                      + json.dumps(schema, ensure_ascii=False),
+        }},
+        "permissions": deny,
+        "policies": [{"action": action, "resource": "*", "effect": "deny"}
+                     for action in ("tool.use", "mcp.use", "plugin.use", "skill.use", "integration.connect",
+                                    "integration.use", "websearch.use")],
+        "mcp": {"servers": {}}, "plugins": [], "instructions": [],
+        "share": "disabled", "update": "disable", "snapshots": False,
+    }
+
+
+def _check_opencode_isolation(root: Path) -> None:
+    # C-22：設定會合併祖先與系統層來源；有任何來源就拒絕啟動，不猜測覆寫優先序。
+    for parent in root.parents:
+        for name in ("opencode.json", "opencode.jsonc", ".opencode", "AGENTS.md", "CLAUDE.md"):
+            if (parent / name).exists():
+                raise LLMUnavailable("C-22：暫存目錄上層有設定或指示，無法隔離 OpenCode")
+    system_paths = [Path("/etc/opencode"), Path("/Library/Application Support/opencode")]
+    if os.name == "nt":
+        system_paths.append(Path(os.environ.get("PROGRAMDATA", "C:/ProgramData")) / "opencode")
+    if any(p.exists() for p in system_paths):
+        raise LLMUnavailable("C-22：存在系統層 OpenCode 設定，無法保證隔離")
+    managed = Path("/Library/Managed Preferences")
+    if managed.exists() and any(managed.glob("**/ai.opencode.managed.plist")):
+        raise LLMUnavailable("C-22：存在受管理 OpenCode 設定，無法保證隔離")
+
+
+def opencode_env(root: Path) -> dict[str, str]:
+    # C-22：只建立子程序的環境，不改服務環境；不繼承 OPENCODE_*、NODE_OPTIONS、
+    # MCP、外掛或專案機密。認證只允許供應商金鑰，不複製使用者的登入／設定檔。
+    allowed = ("PATH", "SystemRoot", "WINDIR", "LANG", "LC_ALL",
+               "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GOOGLE_GENERATIVE_AI_API_KEY")
+    env = {k: os.environ[k] for k in allowed if k in os.environ}
+    dirs = {
+        "HOME": "home", "USERPROFILE": "home", "APPDATA": "config", "LOCALAPPDATA": "data",
+        "XDG_CONFIG_HOME": "config", "XDG_DATA_HOME": "data", "XDG_CACHE_HOME": "cache",
+        "XDG_STATE_HOME": "state", "XDG_RUNTIME_DIR": "runtime", "TMPDIR": "tmp", "TMP": "tmp", "TEMP": "tmp",
+        "OPENCODE_CONFIG_DIR": "config/opencode",
+    }
+    for key, name in dirs.items():
+        path = root / name
+        path.mkdir(parents=True, exist_ok=True, mode=0o700)
+        env[key] = str(path)
+    env.update({
+        "OPENCODE_CONFIG": str(root / "config/opencode/opencode.json"),
+        "OPENCODE_DB": ":memory:",
+        "OPENCODE_DISABLE_CLAUDE_CODE": "true",
+        "OPENCODE_DISABLE_PROJECT_CONFIG": "true",
+        "OPENCODE_DISABLE_AUTOUPDATE": "true",
+    })
+    return env
+
+
+def _validate_schema(value, schema: dict) -> None:
+    """C-22：驗證 AI-4、AI-6 使用的物件、陣列、必要欄位與型別，不接受額外欄位。"""
+    kinds = schema.get("type")
+    kinds = kinds if isinstance(kinds, list) else [kinds]
+    matches = {
+        "object": isinstance(value, dict), "array": isinstance(value, list),
+        "string": isinstance(value, str), "boolean": type(value) is bool,
+        "integer": type(value) is int,
+        "number": type(value) in (int, float) and math.isfinite(value), "null": value is None,
+    }
+    if not any(matches.get(kind, False) for kind in kinds):
+        raise LLMUnavailable("C-22：回應欄位型別錯誤")
+    if isinstance(value, dict):
+        props = schema.get("properties", {})
+        if any(k not in value for k in schema.get("required", [])):
+            raise LLMUnavailable("C-22：回應缺少必要欄位")
+        if schema.get("additionalProperties") is False and value.keys() - props.keys():
+            raise LLMUnavailable("C-22：回應含未允許的欄位")
+        for key, item in value.items():
+            if key in props:
+                _validate_schema(item, props[key])
+    elif isinstance(value, list):
+        for item in value:
+            _validate_schema(item, schema["items"])
+
+
+def parse_opencode_output(stdout: bytes, schema: dict) -> dict:
+    try:
+        last_text = None
+        for line in stdout.decode("utf-8").splitlines():
+            if not line.strip():
+                continue
+            event = json.loads(line)
+            kind = event["type"]
+            # C-22：不接受工具呼叫、錯誤或不認得的事件格式，避免把失敗當成功。
+            if kind not in ("text", "step_start", "step_finish"):
+                raise LLMUnavailable("C-22：OpenCode 回報錯誤、工具呼叫或未知事件")
+            part = event.get("part", {})
+            if kind == "step_finish" and part.get("reason") not in (None, "stop"):
+                raise LLMUnavailable("C-22：OpenCode 未正常完成回答")
+            if kind == "text":
+                if part.get("type", "text") != "text":
+                    raise LLMUnavailable("C-22：OpenCode 文字事件格式錯誤")
+                last_text = part["text"]
+        if not isinstance(last_text, str):
+            raise LLMUnavailable("C-22：OpenCode 沒有助理文字")
+        text = last_text.strip()
+        fenced = re.fullmatch(r"```(?:json)?\s*\n(.*?)\n```", text, re.S | re.I)
+        if fenced:
+            text = fenced.group(1)
+        data = json.loads(text)
+        _validate_schema(data, schema)
+        if not isinstance(data, dict):
+            raise LLMUnavailable("C-22：OpenCode 回應不是物件")
+        return data
+    except LLMUnavailable:
+        raise
+    except Exception as e:
+        raise LLMUnavailable("C-22：無法解析 OpenCode 回應") from e
+
+
+def _opencode(system: str, prompt: str, schema: dict) -> dict:
+    try:
+        if not re.fullmatch(r"[^/\s]+/[^\s]+", config.OPENCODE_MODEL):
+            raise LLMUnavailable("C-22：請設定 OPENCODE_MODEL（provider/model）")
+        exe = find_opencode()
+        if not exe:
+            raise LLMUnavailable("C-22：找不到可直接執行的 opencode 指令")
+        with tempfile.TemporaryDirectory(prefix="ft-opencode-") as tmp:
+            root = Path(tmp).resolve()
+            _check_opencode_isolation(root)
+            env = opencode_env(root)
+            Path(env["OPENCODE_CONFIG"]).write_text(
+                json.dumps(opencode_config(system, schema), ensure_ascii=False), encoding="utf-8")
+            cwd = root / "work"
+            cwd.mkdir()
+            result = subprocess.run(opencode_command(exe, prompt), cwd=cwd, env=env,
+                                    capture_output=True, timeout=config.CLAUDE_CLI_TIMEOUT_SEC,
+                                    stdin=subprocess.DEVNULL)
+            if result.returncode != 0:
+                raise LLMUnavailable("C-22：OpenCode 執行失敗")
+            data = parse_opencode_output(result.stdout, schema)
+        # C-22：對話資料只允許寫入暫存目錄，清除成功後才回傳。
+        return data
+    except LLMUnavailable:
+        raise
+    except Exception as e:
+        raise LLMUnavailable("C-22：OpenCode 隔離、執行或清理失敗") from e

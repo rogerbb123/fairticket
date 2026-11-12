@@ -25,6 +25,10 @@ ANTHROPIC_MODEL = os.getenv("ANTHROPIC_MODEL", "claude-opus-5-5")
 # 未設定時：有 API 金鑰用 api，否則用模板
 LLM_BACKEND = os.getenv("LLM_BACKEND", "").strip().lower() or ("api" if os.getenv("ANTHROPIC_API_KEY") else "template")
 CLAUDE_CLI_PATH = os.getenv("CLAUDE_CLI_PATH", "")       # 留空則自動尋找
+# C-18、C-22：重新分析冷卻與本機 OpenCode 後端。
+RECOMPUTE_COOLDOWN_SEC = int(os.getenv("RECOMPUTE_COOLDOWN_SEC", "30"))
+OPENCODE_MODEL = os.getenv("OPENCODE_MODEL", "").strip()
+OPENCODE_CLI_PATH = os.getenv("OPENCODE_CLI_PATH", "")
 CLAUDE_CLI_TIMEOUT_SEC = int(os.getenv("CLAUDE_CLI_TIMEOUT_SEC", "120"))
 
 # 特徵參數

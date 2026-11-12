@@ -48,7 +48,7 @@ SCHEMA = {
 # ---- 規則解析（LLM 不可用時的備援） ----
 
 _TICKET_PATTERNS = [
-    r"#\s*(\d{1,7})(?!\d)",
+    r"(?<![A-Za-z0-9])#\s*(\d{1,7})(?!\d)",
     r"票\s*號\s*[:：]?\s*(\d{1,7})",
     r"票券\s*(?:編號|號碼)?\s*[:：]?\s*(\d{1,7})",
     r"[Nn]o\.?\s*(\d{1,7})",
@@ -64,6 +64,11 @@ def rule_parse(text: str) -> dict:
             n = int(m.group(1))
             if n not in ids:
                 ids.append(n)
+    # AI-6：沒有既有明確票號時，補認範例的「我這有 26 號」，不影響其他寫法。
+    if not ids:
+        m = re.search(r"我這有\s*(\d{1,7})\s*號", text)
+        if m:
+            ids.append(int(m.group(1)))
     price, currency = None, ""
     m = re.search(r"(\d+(?:\.\d+)?)\s*(?:MEC|mec)", text)
     if m:
@@ -206,7 +211,7 @@ def evaluate(event_id: int, mode: str | None = None) -> dict:
 def main() -> None:
     ap = argparse.ArgumentParser(description="AI-6 轉賣貼文比對評估")
     ap.add_argument("--eval", type=int, metavar="EVENT_ID", required=True)
-    ap.add_argument("--mode", choices=["claude-cli", "api", "template"], default=None)
+    ap.add_argument("--mode", choices=["claude-cli", "opencode", "api", "template"], default=None)
     args = ap.parse_args()
     r = evaluate(args.eval, mode=args.mode)
     for d in r["details"]:
