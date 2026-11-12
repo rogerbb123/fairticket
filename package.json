@@ -10,7 +10,8 @@
     "e2e": "node scripts/e2e-local.js",
     "verify-draw": "node scripts/verify-draw.js",
     "check-meid": "node scripts/check-meid.js",
-    "rush": "npm --prefix contracts run rush"
+    "rush": "npm --prefix contracts run rush",
+    "attack": "npm --prefix contracts run attack"
   },
   "dependencies": {
     "ethers": "^6.17.0"

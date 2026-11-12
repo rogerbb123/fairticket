@@ -17,6 +17,8 @@ simulate.py 的人頭集團是照著偵測特徵設計的（共同金主、剛�
 from __future__ import annotations
 
 import argparse
+import json
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -38,11 +40,11 @@ def _normal_delay(rng, batch: bool, reg_duration: int) -> int:
     return max(1, int(rng.exponential(600) if rng.random() < 0.25 else rng.uniform(0, reg_duration)))
 
 
-def generate_redteam(profile: str, seed: int = 42, mode: str = "lottery") -> dict:
+def generate_redteam(profile: str, seed: int = 42, mode: str = "lottery", ring_size: int = RING) -> dict:
     if profile not in PROFILES:
         raise ValueError(f"未知的攻擊手法：{profile}")
     if profile == "baseline":
-        return generate_scenario(seed=seed, mode=mode)
+        return generate_scenario(seed=seed, mode=mode, ring_size=ring_size)
 
     sc = generate_scenario(seed=seed, mode=mode, ring_size=0)
     # ring_size=0 仍會留下空的集團金主，移除
@@ -59,12 +61,12 @@ def generate_redteam(profile: str, seed: int = 42, mode: str = "lottery") -> dic
 
     if profile == "slow_ring":
         funders.append({"id": "F-rt-boss", "kind": "ring_boss", "fundedBy": None, "createdAtSec": -90 * DAY,
-                        "balanceWei": str(RING * 10**18)})
+                        "balanceWei": str(ring_size * 10**18)})
         for k in range(3):
             funders.append({"id": f"F-rt-mid{k}", "kind": "ring_mule", "fundedBy": "F-rt-boss",
                             "createdAtSec": -int(rng.integers(40 * DAY, 60 * DAY)), "balanceWei": str(8 * 10**18)})
 
-    for i in range(RING):
+    for i in range(ring_size):
         aid = f"x{i:02d}"
         fundings: list[dict] = []
         transfer = None
@@ -162,7 +164,19 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="紅隊評估")
     ap.add_argument("--seeds", type=int, default=5)
     ap.add_argument("--mode", choices=["lottery", "batch"], default="lottery")
+    ap.add_argument("--emit", choices=PROFILES)
+    ap.add_argument("--out", type=Path)
+    ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--ring", type=int, default=RING)
     args = ap.parse_args()
+    if args.emit:
+        if args.ring < 0:
+            ap.error("集團人數不得小於零")
+        scenario = generate_redteam(args.emit, args.seed, args.mode, args.ring)
+        target = args.out or Path(__file__).resolve().parents[1] / "data" / f"redteam-{args.emit}.json"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(json.dumps(scenario, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        return
     res = run(args.seeds, args.mode)
     print(f"══ 紅隊評估（{'抽選' if args.mode == 'lottery' else '分批搶購'}，{args.seeds} 組種子平均；每組 200 正常＋20 黃牛）══")
     print(f"{'手法':<16}{'高風險 精確':>10}{'高風險 召回':>10}{'中以上 召回':>10}{'有票黃牛召回':>10}{'正常被標高':>8}")
