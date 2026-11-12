@@ -21,6 +21,12 @@ function loadConfig() {
     contractAddress: process.env.CONTRACT_ADDRESS || deployment?.address,
     // Supabase 的活動資訊依部署區分（舊的 deployments 檔沒有 deploymentId：用網路＋合約地址）
     deploymentId: process.env.DEPLOYMENT_ID || deployment?.deploymentId || `${NETWORK}:${String(process.env.CONTRACT_ADDRESS || deployment?.address || "").toLowerCase()}`,
+    // C-11、C-13、C-14：0 分別關閉限流、保留額度與身分快取。
+    rpcRatePerMin: Number(process.env.RPC_RATE_PER_MIN ?? 600),
+    platformReserveMec: process.env.PLATFORM_RESERVE_MEC || "0",
+    meHubCacheSec: Number(process.env.ME_HUB_CACHE_SEC ?? 60),
+    // C-15：部署紀錄的模組地址，舊部署可能沒有。
+    modules: { sales: deployment?.sales ?? null, relay: deployment?.relay ?? null },
     deployBlock: Number(process.env.DEPLOY_BLOCK || deployment?.deployBlock || 0),
     passSignerKey: process.env.PASS_SIGNER_KEY,
     secretSalt: process.env.SECRET_SALT,
