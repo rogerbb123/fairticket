@@ -114,7 +114,10 @@ function Content() {
 
   // C-4：逐筆代領；某一筆失敗（例如中籤者已達每人上限）不影響其他筆
   async function claimAll() {
-    for (const position of unclaimed) await send((c) => c.claim(ev.id, position), { pending: "代為領票中…", success: "已代為領票" });
+    for (const position of unclaimed) {
+      await send((c) => c.claim(ev.id, position), { pending: "代為領票中…", success: "已代為領票" });
+      await new Promise((r) => setTimeout(r, 300)); // 連線對同一個查詢有 250ms 快取：本機鏈出塊太快，馬上送下一筆會拿到舊的交易序號
+    }
   }
 
   function addGate(addr) {
