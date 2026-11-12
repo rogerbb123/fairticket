@@ -10,6 +10,8 @@
 from __future__ import annotations
 
 import logging
+import math
+import threading
 import os
 import time
 
@@ -19,7 +21,7 @@ from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from . import pipeline, posts
+from . import config, pipeline, posts
 from .explain import backend as llm_backend
 from . import indexer
 from .indexer import get_event_params, load_event_data
@@ -35,6 +37,10 @@ app.add_middleware(
 )
 store = Store()
 SIG_TTL = 300
+# C-18：每場串行檢查與分析，成功完成後才開始冷卻。
+_recompute_locks: dict[int, threading.Lock] = {}
+_recompute_guard = threading.Lock()
+_recompute_success: dict[int, float] = {}
 
 
 @app.on_event("startup")
@@ -93,16 +99,26 @@ def get_risk(event_id: int, x_ft_address: str | None = Header(None), x_ft_timest
 def recompute(event_id: int, x_ft_address: str | None = Header(None), x_ft_timestamp: str | None = Header(None),
               x_ft_signature: str | None = Header(None)):
     require_organizer(event_id, x_ft_address, x_ft_timestamp, x_ft_signature)
-    try:
-        data = load_event_data(event_id)
-    except ValueError as e:
-        raise HTTPException(404, {"code": "EVENT_NOT_FOUND", "message": str(e)})
-    except Exception as e:
-        logging.getLogger(__name__).warning("讀取鏈上資料失敗：%s", e)
-        raise HTTPException(502, {"code": "CHAIN_UNAVAILABLE", "message": "讀取鏈上資料失敗，請稍後再試"})
-    rows, graph = pipeline.run(data)
-    store.save(event_id, rows, graph)
-    return {"eventId": event_id, "computed": True, "accounts": store.load(event_id), "graph": graph}
+    with _recompute_guard:
+        lock = _recompute_locks.setdefault(event_id, threading.Lock())
+    with lock:
+        last = _recompute_success.get(event_id)
+        if config.RECOMPUTE_COOLDOWN_SEC > 0 and last is not None:
+            remaining = math.ceil(config.RECOMPUTE_COOLDOWN_SEC - (time.monotonic() - last))
+            if remaining > 0:
+                raise HTTPException(429, {"code": "RATE_LIMITED", "message": f"剛分析過，請 {remaining} 秒後再試"})
+        try:
+            data = load_event_data(event_id)
+        except ValueError as e:
+            raise HTTPException(404, {"code": "EVENT_NOT_FOUND", "message": str(e)})
+        except Exception as e:
+            logging.getLogger(__name__).warning("讀取鏈上資料失敗：%s", e)
+            raise HTTPException(502, {"code": "CHAIN_UNAVAILABLE", "message": "讀取鏈上資料失敗，請稍後再試"})
+        rows, graph = pipeline.run(data)
+        store.save(event_id, rows, graph)
+        result = {"eventId": event_id, "computed": True, "accounts": store.load(event_id), "graph": graph}
+        _recompute_success[event_id] = time.monotonic()
+        return result
 
 
 class Review(BaseModel):

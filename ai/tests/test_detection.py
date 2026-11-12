@@ -91,3 +91,31 @@ def test_batch_mode_speed_alone_fails_but_combined_works():
     res = evaluate_scored(s, truth)
     assert res["只用規則"]["precision"] < 0.6
     assert res["三者合成"]["precision"] >= 0.9 and res["三者合成"]["recall"] >= 0.9
+
+
+def test_c16_reclaimed_release_is_not_counted(scored):
+    """C-16：釋出後又取回的那次釋出不算；正常人後悔拿回去，風險等級不變。"""
+    from fairticket_ai.indexer import effective_releases
+
+    def lg(name, token, block, idx=0):
+        return {"name": name, "block": block, "idx": idx, "args": {"tokenId": token}}
+
+    logs = [
+        lg("TicketReleased", 5, 10), lg("TicketReclaimed", 5, 11),         # 釋出後取回 → 不算
+        lg("TicketReleased", 6, 12), lg("TicketMatched", 6, 12, 1),        # 釋出後被接手 → 算
+        lg("TicketReclaimed", 6, 13),                                      # 沒有對應的釋出 → 忽略
+        lg("TicketReleased", 5, 14), lg("TicketReleased", 7, 15), lg("TicketReclaimed", 7, 15, 1),
+    ]
+    kept = effective_releases(list(reversed(logs)))  # 順序由區塊與 log 編號決定，不靠輸入順序
+    assert [(x["args"]["tokenId"], x["block"]) for x in kept] == [(6, 12), (5, 14)]
+
+    # 正常人「釋出後取回」：抵銷後 releases 沒有多出任何一筆，分數與等級和沒釋出過一樣
+    s, data = scored
+    normal = s[s["level"] == "low"].iloc[0]
+    acq = data.acquisitions[data.acquisitions["nullifier"] == normal["nullifier"]]
+    if len(acq):
+        token = int(acq.iloc[0]["token_id"])
+        assert effective_releases([lg("TicketReleased", token, 100), lg("TicketReclaimed", token, 101)]) == []
+    feats, _ = build_features(data)
+    again = score(feats)
+    assert again[again["nullifier"] == normal["nullifier"]].iloc[0]["level"] == "low"
