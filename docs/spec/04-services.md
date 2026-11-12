@@ -1,6 +1,6 @@
 # 04 後端服務與資料模型
 
-> 版本 2026-11-11。對應 `pass-service/src/`、`ai/fairticket_ai/`、`supabase/schema.sql`。本文件描述**目前的程式**；`→ C-x` 是 [07-changes.md](07-changes.md) 中已定案、待實作的修法。
+> 版本 2026-11-12（C-7～C-18、C-22 已實作並併入）。對應 `pass-service/src/`、`ai/fairticket_ai/`、`supabase/schema.sql`。本文件描述**目前的程式**。
 
 ## 1. 共通約定
 
@@ -31,21 +31,21 @@
 
 | 方法與路徑 | 驗證 | 說明 |
 | --- | --- | --- |
-| `GET /v1/health` | — | 鏈 ID、最新區塊、鏈上時間、合約、身分模式、儲存種類 |
-| `GET /v1/config` | — | 前端執行時設定：網路、合約、部署區塊、合併 ABI、是否代付、demo 帳號（只有 31337）、區塊瀏覽器、身分模式、體驗工具、水龍頭 |
-| `GET /v1/identity/:address` | — | `{hasMeId, kycVerified, kycLevel, accessible}`。⚠ `accessible`（無障礙資格）不需驗證就查得到，見審查報告 F-07 → C-10 |
+| `GET /v1/health` | — | 鏈 ID、最新區塊、鏈上時間、合約、身分模式、儲存種類；有平台錢包時多一個 `platformLow`（餘額是否低於保留額度） |
+| `GET /v1/config` | — | 前端執行時設定：網路、合約、部署區塊、合併 ABI、部署代號 `deploymentId`、模組地址 `modules: {sales, relay}`（部署紀錄沒有時為 `null`）、是否代付（平台錢包低於保留額度時為 `false`）、demo 帳號（只有 31337）、區塊瀏覽器、身分模式、體驗工具、水龍頭 |
+| `GET /v1/identity/:address` | — | `{hasMeId, kycVerified, kycLevel}`。不回傳無障礙資格（敏感個資）；沒有資格的人申請無障礙通行證時 `POST /v1/pass` 回 `NOT_ACCESSIBLE` |
 | `POST /v1/pass` | 本人證明 | body `{address, eventId, access?, auth:{until, sig}}` → `{nullifier, expiry, pass}`。先驗本人再計限流（每地址每分鐘 5 次） |
-| `POST /v1/rpc` | — | 轉發 JSON-RPC（單筆或 ≤ 50 筆批次）。只放行 `net_version`、`web3_clientVersion`、`eth_*`（排除節點代簽與 `eth_accounts`）。讀取重試 3 次，`eth_sendRawTransaction` 不重試。⚠ 沒有限流（F-13 → C-11） |
+| `POST /v1/rpc` | — | 轉發 JSON-RPC（單筆或 ≤ 50 筆批次）。只放行 `net_version`、`web3_clientVersion`、`eth_*`（排除節點代簽與 `eth_accounts`）。讀取重試 3 次，`eth_sendRawTransaction` 不重試。依來源 IP 限流：固定 60 秒視窗、批次裡每筆算 1 次、上限 `RPC_RATE_PER_MIN`（預設 600，`0` 不限），超過時整個請求回 `429 RATE_LIMITED`、一筆都不轉發。實測一個人開首頁＋活動頁＋我的票券共 154 筆（2026-11-12） |
 | `GET /v1/events`、`GET /v1/events/:id` | — | 鏈下活動資訊 |
 | `PUT /v1/events/:id` | 主辦方簽章 | body `{meta}`；欄位長度：標題 80、介紹 2000、地點 120、主辦名稱 60、海報網址 500（須 https）、購票須知 2000；票區 ≤ 16（名稱 ≤ 20、顏色 `#RRGGBB`、`obstructed` 時附 ≤ 80 字說明） |
-| `POST /v1/relay` | EIP-712 | body `{action, sig}`；期限須在鏈上時間之後 1 小時內；每簽章者每分鐘 10 次；先 `staticCall` |
-| `POST /v1/appeals/:eventId/:tokenId` | 本人簽章 | 鏈上須有此票的 `TicketRevoked` 且錢包相符（⚠ 只看第一次取消，F-09 → C-12）；≤ 500 字；主辦方回覆前可修改 |
+| `POST /v1/relay` | EIP-712 | body `{action, sig}`；`kind` 1–8；期限須在鏈上時間之後 1 小時內；每簽章者每分鐘 10 次；先 `staticCall`。平台錢包低於保留額度時回 `503 RELAY_DISABLED`（前端自動改由自己送出） |
+| `POST /v1/appeals/:eventId/:tokenId` | 本人簽章 | 鏈上須有此票、錢包相符的 `TicketRevoked`（掃完所有區段，取本人最後一次）；申訴以 `(部署, 活動, 票號, 錢包)` 為單位；≤ 500 字；主辦方回覆前可修改 |
 | `POST /v1/appeals/mine` | 本人簽章 | 自己的申訴與回覆 |
 | `GET /v1/appeals/:eventId/stats` | — | 公開件數 `{total, replied}` |
 | `GET /v1/appeals/:eventId` | 主辦方簽章 | 申訴內容 |
-| `POST /v1/appeals/:eventId/:tokenId/reply` | 主辦方簽章 | 回覆（≤ 500 字），之後不可再改申訴 |
+| `POST /v1/appeals/:eventId/:tokenId/reply` | 主辦方簽章 | body `{reply, wallet}`：回覆指定錢包的申訴（≤ 500 字），之後不可再改申訴。沒帶 `wallet` 時，這張票只有一筆申訴就回覆那一筆，超過一筆回 `BAD_REQUEST` |
 | `POST /v1/gate/:eventId/session` | 驗票人員簽章 | 備份待補送清單 `{deviceId, pending:[{tokenId, scannedAt}]}`（≤ 2000 筆） |
-| `POST /v1/demo/faucet` | —（僅體驗模式） | 餘額不到一半才發；每地址 10 分鐘 1 次、每 IP 每小時 10 次、全站每天 300 次 |
+| `POST /v1/demo/faucet` | —（僅體驗模式） | 餘額不到一半才發；每地址 10 分鐘 1 次、每 IP 每小時 10 次、全站每天 300 次。平台錢包低於保留額度時視同關閉（`METHOD_NOT_ALLOWED`），紅隊演練同樣 |
 | `POST /v1/demo/sybils/:eventId` | 主辦方簽章（僅體驗模式） | 現場建立 1 個金主＋3–15 個人頭登記；開獎後自動領票 |
 | `POST /v1/dev/time-travel`、`/v1/dev/mine` | —（僅 31337） | 本機鏈快轉與出塊 |
 
@@ -74,6 +74,9 @@
 | `KEEPER_KEY`、`KEEPER`、`RELAY` | 平台錢包；`off` 可分別關閉自動結算與代付 |
 | `PASS_HOST`、`PASS_SERVICE_PORT`、`CORS_ORIGINS` | 預設只聽 127.0.0.1 |
 | `TRUST_PROXY` | 部署在反向代理後面時設定（例如 `1`），限流才看得到真實來源 IP |
+| `RPC_RATE_PER_MIN` | `/v1/rpc` 每來源 IP 每 60 秒的呼叫上限，預設 `600`，`0` 不限。Demo Day 會場可能共用一個對外 IP，當天調高或設 `0` |
+| `PLATFORM_RESERVE_MEC` | 平台錢包保留額度，預設 `0`（不啟用）。餘額低於它時停代付、水龍頭與紅隊演練，**自動結算不受影響**；餘額查詢快取 30 秒。數值在部署時決定：實測一次批次結算的手續費 × 500 |
+| `ME_HUB_CACHE_SEC` | `mehub` 模式的查詢快取秒數，預設 `60`，`0` 關閉；最多 5,000 筆；**只快取「有 ME ID 且通過」的結果**，只在記憶體 |
 | `DEMO_TOOLS`、`FAUCET_MEC` | 體驗模式 |
 | `SUPABASE_URL`、`SUPABASE_SECRET_KEY` | 沒設定時改存記憶體 |
 | `CONTRACT_ADDRESS`、`DEPLOYMENT_ID`、`DEPLOY_BLOCK`、`DEPLOY_DIR`、`EXPLORER_URL`、`RPC_TIMEOUT_MS` | 覆寫部署資訊 |
@@ -86,7 +89,7 @@
 | --- | --- |
 | `GET /v1/health` | LLM 後端、Supabase、鏈上同步進度 |
 | `GET /v1/risk/:eventId` | 上次的分數與關係圖 |
-| `POST /v1/risk/:eventId/recompute` | 重新分析（同步執行，含 LLM 約 10–20 秒） |
+| `POST /v1/risk/:eventId/recompute` | 重新分析（同步執行，含 LLM 約 10–20 秒）。同一場活動距離上次成功分析不到 `RECOMPUTE_COOLDOWN_SEC`（預設 30，`0` 關閉）時回 `429 RATE_LIMITED` |
 | `POST /v1/risk/:eventId/review` | 標記已人工審查 `{nullifier, reviewed}` |
 | `POST /v1/posts/:eventId` | 解析一則轉賣貼文（1–2000 字）並比對票券 |
 | `GET /v1/posts/:eventId`、`GET /v1/posts/:eventId/samples` | 歷史紀錄、自製範例貼文 |
@@ -114,7 +117,8 @@
 | `LLM_BACKEND` | 做法 | 限制 |
 | --- | --- | --- |
 | `claude-cli` | `claude -p`，不給工具、`--strict-mcp-config`、不留紀錄、空暫存資料夾、移除 `ANTHROPIC_API_KEY` | 只限本機 demo |
-| `api` | Anthropic API，結構化 JSON 輸出 | 公開部署用；⚠ 目前沒有自動化測試涵蓋這條路徑（F-17 → C-17） |
+| `api` | Anthropic API，結構化 JSON 輸出 | 公開部署用；`test_llm_api.py` 以假的 client 涵蓋（成功、拒答、例外、JSON 壞掉） |
+| `opencode` | `opencode run`，無工具代理、空暫存資料夾、子程序的家目錄與設定目錄都指到暫存資料夾（不繼承使用者的設定、MCP、外掛、全域指示）、用完刪除；輸出逐欄檢查 schema。設定 `OPENCODE_MODEL`（`provider/model`，必填）、`OPENCODE_CLI_PATH` | 只限本機 demo。**⚠ 旗標與代理定義格式是照官方文件寫的，還沒對安裝版本驗證；因為不繼承使用者的登入，目前只能用環境變數裡的供應商金鑰**。失敗一律退回模板 |
 | `template` | 不呼叫 LLM | 永遠可用的退路 |
 
 ## 4. 資料庫（Supabase）
@@ -124,16 +128,16 @@
 | 資料表 | 主鍵 | 寫入者 | 依部署區分 |
 | --- | --- | --- | --- |
 | `events_meta` | `(deployment, event_id)` | 身分驗證服務 | 是 |
-| `appeals` | `(deployment, event_id, token_id)` | 身分驗證服務 | 是 |
-| `pass_requests` | 流水號 | 身分驗證服務 | ⚠ 否 → C-7 |
-| `gate_sessions` | `(event_id, gate_wallet, device_id)` | 身分驗證服務 | ⚠ 否 → C-7 |
-| `risk_scores` | `(event_id, nullifier)` | AI 服務 | ⚠ 否 → C-7 |
-| `social_posts` | 流水號 | AI 服務 | ⚠ 否 → C-7 |
+| `appeals` | `(deployment, event_id, token_id, wallet)` | 身分驗證服務 | 是 |
+| `pass_requests` | 流水號 | 身分驗證服務 | 是（第六版） |
+| `gate_sessions` | `(deployment, event_id, gate_wallet, device_id)` | 身分驗證服務 | 是（第六版） |
+| `risk_scores` | `(deployment, event_id, nullifier)` | AI 服務 | 是（第六版） |
+| `social_posts` | 流水號 | AI 服務 | 是（第六版） |
 | `chain_events` | `(tx_hash, log_index)` | AI 服務 | 交易雜湊本身唯一 |
 | `funding_edges` | `tx_hash` 唯一 | AI 服務 | 同上 |
 
 `deployment` = `鏈 ID:合約地址:部署區塊雜湊前 8 碼`，來自 `deployments/<network>.json` 的 `deploymentId`。
 
-⚠ 真實模式與體驗模式若共用同一個 Supabase 專案，未依部署區分的表會互相覆蓋（兩邊都有活動 #1）。**D6 定案：C-7～C-9（schema 第六版）上線前，兩個模式各用一個 Supabase 專案**；完成後可以共用。
+所有表都依部署區分（schema 第六版，2026-11-12）。**資料庫還沒執行第六版 `schema.sql` 之前，兩個模式各用一個 Supabase 專案**；執行之後可以共用。升級方式：在 Supabase SQL Editor 執行整份 `supabase/schema.sql`（可重複執行，舊資料保留、`deployment` 是空字串，新程式讀不到它們），再重啟兩個服務。資料庫還沒升級時服務照舊版方式寫入並提醒一次。
 
-AI 服務以本機檔案為準（`ai/data/risk-*.json`、`graph-*.json`、`posts-*.json`），Supabase 只是備份；雲端平台的檔案系統若不持久，重啟後分數會消失，需要重新分析（C-9 定案：不自動還原，只保住人工審查標記）。
+AI 服務以本機檔案為準（`ai/data/{risk|graph|posts}-{部署代號雜湊前 8 碼}-{活動}.json`），Supabase 只是備份。換了部署（例如重啟本機鏈）或雲端平台的檔案系統不持久時，分數不會自動還原，風險頁顯示「尚未分析」，主辦方按一次「重新分析」；唯一會從 Supabase 補回的是人工審查標記。

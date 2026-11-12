@@ -1,6 +1,6 @@
 # 03 合約規格
 
-> 版本 2026-11-11。對應 `contracts/contracts/*.sol`。標「⚠」的是已知缺陷（見 [../review-2026-11-11.md](../review-2026-11-11.md)）；`→ C-x` 是 [07-changes.md](07-changes.md) 中已定案、待實作的修法。本文件描述的是**目前的程式**。
+> 版本 2026-11-12（C-1～C-6 已實作並併入）。對應 `contracts/contracts/*.sol`。標「⚠」的是已知缺陷（見 [../review-2026-11-11.md](../review-2026-11-11.md)）。本文件描述的是**目前的程式**。
 
 ## 1. 組成
 
@@ -17,7 +17,7 @@
 - 狀態變數只能宣告在 `FairTicketBase`。Sales 與 Relay 的寫入函式只能經主合約 delegatecall（`address(this) == _self` 時 revert）。
 - 部署、測試、腳本一律用 `contracts/lib/deploy.js`（`deployFairTicket`、`attachFairTicket`、`mergedAbi`）。
 - 編譯：0.8.24、`evmVersion: paris`、optimizer 200、`viaIR`。OpenZeppelin 固定 **5.0.2**。
-- 大小上限 24,576 bytes：主合約 23,117、Sales 22,356、Relay 16,293（2026-11-11 實測 deployedBytecode）。**新功能放 Relay。** `FairTicketBase`／`FairTicketActions` 的程式會同時進三個合約。
+- 大小上限 24,576 bytes：主合約 24,151、Sales 22,480、Relay 17,429（2026-11-12 實測 deployedBytecode）。主合約只剩 425 bytes，**新功能一律放 Relay。** `FairTicketBase`／`FairTicketActions` 的程式會同時進三個合約。
 - 合約不可升級，沒有管理者提款或暫停功能。
 
 ## 2. 資料模型
@@ -34,7 +34,7 @@
 
 **lane** = `eventId << 8 | zone`。候補名單、候補池、`joined`、`unsold` 都以 lane 為鍵。抽選的登記名單固定在票區 0 的 lane；抽選的候補池仍依票區分開。
 
-計數器（都以 `eventId, 匿名代號` 為鍵）：`held` 目前持有、`bought` 累計自己買到（決定分票次數，只增不減；⚠ 目前沒有上限 → C-1）、`pendingQty` 未結算訂購、`transfersUsed` 已用轉讓次數、`entered` 已入場。
+計數器（都以 `eventId, 匿名代號` 為鍵）：`held` 目前持有、`bought` 自己買到、還算在額度裡的張數（決定分票次數；不超過 `maxPerPerson`；只在退票期內退票、釋出後被別人接手時減 1）、`pendingQty` 未結算訂購、`transfersUsed` 已用轉讓次數、`entered` 已入場。
 
 款項：`escrow[eventId]` 代管總額、`revenue[eventId]` 其中屬於已售出票款、`credits[address]` 待提領、`totalCredits`、`returnFees[eventId][address]` 已付退票手續費。
 
@@ -87,7 +87,7 @@ stateDiagram-v2
 | `revealSeed(id, seed)` | 主辦方 | — | `Closed`、`block.number > drawBlock`、未逾期、`keccak(seed) == seedCommit` | `randomness = keccak(seed, blockhash(drawBlock))` |
 | `draw(id, maxSteps)` | 任何人 | — | `Drawing` | 分批 Fisher–Yates：位置 `i` 與 `i + keccak(r, i) % (n − i)` 交換，同時 `_allocate`（第一志願有名額就配，否則第二志願，否則候補） |
 | `cancelIfNotRevealed(id)` | 任何人 | — | `Closed` 且逾期 | → `Cancelled` |
-| `claim(id, position)` | 中籤者 | — | `Drawn`、是本人、未處理、未達每人上限 | 鑄票、退志願差額、票價轉入 `revenue`。⚠ 沒有期限 → C-4 |
+| `claim(id, position)` | 中籤者；`startTime` 之後任何人都能代領 | — | `Drawn`、未處理、中籤者未達每人上限（`held + pendingQty`） | 鑄票、退志願差額、票價轉入 `revenue`。票、差額與事件裡的錢包一律是中籤者 |
 
 ### 4.3 分批搶購（Sales）
 
@@ -102,9 +102,10 @@ stateDiagram-v2
 
 | 函式 | 誰 | 通行證 | 前置條件 | 效果 |
 | --- | --- | --- | --- | --- |
-| `joinQueue(id, zone, …)` | 粉絲 | A | `Drawn`、`startTime` 前、付該票區票價；抽選：未登記過且未持票；搶購：該票區已售完（⚠ 沒賣完就停售時無法加入 → C-2）；未達每人上限 | 排到候補尾端並立即嘗試配對 |
-| `leaveQueue(id, zone, position)` | 本人 | — | `Drawn`、未處理 | 全額退款；放棄中籤時該名額以原始票進候補池。⚠ 活動開始後仍可放棄 → C-4 |
-| `releaseToPool(tokenId)` | 持票人 | — | 未入場、`Drawn`、`startTime` 前 | 票進該票區候補池並嘗試配對。⚠ 無法取回 → C-3 |
+| `joinQueue(id, zone, …)` | 粉絲 | A | `Drawn`、`startTime` 前、付該票區票價；抽選：未登記過且未持票；搶購：該票區已售完，或已過停售時間 `regEnd`；`quota < maxPerPerson` | 排到候補尾端並立即嘗試配對 |
+| `leaveQueue(id, zone, position)` | 本人 | — | `Drawn`、未處理；中籤名額在 `startTime` 之後不能放棄（`WrongStatus`），除非中籤者已達每人上限而領不到票 | 全額退款；放棄中籤時該名額以原始票進候補池 |
+| `releaseToPool(tokenId)` | 持票人 | — | 未入場、`Drawn`、`startTime` 前 | 票進該票區候補池並嘗試配對；`tickets[tokenId].holder` 保留釋出者的匿名代號 |
+| `reclaimFromPool(tokenId, poolIndex)` | 釋出者（`poolSeller`） | — | 票在池中、`Drawn`、`poolIndex` 是這張票在 `getPool` 陣列中的位置（不小於 `poolHead`）、釋出者 `held + pendingQty < maxPerPerson`；**沒有時間限制** | 從池中移除（與最後一格交換後 `pop`）、票過戶回釋出者、`held += 1`；`bought`、`transfersUsed`、`revenue` 不變；`TicketReclaimed`。在 `FairTicketRelay` |
 | `matchPool(id, zone, maxSteps)` | 任何人 | — | `Drawn` | 手動推進配對 |
 | `offerToFriend(tokenId, to, price)` | 持票人 | — | 同釋出；非無障礙席；`price ≤ 票區原價`；還有轉讓次數 | 建立指定轉讓 |
 | `cancelFriendOffer(tokenId)` | 持票人 | — | — | 取消 |
@@ -113,7 +114,9 @@ stateDiagram-v2
 
 `_matchPool(id, zone, maxSteps)`：`startTime` 後不動作。依序看候補名單，跳過已退出、已結算、已中籤、志願不含此票區的人；已達上限者自動退款出隊；其餘配到池中票（付原價給賣家、扣抽成）或未售出庫存（票價轉 `revenue`），配到較便宜志願退差額。自動觸發時最多 20 步。
 
-轉讓次數上限 = `transferLimit + max(bought − 1, 0)`。⚠ `bought` 是累計值且沒有上限，見審查報告 F-01 → C-1。
+轉讓次數上限 = `transferLimit + max(bought − 1, 0)`。`bought ≤ maxPerPerson` 且 `transfersUsed` 永不減少，所以每人每場最多轉出 `transferLimit + maxPerPerson − 1` 次（INV-9）。
+
+**每人上限（C-1）**：`quota = max(held, bought) + pendingQty`。`order` 要求 `quota + qty ≤ maxPerPerson`；`joinQueue`、`_matchPool` 要求 `quota < maxPerPerson`（配對時超過的人自動退款出隊）；`_fillOrder` 以 `max(held, bought) + qty` 再檢查一次。`claim` 與 `acceptFriendOffer` 仍用 `held + pendingQty`：受讓不算買入，但受讓來的票會占額度。額度返還（`bought − 1`，已是 0 就不動）：退票期內退票、釋出的票被別人接手；被主辦方取消、指定轉讓、釋出後還沒人接手都不還。
 
 ### 4.5 入場（主合約）
 
@@ -130,12 +133,12 @@ stateDiagram-v2
 
 | 函式 | 誰 | 效果 |
 | --- | --- | --- |
-| `revokeTicket(tokenId, reasonCode)` | 主辦方 | 原因碼不可為 0；持有人退回票區原價；票以原始票進候補池。⚠ 活動開始後仍可呼叫 → C-5 |
+| `revokeTicket(tokenId, reasonCode)` | 主辦方 | 原因碼不可為 0；只能在 `startTime` 之前（之後 `WrongStatus`）；持有人退回票區原價；票以原始票進候補池；不返還額度 |
 | `withdraw()` | 任何人 | 提領自己的 `credits`（`nonReentrant`） |
 | `refundCancelled(id, zone, position)` | 任何人代為觸發 | 活動取消後退登記／候補的預付款 |
 | `refundCancelledTicket(tokenId)` | 任何人代為觸發 | 活動取消後退持票人（或池中票的釋出者）原價 |
 | `refundReturnFee(id, wallet)` | 任何人代為觸發 | 活動取消後退回當初的退票手續費 |
-| `execute(Action, sig)` | 任何人（平台錢包） | 以簽章者身分執行 7 種操作 |
+| `execute(Action, sig)` | 任何人（平台錢包） | 以簽章者身分執行 8 種操作 |
 
 **退款對象（D5，2026-11-11 定案）**：取消票券、退票、活動取消後的退款，一律給**當下的持票錢包**（池中的票給釋出者），金額是票區原價（退票扣手續費），與當初實際付了多少無關。以 0 元受讓的人被取消時拿到的是原價。理由：現任持有人是鏈上唯一確定有權利的人，指定轉讓的鏈下金流合約看不到。
 
@@ -159,7 +162,7 @@ stateDiagram-v2
 
 入場碼字串：`FT1.<chainId>.<tokenId>.<window>.<持票人簽章>`、`FT2.<chainId>.<tokenId>.<window>.<入場金鑰>.<授權期限>.<持票人授權>.<金鑰簽章>`。
 
-代付 `kind`：1 領票（a 活動、b 位置）、2 退出候補（a 活動、b 票區、c 位置）、3 釋出（a 票號）、4 提出轉讓（a 票號、to、c 價格）、5 取消轉讓、6 退票、7 提領。
+代付 `kind`：1 領票（a 活動、b 位置）、2 退出候補（a 活動、b 票區、c 位置）、3 釋出（a 票號）、4 提出轉讓（a 票號、to、c 價格）、5 取消轉讓、6 退票、7 提領、8 取回（a 票號、b 池中位置）。
 
 必須與合約一致的鏈下重算：`contracts/lib/lottery.js` 與 `web/src/lib/signing.js` 的 `shuffle`、`allocate`；`contracts/lib/batch.js` 與 `web/src/lib/signing.js` 的 `batchRandomness`、`shuffleBatch`。
 
@@ -170,7 +173,8 @@ stateDiagram-v2
 | INV-1 | `address(this).balance == totalCredits + Σ escrow[eventId]`；`receive()` 拒收 | T-19 `assertSolvent` |
 | INV-2 | `revenue[id] ≤ escrow[id]`；每張有效的已售出票在 `revenue` 中恰有一份票價，另加未退回的退票手續費 | 取消與退票期測試 |
 | INV-3 | 每個票區 `issued ≤ supply`；抽選 `allocated ≤ supply` | 搶購超賣、無障礙席測試 |
-| INV-4 | `held[id][n] + pendingQty[id][n] ≤ maxPerPerson`（同時持有）。→ C-1 之後另有 `bought + pendingQty ≤ maxPerPerson`，以及 INV-9「每人每場轉出次數 ≤ `transferLimit + maxPerPerson − 1`」 | R-01、R-11 |
+| INV-4 | `held[id][n] + pendingQty[id][n] ≤ maxPerPerson`（同時持有），且 `bought[id][n] ≤ maxPerPerson`（每場累計） | R-01、R-11、C1-a～C1-i |
+| INV-9 | 每人每場轉出次數 ≤ `transferLimit + maxPerPerson − 1` | R-12、C1-b、C1-i |
 | INV-5 | 票只能經釋出、指定轉讓、取消、退票、配對換手；ERC-721 `transferFrom`／`approve` 一律 revert | R-05 |
 | INV-6 | 指定轉讓價 ≤ 票區原價；抽成 ≤ 10% | R-06 |
 | INV-7 | 迴圈中不對外轉帳；唯一的對外轉帳在 `_withdraw` | T-18 |
@@ -182,7 +186,7 @@ stateDiagram-v2
 
 ## 8. 事件與錯誤
 
-事件（AI 與前端依賴的欄位不可更動）：`EventCreated`、`EventParamsUpdated`、`GateUpdated`、`Registered`、`RegistrationClosed`、`SeedRevealed`、`DrawProgress`、`DrawCompleted`、`TicketClaimed`、`QueueJoined`、`QueueLeft`、`TicketReleased`、`TicketMatched`、`FriendOfferCreated`、`FriendOfferCancelled`、`TicketTransferred`、`CheckedIn`、`TicketRevoked`、`EventCancelled`、`Refunded`、`RevenueSettled`、`Withdrawn`、`PassSignerUpdated`、`Ordered`、`BatchAnchored`、`BatchRandomness`、`OrderFilled`、`OrderRefunded`、`BatchSettled`、`RefundWindowOpened`、`TicketReturned`、`ActionRelayed`。
+事件（AI 與前端依賴的欄位不可更動）：`EventCreated`、`EventParamsUpdated`、`GateUpdated`、`Registered`、`RegistrationClosed`、`SeedRevealed`、`DrawProgress`、`DrawCompleted`、`TicketClaimed`、`QueueJoined`、`QueueLeft`、`TicketReleased`、`TicketReclaimed`、`TicketMatched`、`FriendOfferCreated`、`FriendOfferCancelled`、`TicketTransferred`、`CheckedIn`、`TicketRevoked`、`EventCancelled`、`Refunded`、`RevenueSettled`、`Withdrawn`、`PassSignerUpdated`、`Ordered`、`BatchAnchored`、`BatchRandomness`、`OrderFilled`、`OrderRefunded`、`BatchSettled`、`RefundWindowOpened`、`TicketReturned`、`ActionRelayed`。
 
 錯誤與前端白話訊息的對照在 `web/src/lib/errors.js`：`InvalidPass`、`AlreadyJoined`、`WrongStatus`、`WrongPayment`、`PriceAboveFace`、`NotWinner`、`NotHolder`、`TicketUsed`、`BadCheckIn`、`NotGate`、`TransferDisabled`、`SeedMismatch`、`InvalidParams`、`NotOrganizer`、`LimitReached`、`AlreadyClaimed`、`NothingToWithdraw`、`UnknownEvent`、`TransferFailed`、`SoldOut`、`HolderEntered`、`BadSignature`（前端尚無對照訊息）。
 
