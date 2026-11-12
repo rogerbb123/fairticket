@@ -126,3 +126,14 @@ describe("紅隊攻擊測試（規格書 17.2）", function () {
     await expect(f.ft.connect(f.organizer).revealSeed(ev.eventId, favoured)).to.be.revertedWithCustomError(f.ft, "SeedMismatch");
   });
 });
+
+it('R-12 C-1 F-01 限購 1、轉讓 0：釋出後不能買回累積轉讓次數', async function () {
+  const { batch, buy, holder, did } = require('./wp1-helpers');
+  const f = await loadFixture(deployFixture); const ev = await batch(f, { maxPerPerson: 1, transferLimit: 0, royaltyBps: 0 });
+  const [t] = await buy(f, ev, 0); await f.ft.connect(f.fans[0]).releaseToPool(t.tokenId);
+  await expect(f.order(f.fans[0], did(0), ev.eventId, 0, 1)).to.be.revertedWithCustomError(f.ft, 'LimitReached');
+  await f.ft.connect(f.fans[0]).reclaimFromPool(t.tokenId, 0);
+  expect(await f.ft.transfersLeft(ev.eventId, await holder(f, ev, 0))).to.equal(0n);
+  await expect(f.ft.connect(f.fans[0]).offerToFriend(t.tokenId, f.fans[1].address, 0)).to.be.revertedWithCustomError(f.ft, 'LimitReached');
+  await f.assertSolvent([ev.eventId]);
+});

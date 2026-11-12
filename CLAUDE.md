@@ -24,7 +24,7 @@
 - **換行一律 LF**（`.gitattributes`）。用 Node 腳本做多行取代前先確認檔案不是 CRLF。
 - **抽選重算**：`contracts/lib/lottery.js` 與 `web/src/lib/signing.js` 的 `shuffle` 必須與合約 `draw` 相同。
 - **批次重算**：`contracts/lib/batch.js` 與 `web/src/lib/signing.js` 的 `batchRandomness`、`shuffleBatch` 必須與合約 `settleBatch` 相同（亂數 = keccak(錨定區塊雜湊, 活動, 批次)；洗牌用「批次內的位置」）。`BatchSale.test.js` 有第二批的重算測試。
-- **合約拆成三個、共用儲存**：狀態變數只能宣告在 `FairTicketBase.sol`；`FairTicket`（主合約）找不到的函式 delegatecall 給 `FairTicketSales`，它再找不到就給 `FairTicketRelay`。粉絲操作的邏輯在 `FairTicketActions.sol`（以「行為人」參數取代 msg.sender，主合約與代付共用）。部署、測試、腳本一律用 `contracts/lib/deploy.js`（`deployFairTicket`、`attachFairTicket`、合併 ABI），不要直接 `getContractFactory("FairTicket")`。目前主合約 23,117 bytes、售票模組 22,356、代付與查詢模組 16,293（2026-11-11 實測），上限 24,576：**新功能放 `FairTicketRelay`**；`FairTicketBase`／`FairTicketActions` 的程式會同時進三個合約，改完要重新量大小。
+- **合約拆成三個、共用儲存**：狀態變數只能宣告在 `FairTicketBase.sol`；`FairTicket`（主合約）找不到的函式 delegatecall 給 `FairTicketSales`，它再找不到就給 `FairTicketRelay`。粉絲操作的邏輯在 `FairTicketActions.sol`（以「行為人」參數取代 msg.sender，主合約與代付共用）。部署、測試、腳本一律用 `contracts/lib/deploy.js`（`deployFairTicket`、`attachFairTicket`、合併 ABI），不要直接 `getContractFactory("FairTicket")`。目前主合約 24,151 bytes、售票模組 22,480、代付與查詢模組 17,429（2026-11-12，C-1～C-5 實測），上限 24,576：**新功能放 `FairTicketRelay`**；`FairTicketBase`／`FairTicketActions` 的程式會同時進三個合約，改完要重新量大小。
 - **代付簽章格式一致**：EIP-712 `Action`（網域 name FairTicket、version 1、主合約地址）在 `contracts/lib/relay.js`、`web/src/lib/relay.js`、`pass-service/src/relay.js` 與合約 `FairTicketRelay` 必須相同。
 - **志願配位一致**：`contracts/lib/lottery.js` 與 `web/src/lib/signing.js` 的 `allocate` 必須與合約 `_allocate` 相同。
 - **申請通行證的本人證明**：`passAuthMessage` 在 `pass-service/src/signing.js` 與 `web/src/lib/signing.js` 必須相同（`signing-web.test.js` 交叉比對）；前端 `requestPass(signer, …)` 要傳簽章者，不是地址。

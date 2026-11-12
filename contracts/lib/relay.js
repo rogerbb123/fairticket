@@ -10,8 +10,8 @@ const ACTION_TYPES = {
     { name: "deadline", type: "uint256" },
   ],
 };
-/** kind：1 領票、2 放棄中籤／退出候補、3 釋出、4 提出轉讓、5 取消轉讓、6 退票、7 提領 */
-const KIND = { claim: 1, leaveQueue: 2, release: 3, offer: 4, cancelOffer: 5, returnTicket: 6, withdraw: 7 };
+/** kind：1 領票、2 放棄中籤／退出候補、3 釋出、4 提出轉讓、5 取消轉讓、6 退票、7 提領、8 取回（C-3，a=票號、b=池中位置） */
+const KIND = { claim: 1, leaveQueue: 2, release: 3, offer: 4, cancelOffer: 5, returnTicket: 6, withdraw: 7, reclaim: 8 };
 const ZERO = "0x0000000000000000000000000000000000000000";
 
 const domainOf = (chainId, contract) => ({ name: "FairTicket", version: "1", chainId, verifyingContract: contract });

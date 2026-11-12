@@ -13,7 +13,7 @@ abstract contract FairTicketActions is FairTicketBase {
         Entry[] storage q = _queue[_lane(eventId, 0)];
         if (position >= q.length) revert NotWinner();
         Entry storage en = q[position];
-        if (en.assigned == NONE || en.wallet != actor) revert NotWinner();
+        if (en.assigned == NONE || (block.timestamp < e.startTime && en.wallet != actor)) revert NotWinner();
         if (en.withdrawn || en.settled) revert AlreadyClaimed();
         if (held[eventId][en.nullifier] + pendingQty[eventId][en.nullifier] >= e.maxPerPerson) revert LimitReached();
 
@@ -21,11 +21,11 @@ abstract contract FairTicketActions is FairTicketBase {
         uint8 zone = en.assigned;
         uint256 price = _price(eventId, zone);
         uint256 paid = _entryPrice(eventId, en);
-        if (paid > price) _refundFromEscrow(eventId, actor, paid - price);
+        if (paid > price) _refundFromEscrow(eventId, en.wallet, paid - price);
         revenue[eventId] += price; // 預付款轉為票款，活動開始後才結算給主辦方
         bought[eventId][en.nullifier] += 1;
-        uint256 tokenId = _newTicket(eventId, zone, en.nullifier, actor);
-        emit TicketClaimed(eventId, tokenId, position, en.nullifier, actor);
+        uint256 tokenId = _newTicket(eventId, zone, en.nullifier, en.wallet);
+        emit TicketClaimed(eventId, tokenId, position, en.nullifier, en.wallet);
     }
 
     function _leaveQueue(address actor, uint256 eventId, uint8 zone, uint256 position) internal {
@@ -38,6 +38,9 @@ abstract contract FairTicketActions is FairTicketBase {
         if (en.wallet != actor) revert NotWinner();
         if (en.withdrawn || en.settled) revert AlreadyClaimed();
 
+        // C-4：開始後能領票的中籤名額不得再放棄。
+        if (en.assigned != NONE && block.timestamp >= e.startTime &&
+            held[eventId][en.nullifier] + pendingQty[eventId][en.nullifier] < e.maxPerPerson) revert WrongStatus();
         en.withdrawn = true;
         _refundFromEscrow(eventId, actor, _entryPrice(eventId, en));
         emit QueueLeft(eventId, zone, position, en.nullifier, actor);
@@ -62,7 +65,7 @@ abstract contract FairTicketActions is FairTicketBase {
         bytes32 seller = t.holder;
         _clearOffer(tokenId);
         held[eventId][seller] -= 1;
-        t.holder = bytes32(0);
+        // C-3：池中保留釋出者代號，供取回與 C-1 額度返還。
         t.inPool = true;
         _update(address(this), tokenId, address(0));
         _pushPool(_lane(eventId, t.zone), tokenId, actor);
@@ -120,6 +123,7 @@ abstract contract FairTicketActions is FairTicketBase {
         bytes32 holder = t.holder;
         _clearOffer(tokenId);
         held[eventId][holder] -= 1;
+        _restoreQuota(eventId, holder); // C-1：退票返還額度
         revenue[eventId] -= price - fee; // 手續費留在票款裡，活動開始後由主辦方結算
         returnFees[eventId][actor] += fee; // 若活動之後取消，手續費退回（refundReturnFee）
         _refundFromEscrow(eventId, actor, price - fee);

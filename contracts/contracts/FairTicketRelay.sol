@@ -5,15 +5,15 @@ import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
 import {FairTicketActions} from "./FairTicketActions.sol";
 
 /// @title FairTicket 代付與查詢模組：粉絲簽名、平台付手續費；以及訂單、候補名單、票券列表等查詢
-/// @notice 不涉及付款的操作（領票、放棄或退出候補、釋出、提出或取消轉讓、退票、提領）可以由粉絲簽一份 EIP-712 結構化簽章，
-///         由平台的錢包送出交易並支付手續費。合約以「簽章者」身分執行，款項一律記給簽章者本人。
+/// @notice 不涉及付款的操作（領票、放棄或退出候補、釋出、提出或取消轉讓、退票、提領、取回）可以由粉絲簽一份 EIP-712 結構化簽章，
+///         由平台的錢包送出交易並支付手續費。合約以「簽章者」身分執行；C-4 開始後代領的票與差額歸中籤者。
 /// @dev 只透過 主合約 → 售票模組 → 本模組 的 delegatecall 執行（共用主合約的儲存）。
 ///      每個簽章者有遞增的流水號（sigNonces），簽章附期限，不能重送或挪用。
 contract FairTicketRelay is FairTicketActions {
     address private immutable _self = address(this);
 
     /// @dev kind：1 領票(a=活動, b=位置)、2 放棄中籤／退出候補(a=活動, b=票區, c=位置)、3 釋出(a=票號)、
-    ///      4 提出轉讓(a=票號, to=對象, c=價格)、5 取消轉讓(a=票號)、6 退票(a=票號)、7 提領
+    ///      4 提出轉讓(a=票號, to=對象, c=價格)、5 取消轉讓(a=票號)、6 退票(a=票號)、7 提領、8 取回(a=票號, b=池中位置，C-3)
     struct Action {
         uint8   kind;
         uint256 a;
@@ -57,8 +57,35 @@ contract FairTicketRelay is FairTicketActions {
         else if (k == 5) _cancelFriendOffer(actor, x.a);
         else if (k == 6) _returnTicket(actor, x.a);
         else if (k == 7) _withdraw(actor);
+        else if (k == 8) _reclaimFromPool(actor, x.a, x.b);
         else revert InvalidParams();
         emit ActionRelayed(actor, k, x.nonce, msg.sender);
+    }
+
+    /// @notice C-3：釋出者取回尚未配對的票，活動開始後仍可取回入場。
+    function reclaimFromPool(uint256 tokenId, uint256 poolIndex) external {
+        if (address(this) == _self) revert WrongStatus();
+        _reclaimFromPool(msg.sender, tokenId, poolIndex);
+    }
+
+    function _reclaimFromPool(address actor, uint256 tokenId, uint256 poolIndex) private {
+        Ticket storage t = _requireTicket(tokenId);
+        if (!t.inPool) revert WrongStatus();
+        if (poolSeller[tokenId] != actor) revert NotHolder();
+        uint256 eventId = t.eventId;
+        if (_statusOf(eventId) != Status.Drawn) revert WrongStatus();
+        uint256 lane = _lane(eventId, t.zone);
+        uint256[] storage pool = _pool[lane];
+        if (poolIndex < poolHead[lane] || poolIndex >= pool.length || pool[poolIndex] != tokenId) revert WrongStatus();
+        bytes32 holder = t.holder;
+        if (held[eventId][holder] + pendingQty[eventId][holder] >= _events[eventId].maxPerPerson) revert LimitReached();
+        pool[poolIndex] = pool[pool.length - 1];
+        pool.pop();
+        t.inPool = false;
+        held[eventId][holder] += 1;
+        delete poolSeller[tokenId];
+        _update(actor, tokenId, address(0));
+        emit TicketReclaimed(eventId, tokenId, holder, actor);
     }
 
     // ═════════════════════════════ 取消後退回退票手續費 ═════════════════════════════

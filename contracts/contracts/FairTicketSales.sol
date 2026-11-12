@@ -214,7 +214,7 @@ contract FairTicketSales is FairTicketActions {
         if (z.accessible && qty > MAX_ACCESSIBLE_QTY) revert InvalidParams();
         if (msg.value != uint256(z.price) * qty) revert WrongPayment();
         _verifyZonePass(eventId, zone, nullifier, expiry, pass);
-        if (uint256(held[eventId][nullifier]) + pendingQty[eventId][nullifier] + qty > e.maxPerPerson) revert LimitReached();
+        if (_quota(eventId, nullifier) + qty > e.maxPerPerson) revert LimitReached();
 
         uint32 batch = uint32((block.timestamp - e.regStart) / e.batchSecs);
         pendingQty[eventId][nullifier] += qty;
@@ -303,7 +303,7 @@ contract FairTicketSales is FairTicketActions {
         uint256 lane = _lane(eventId, zone);
         uint256 pooled = _pool[lane].length - poolHead[lane];
         bool ok = uint256(z.supply - z.issued) + pooled >= qty &&
-            uint256(held[eventId][n]) + qty <= e.maxPerPerson &&
+            _counted(eventId, n) + qty <= e.maxPerPerson &&
             block.timestamp < e.startTime;
         if (!ok) {
             od.state = OrderState.Refunded;
@@ -323,6 +323,7 @@ contract FairTicketSales is FairTicketActions {
                 tokenId = _pool[lane][ph];
                 poolHead[lane] = ph + 1;
                 Ticket storage t = tickets[tokenId];
+                if (poolSeller[tokenId] != address(0)) _restoreQuota(eventId, t.holder);
                 t.holder = n;
                 t.inPool = false;
                 held[eventId][n] += 1;
