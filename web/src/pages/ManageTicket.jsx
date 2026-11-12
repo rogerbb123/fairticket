@@ -6,7 +6,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { useApp, useLoad, useNow } from "../lib/app";
 import { KIND } from "../lib/relay";
 import { getEventMeta } from "../lib/api";
-import { fmtTime, loadEvent, mec, refundOpen, seatLabel } from "../lib/chain";
+import { fmtTime, loadEvent, loadQueue, mec, refundOpen, seatLabel } from "../lib/chain";
 import { ErrorBox, Loading, NeedAccount } from "../components/ui";
 
 export default function ManageTicket() {
@@ -35,12 +35,15 @@ function Content() {
       contract.transfersLeft(ev.id, t.holder), contract.bought(ev.id, t.holder),
     ]);
     const ticket = { zone: Number(t.zone), seat: Number(t.seat), companion: t.companion };
-    return { ev, owner, offer, meta, title: meta?.title, ticket, transfersLeft: Number(left), bought: Number(bought) };
+    // C-19：這個票區還在等票的候補人數（抽選只有票區 0 一份名單）
+    const queue = await loadQueue(contract, ev.id, ev.mode === "lottery" ? 0 : ticket.zone);
+    const waiting = queue.slice(queue.head ?? 0).filter((e) => !e.withdrawn && !e.settled && e.assigned === 255).length;
+    return { ev, owner, offer, meta, title: meta?.title, ticket, transfersLeft: Number(left), bought: Number(bought), waiting };
   }, [tokenId]);
 
   if (loading && !data) return <Loading />;
   if (error) return <ErrorBox error={error} />;
-  const { ev, owner, offer, meta, title, ticket, transfersLeft, bought } = data;
+  const { ev, owner, offer, meta, title, ticket, transfersLeft, bought, waiting } = data;
   if (owner.toLowerCase() !== address.toLowerCase()) return <div className="notice bad">這張票不在你的錢包裡。</div>;
 
   const face = ev.zones[ticket.zone]?.price ?? ev.price; // 這張票所屬票區的原價
@@ -94,6 +97,7 @@ function Content() {
           <div className="stat"><div className="k">主辦方抽成 {ev.royaltyBps / 100}%</div><div className="v">{mec(royalty)}</div></div>
           <div className="stat"><div className="k">你可拿回</div><div className="v">{mec(back)}</div></div>
         </div>
+        {waiting === 0 && <div className="notice" style={{ marginBottom: 10 }}>目前沒有人候補。釋出後要等到有人接手才會收到款項，等待期間可以隨時取回。</div>}
         <button className="btn block" onClick={release}>釋出到候補池，拿回 {mec(back)}</button>
         <p className="hint">
           {ev.mode === "batch"

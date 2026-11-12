@@ -1,7 +1,7 @@
 // O4 AI 風險儀表板：分數排行、群組關係圖、中文說明；人工審查後才可取消票券（AI-2～AI-4、AD-1）
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { useApp, useLoad } from "../lib/app";
+import { useApp, useLoad, useNow } from "../lib/app";
 import { getEventMeta, getRisk, markReviewed, recomputeRisk, runSybilDrill } from "../lib/api";
 import { loadEvent, loadTickets, short } from "../lib/chain";
 import { REVOKE_REASONS } from "../lib/config";
@@ -26,6 +26,7 @@ export default function OrgRisk() {
 function Content() {
   const { id } = useParams();
   const { cfg, contract, signer, address, notify, send, txLink } = useApp();
+  const now = useNow();
   const [risk, setRisk] = useState(null);
   const [busy, setBusy] = useState(false);
   const [filter, setFilter] = useState("flagged");
@@ -142,9 +143,10 @@ function Content() {
 
           {groups.map((g) => (
             <RiskGroup key={g.key} g={g} selected={selected} onSelect={setSelected} ticketOf={ticketOf}
-              canRevoke={ev.status === "Drawn"} reason={reason} setReason={setReason} revoke={revoke}
+              canRevoke={ev.status === "Drawn" && now < ev.startTime} reason={reason} setReason={setReason} revoke={revoke}
               review={review} reviewAll={reviewAll} busy={busy} />
           ))}
+          {ev.status === "Drawn" && now >= ev.startTime && <p className="hint">活動已開始，不能再取消票券（避免持票人到了現場才被取消）。有疑慮的票請由驗票人員在現場處理。</p>}
           <p className="hint">分數為模擬資料上調整的模型輸出，可能誤判正常的團體行為（例如社團幹部統一儲值、公司福委會補助）。請在取消前人工確認。</p>
         </>
       )}

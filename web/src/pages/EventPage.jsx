@@ -30,6 +30,9 @@ export default function EventPage() {
       ]);
       out.orders = orders;
       out.tickets = tickets.filter((t) => t.eventId === ev.id && t.owner.toLowerCase() === address.toLowerCase());
+      // C-20：累計買到的張數（每人上限以每場累計計算）。匿名代號從自己的訂單或票券取得，都沒有時當 0，由合約把關
+      const nullifier = orders[0]?.nullifier || out.tickets[0]?.holder;
+      out.bought = nullifier ? Number(await contract.bought(id, nullifier)) : 0;
       out.waiting = [];
       for (const z of ev.zones) {
         const pos = positions[z.index].map(Number);
@@ -271,7 +274,7 @@ function BatchSale({ ev, meta, data }) {
   const pendingOrders = orders.filter((o) => o.state === "pending");
   const pendingQty = pendingOrders.reduce((s, o) => s + o.qty, 0);
   const owned = tickets.length;
-  const canBuyMore = Math.max(0, ev.maxPerPerson - owned - pendingQty);
+  const canBuyMore = Math.max(0, ev.maxPerPerson - Math.max(owned, data.bought || 0) - pendingQty);
   const currentBatch = now >= ev.regStart ? Math.floor((now - ev.regStart) / ev.batchSecs) : -1;
 
   // 販售中、或有訂單在配位時自動更新（剩餘張數、配位結果）
@@ -347,7 +350,10 @@ function BatchSale({ ev, meta, data }) {
             <div className="small">售完的票區可以加入原價候補，有人釋出票時依順序配給你。</div>
           </>
         ) : sale.key === "ended" ? (
-          <div className="sale-banner__k">已停售</div>
+          <>
+            <div className="sale-banner__k">已停售</div>
+            {now < ev.startTime && <div className="small">可以加入原價候補，有人釋出票時依順序配給你。</div>}
+          </>
         ) : (
           <div className="sale-banner__k">活動已取消，已付款的人都能全額退款</div>
         )}
@@ -387,7 +393,7 @@ function BatchSale({ ev, meta, data }) {
                   {zz.accessible && <span className="badge ok zone-obs-badge">無障礙席・可帶 1 位陪同</span>}
                 </button>
                 {info.obstructed && <p className="zone-obs-text small">視線受限：{info.note || "部分座位視線受限"}</p>}
-                {soldout && ev.status !== "Cancelled" && now < ev.startTime && (
+                {(soldout || sale.key === "ended") && ev.status !== "Cancelled" && now < ev.startTime && (
                   <div className="zone-wait">
                     {inWaitlist.has(zz.index) ? (
                       <span className="badge warn">你在候補名單中</span>
@@ -407,7 +413,7 @@ function BatchSale({ ev, meta, data }) {
         {(selling || sale.key === "upcoming") && (
           <div className="buy-box">
             <div className="row between">
-              <span className="small">張數 <span className="muted">（每人限購 {ev.maxPerPerson} 張{owned + pendingQty > 0 ? `，你還能買 ${canBuyMore} 張` : ""}）</span></span>
+              <span className="small">張數 <span className="muted">（每人限購 {ev.maxPerPerson} 張（每場累計）{canBuyMore < ev.maxPerPerson ? `，你還能買 ${canBuyMore} 張` : ""}）</span></span>
               <div className="stepper">
                 <button type="button" aria-label="減少" disabled={qty <= 1} onClick={() => setQty((q) => Math.max(1, q - 1))}><Minus size={16} /></button>
                 <span aria-live="polite">{qty}</span>
@@ -522,14 +528,14 @@ function Rules({ ev, meta }) {
         ) : (
           <li><b>抽選：</b>登記期間誰先誰後都一樣，截止後用鏈上亂數公開抽選。沒中籤自動候補，可隨時全額退款。{ev.zones.length > 1 && "多個票區時依抽選順序配位：第一志願滿了改配第二志願，配到較便宜的票區會退差額。"}</li>
         )}
-        <li><b>限購：</b>每位真人（ME ID）最多 {ev.maxPerPerson} 張，換錢包也一樣。</li>
+        <li><b>限購：</b>每位真人（ME ID）每場累計最多 {ev.maxPerPerson} 張，換錢包也一樣。轉給朋友的票仍算在額度內；釋出的票被別人接手後、或在退票期內退票後，可以再買；被主辦方取消的票不退還額度。</li>
         <li>
           <b>轉讓：</b>只能以原價以下轉給有 ME ID 的朋友，每人 {ev.transferLimit} 次
           {ev.maxPerPerson > 1 && "；買多張的人另外可以分票（張數 − 1 次）"}，主辦方抽成 {royalty}%。也可以釋出到候補池，系統以原價配給下一位。
         </li>
         {ev.onePerHolder && <li><b>一人一張入場：</b>同一位持票人只能用一張票入場，多買的票必須在活動前分給朋友。</li>}
         {ev.mode === "batch" && ev.zones.some((z) => z.accessible) && <li><b>無障礙席：</b>需通過無障礙資格確認，與一般票同時開賣、同樣分批；每人可買本人＋1 位陪同。</li>}
-        {ev.mode === "batch" && <li><b>售完後：</b>可以加入該票區的原價候補。售完後被釋出的票只配給候補的人，不會放回去讓人搶。</li>}
+        {ev.mode === "batch" && <li><b>售完或停售後：</b>可以加入該票區的原價候補。售完後被釋出的票只配給候補的人，不會放回去讓人搶；還沒人接手的票可以隨時取回。</li>}
       </ul>
       {meta?.notice && <p className="small" style={{ whiteSpace: "pre-wrap", marginBottom: 0 }}>{meta.notice}</p>}
       {ev.mode === "batch" && <p className="hint">票價 {priceRange(ev)}。</p>}

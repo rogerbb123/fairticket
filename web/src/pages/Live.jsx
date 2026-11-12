@@ -16,6 +16,7 @@ const LABEL = {
   QueueLeft: ["離開候補", ""],
   TicketMatched: ["候補配到票", "ok"],
   TicketReleased: ["釋出票券", ""],
+  TicketReclaimed: ["取回票券", ""],
   FriendOfferCreated: ["發出轉讓邀請", ""],
   FriendOfferCancelled: ["取消轉讓邀請", ""],
   TicketTransferred: ["指定轉讓成交", "ok"],
@@ -124,6 +125,23 @@ export default function Live() {
           <div className="v small-v"><code>{short(cfg?.contract)}</code></div>
           <div className="small">{contractLink ? <a href={contractLink} target="_blank" rel="noreferrer">在瀏覽器查看 ↗</a> : <span className="muted">本機鏈沒有瀏覽器</span>}</div>
         </div>
+      </div>
+
+      {p?.platformLow && <div className="notice warn" style={{ marginBottom: 12 }}>平台錢包餘額偏低：手續費代付與測試幣發放暫停，操作改由自己的錢包送出。分批搶購的自動結算不受影響。</div>}
+      <div className="card">
+        <h2>這次部署</h2>
+        <ul className="list small">
+          {[["主合約", cfg?.contract], ["售票模組", cfg?.modules?.sales], ["代付與查詢模組", cfg?.modules?.relay]].map(([name, addr]) => (
+            <li key={name} className="row between">
+              <span>{name}</span>
+              {!addr ? <span className="muted">—</span>
+                : cfg?.explorer ? <a href={`${cfg.explorer}/address/${addr}`} target="_blank" rel="noreferrer"><code>{addr}</code> ↗</a>
+                : <code>{addr}</code>}
+            </li>
+          ))}
+          <li className="row between"><span>部署代號</span><code>{cfg?.deploymentId || "—"}</code></li>
+        </ul>
+        <p className="hint">三個合約共用主合約的資料；粉絲與主辦方只會和主合約互動。</p>
       </div>
 
       <div className="card">
