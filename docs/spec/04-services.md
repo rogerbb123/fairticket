@@ -118,7 +118,7 @@
 | --- | --- | --- |
 | `claude-cli` | `claude -p`，不給工具、`--strict-mcp-config`、不留紀錄、空暫存資料夾、移除 `ANTHROPIC_API_KEY` | 只限本機 demo |
 | `api` | Anthropic API，結構化 JSON 輸出 | 公開部署用；`test_llm_api.py` 以假的 client 涵蓋（成功、拒答、例外、JSON 壞掉） |
-| `opencode` | `opencode run`，無工具代理、空暫存資料夾、子程序的家目錄與設定目錄都指到暫存資料夾（不繼承使用者的設定、MCP、外掛、全域指示）、用完刪除；輸出逐欄檢查 schema。設定 `OPENCODE_MODEL`（`provider/model`，必填）、`OPENCODE_CLI_PATH` | 只限本機 demo。**⚠ 旗標與代理定義格式是照官方文件寫的，還沒對安裝版本驗證；因為不繼承使用者的登入，目前只能用環境變數裡的供應商金鑰**。失敗一律退回模板 |
+| `opencode` | `opencode run`，無工具代理、空暫存資料夾、子程序的家目錄與設定目錄都指到暫存資料夾（不繼承使用者的設定、MCP、外掛、全域指示）、用完刪除；輸出逐欄檢查 schema。設定 `OPENCODE_MODEL`（`provider/model`，必填）、`OPENCODE_CLI_PATH` | 只限本機 demo。旗標與設定格式已對 opencode 1.19.5 驗證（2026-11-12）：`opencode run --pure --model … --agent … --format json`，關掉標準輸入；`opencode debug agent` 顯示這個代理 12 個工具全部停用。不繼承使用者的登入，只吃環境變數裡的供應商金鑰（OpenCode Go 用 `OPENCODE_GO_API_KEY`，經設定檔的 `{env:…}` 引用，金鑰不落地）。建議模型 `opencode-go/claude-haiku-5-5`。失敗一律退回模板 |
 | `template` | 不呼叫 LLM | 永遠可用的退路 |
 
 ## 4. 資料庫（Supabase）

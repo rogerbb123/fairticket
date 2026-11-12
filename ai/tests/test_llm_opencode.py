@@ -59,7 +59,7 @@ def test_c22_command_isolation_privacy_cleanup(fake, monkeypatch, scored):
     args, env, settings = fake["command"], fake["env"], fake["config"]
     for flag, value in (("--model", "fake/model"), ("--agent", llm.OPENCODE_AGENT), ("--format", "json")):
         assert args[args.index(flag) + 1] == value
-    assert "--standalone" in args and args[-2] == "--"
+    assert "--pure" in args and "--auto" not in args and args[-2] == "--"
     assert fake["empty_cwd"]
     assert fake["timeout"] == config.CLAUDE_CLI_TIMEOUT_SEC
     assert fake["stdin"] == subprocess.DEVNULL
@@ -70,13 +70,26 @@ def test_c22_command_isolation_privacy_cleanup(fake, monkeypatch, scored):
         assert Path(env[key]).is_relative_to(root)
     assert env["OPENCODE_DB"] == ":memory:"
     assert not root.exists()
-    agent = settings["agents"][llm.OPENCODE_AGENT]
-    assert agent["permissions"] == settings["permissions"] == [{"action": "*", "resource": "*", "effect": "deny"}]
-    assert settings["mcp"] == {"servers": {}} and settings["plugins"] == settings["instructions"] == []
-    assert settings["share"] == "disabled"
-    assert ex.SYSTEM in agent["system"] and json.dumps(ex.SCHEMA, ensure_ascii=False) in agent["system"]
+    agent = settings["agent"][llm.OPENCODE_AGENT]
+    assert agent["permission"] == settings["permission"] == "deny"
+    assert settings["mcp"] == {} and settings["plugin"] == settings["instructions"] == []
+    assert settings["share"] == "disabled" and settings["enabled_providers"] == ["fake"]
+    assert "provider" not in settings  # 不是 opencode-go：不寫任何金鑰設定
+    assert ex.SYSTEM in agent["prompt"] and json.dumps(ex.SCHEMA, ensure_ascii=False) in agent["prompt"]
     for key in ("wallet", "nullifier"):
-        assert scored.iloc[0][key] not in args[-1] + agent["system"]
+        assert scored.iloc[0][key] not in args[-1] + agent["prompt"]
+
+
+def test_c22_opencode_go_key_is_referenced_not_written(monkeypatch, tmp_path):
+    monkeypatch.setattr(config, "OPENCODE_MODEL", "opencode-go/some-model")
+    monkeypatch.setenv("OPENCODE_GO_API_KEY", "sk-假的金鑰")
+    settings = llm.opencode_config("系統提示", {"type": "object"})
+    assert settings["enabled_providers"] == ["opencode-go"]
+    assert settings["provider"]["opencode-go"]["options"]["apiKey"] == "{env:OPENCODE_GO_API_KEY}"
+    assert "sk-假的金鑰" not in json.dumps(settings, ensure_ascii=False)  # 金鑰不進設定檔
+    assert llm.opencode_env(tmp_path)["OPENCODE_GO_API_KEY"] == "sk-假的金鑰"  # 只經由子程序環境變數
+    monkeypatch.delenv("OPENCODE_GO_API_KEY")
+    assert "provider" not in llm.opencode_config("系統提示", {"type": "object"})
 
 
 @pytest.mark.parametrize("fence", [False, True])

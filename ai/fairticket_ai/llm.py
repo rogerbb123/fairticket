@@ -3,7 +3,7 @@
 LLM_BACKEND（.env）：
 - claude-cli：本機 Claude Code（`claude -p`），用登入的 Claude 訂閱。只適合本機 demo；公開部署請用 api。
 - api：Anthropic API（ANTHROPIC_API_KEY）。
-- opencode：C-22，本機 demo 的無工具代理；旗標與代理定義格式未對安裝版本驗證。
+- opencode：C-22，本機 demo 的無工具代理；旗標與設定格式已對 opencode 1.19.5 驗證（2026-11-12）。
 - template：不呼叫 LLM（呼叫端改用模板或規則）。
 任何失敗都丟出 LLMUnavailable，由呼叫端退回不用 LLM 的做法。
 """
@@ -173,30 +173,33 @@ def find_opencode() -> str | None:
 
 
 def opencode_command(exe: str, prompt: str) -> list[str]:
-    # C-22：旗標集中於此；旗標與代理定義格式未對安裝版本驗證。
-    # --standalone 避免連上使用者既有的背景伺服器與對話。
-    return [exe, "run", "--standalone", "--model", config.OPENCODE_MODEL,
+    # C-22：旗標集中於此，已對 opencode 1.19.5 的 `opencode run --help` 核對。
+    # --pure 不載入外部外掛；不加 --auto（沒被明確拒絕的權限也不自動放行）。
+    # 呼叫端必須關掉標準輸入，否則 opencode 會一直等輸入。
+    return [exe, "run", "--pure", "--model", config.OPENCODE_MODEL,
             "--agent", OPENCODE_AGENT, "--format", "json", "--", prompt]
 
 
 def opencode_config(system: str, schema: dict) -> dict:
-    # C-22：依官方 config／agents 文件使用新版 permissions；未對安裝版本驗證。
-    # 不依賴提示詞約束工具，代理與全域權限都拒絕所有工具。
-    deny = [{"action": "*", "resource": "*", "effect": "deny"}]
-    return {
-        "agents": {OPENCODE_AGENT: {
+    # C-22：鍵名已對 opencode 1.19.5 驗證。不靠提示詞約束工具：全域與代理的權限都是 deny，
+    # `opencode debug agent fairticket-json` 顯示 12 個工具全部停用、規則以全部拒絕結尾。
+    provider = config.OPENCODE_MODEL.split("/", 1)[0]
+    cfg = {
+        "agent": {OPENCODE_AGENT: {
             "description": "C-22：只回傳結構化資料的無工具代理",
-            "mode": "primary", "permissions": deny,
-            "system": system + "\n只回傳符合以下 JSON schema 的 JSON，不要使用工具：\n"
+            "mode": "primary", "permission": "deny",
+            "prompt": system + "\n只回傳符合以下 JSON schema 的 JSON，不要使用工具：\n"
                       + json.dumps(schema, ensure_ascii=False),
         }},
-        "permissions": deny,
-        "policies": [{"action": action, "resource": "*", "effect": "deny"}
-                     for action in ("tool.use", "mcp.use", "plugin.use", "skill.use", "integration.connect",
-                                    "integration.use", "websearch.use")],
-        "mcp": {"servers": {}}, "plugins": [], "instructions": [],
-        "share": "disabled", "update": "disable", "snapshots": False,
+        "permission": "deny",
+        "enabled_providers": [provider],
+        "mcp": {}, "plugin": [], "instructions": [],
+        "share": "disabled", "autoupdate": False, "snapshot": False,
     }
+    # OpenCode Go 的金鑰沒有標準環境變數；用設定檔的 {env:…} 交給它，金鑰本身不寫進檔案。
+    if provider == "opencode-go" and os.environ.get("OPENCODE_GO_API_KEY"):
+        cfg["provider"] = {"opencode-go": {"options": {"apiKey": "{env:OPENCODE_GO_API_KEY}"}}}
+    return cfg
 
 
 def _check_opencode_isolation(root: Path) -> None:
@@ -219,7 +222,7 @@ def opencode_env(root: Path) -> dict[str, str]:
     # C-22：只建立子程序的環境，不改服務環境；不繼承 OPENCODE_*、NODE_OPTIONS、
     # MCP、外掛或專案機密。認證只允許供應商金鑰，不複製使用者的登入／設定檔。
     allowed = ("PATH", "SystemRoot", "WINDIR", "LANG", "LC_ALL",
-               "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GOOGLE_GENERATIVE_AI_API_KEY")
+               "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GOOGLE_GENERATIVE_AI_API_KEY", "OPENCODE_GO_API_KEY")
     env = {k: os.environ[k] for k in allowed if k in os.environ}
     dirs = {
         "HOME": "home", "USERPROFILE": "home", "APPDATA": "config", "LOCALAPPDATA": "data",

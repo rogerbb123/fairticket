@@ -38,7 +38,7 @@
 - **時間一律用鏈上時間**：通行證期限、入場碼時間窗、倒數都以區塊時間為準（本機鏈會被快轉，測試網也可能和伺服器時鐘不同）。
 - **款項先記帳、後提領**：合約裡不在迴圈中轉帳；資金守恆 `balance == totalCredits + Σ escrow`（測試 T-19 的 `assertSolvent`）。
 - **隱私**：鏈上、日誌、資料庫、LLM 提示詞都不得出現 ME ID 明文；日誌只記匿名代號前 8 碼。風險分數只給該場主辦方（錢包簽章驗證）。
-- **LLM 呼叫**：一律經過 `ai/fairticket_ai/llm.py` 的 `call_json`，依 `LLM_BACKEND` 走 `claude -p`（本機訂閱）、`opencode`（本機 OpenCode，C-22）或 Anthropic API；任何失敗都退回模板。`claude -p` 必須維持不給工具、`--strict-mcp-config`、空資料夾執行、移除 `ANTHROPIC_API_KEY`。`opencode` 同樣必須維持：無工具代理、空的暫存資料夾、不繼承使用者的設定／MCP／外掛／全域指示（子程序的家目錄與設定目錄都指到暫存資料夾）、用完刪除；兩個本機後端都只限本機 demo，公開部署用 `api`。**`opencode` 的旗標與代理定義格式還沒對安裝版本驗證**（`llm.py` 的 `opencode_command`、`opencode_config`），裝好後先跑 `opencode run --help` 核對。
+- **LLM 呼叫**：一律經過 `ai/fairticket_ai/llm.py` 的 `call_json`，依 `LLM_BACKEND` 走 `claude -p`（本機訂閱）、`opencode`（本機 OpenCode，C-22）或 Anthropic API；任何失敗都退回模板。`claude -p` 必須維持不給工具、`--strict-mcp-config`、空資料夾執行、移除 `ANTHROPIC_API_KEY`。`opencode` 同樣必須維持：無工具代理、空的暫存資料夾、不繼承使用者的設定／MCP／外掛／全域指示（子程序的家目錄與設定目錄都指到暫存資料夾）、用完刪除；兩個本機後端都只限本機 demo，公開部署用 `api`。`opencode` 的旗標與設定格式已對 1.19.5 驗證（`llm.py` 的 `opencode_command`、`opencode_config`；升級 OpenCode 後用 `opencode run --help` 與 `opencode debug agent fairticket-json` 重新核對，後者要顯示所有工具都是停用）。建議模型 `opencode-go/claude-haiku-5-5`，金鑰放 `.env` 的 `OPENCODE_GO_API_KEY`。
 - **AI 只標記不處分**：取消票券必須由主辦方在後台選原因代碼確認。
 - 前端文案不出現「gas」「nonce」「雜湊」；涉及金額的按鈕寫出金額（規格書 14.4）。例外：公開驗證頁 `/verify/:id` 要讓人照著重算，保留「區塊雜湊」。
 - **測試中的「現在」**：用 `helpers.js` 的 `createEvent`／`createBatch`，或先 `mine()` 再 `time.latest()`。`loadFixture` 還原後直接讀 `time.latest()` 會拿到快照當時的時間，機器慢時測試會失敗。
