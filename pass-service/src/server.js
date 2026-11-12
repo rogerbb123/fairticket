@@ -15,7 +15,7 @@ async function main() {
   const chain = createChain(cfg);
   const identity = cfg.identityMode === "mock"
     ? mockIdentity({ identities: cfg.mockIdentities, defaultKyc: cfg.mockDefaultKyc })
-    : meHubIdentity({ restUrl: cfg.meHubRestUrl, minLevel: cfg.kycMinLevel });
+    : meHubIdentity({ restUrl: cfg.meHubRestUrl, minLevel: cfg.kycMinLevel, cacheSec: cfg.meHubCacheSec });
   const store = createStore(cfg);
   const chainId = await chain.chainId().catch(() => null);
 

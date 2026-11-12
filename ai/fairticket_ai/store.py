@@ -1,17 +1,31 @@
 """風險分數儲存：有設定 Supabase secret key 時寫入 risk_scores 表，否則存本機 JSON（ai/data/）。"""
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
+import os
 from datetime import datetime, timezone
+from pathlib import Path
 
-from .config import DATA_DIR, SUPABASE_KEY, SUPABASE_URL
+from .config import DATA_DIR, NETWORK, SUPABASE_KEY, SUPABASE_URL, load_deployment
 
 log = logging.getLogger(__name__)
 
 
 class Store:
-    def __init__(self) -> None:
+    def __init__(self, deployment_id=None, data_dir=DATA_DIR) -> None:
+        # C-9：舊部署檔沿用身分驗證服務的網路與小寫合約地址退路。
+        if deployment_id is None:
+            try:
+                deployment = load_deployment()
+            except (OSError, ValueError):
+                deployment = {}
+            deployment_id = deployment.get("deploymentId") or f"{NETWORK}:{(os.getenv('CONTRACT_ADDRESS') or deployment.get('address') or '').lower()}"
+        self.deployment_id = deployment_id
+        self.tag = hashlib.sha256(deployment_id.encode("utf-8")).hexdigest()[:8]
+        self.data_dir = Path(data_dir)
+        self._warned = False
         self.sb = None
         if SUPABASE_URL and SUPABASE_KEY:
             from supabase import create_client
@@ -20,24 +34,40 @@ class Store:
             log.info("風險分數存放於 Supabase")
         else:
             log.warning("未設定 SUPABASE_SECRET_KEY，風險分數改存本機 ai/data/")
-        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        self.data_dir.mkdir(parents=True, exist_ok=True)
 
     def _local(self, event_id: int, kind: str):
-        return DATA_DIR / f"{kind}-{event_id}.json"
+        return self.data_dir / f"{kind}-{self.tag}-{event_id}.json"
+
+    def _warn_backup(self):
+        # C-9：不記錄資料庫例外內容，避免備份資料出現在日誌。
+        if not self._warned:
+            log.warning("C-9：Supabase 備份失敗，請確認已執行第六版 schema.sql；繼續使用本機檔案")
+            self._warned = True
 
     def save(self, event_id: int, rows: list[dict], graph: dict) -> None:
         now = datetime.now(timezone.utc).isoformat()
         reviewed = {r["nullifier"]: r.get("reviewed", False) for r in self.load(event_id)}
+        if self.sb and not self._local(event_id, "risk").exists():
+            try:
+                result = self.sb.table("risk_scores").select("nullifier,reviewed").eq("deployment", self.deployment_id).eq("event_id", event_id).execute()
+                reviewed = {r["nullifier"]: r.get("reviewed", False) for r in result.data}
+            except Exception:
+                self._warn_backup()
         for r in rows:
             r["reviewed"] = reviewed.get(r["nullifier"], False)
             r["computed_at"] = now
         if self.sb:
             payload = [{
-                "event_id": event_id, "nullifier": r["nullifier"], "risk_score": r["riskScore"], "level": r["level"],
+                "deployment": self.deployment_id, "event_id": event_id, "nullifier": r["nullifier"], "risk_score": r["riskScore"], "level": r["level"],
                 "cluster_id": r["clusterId"], "top_reasons": r["topReasons"], "explanation": r["explanation"],
                 "reviewed": r["reviewed"], "computed_at": now,
             } for r in rows]
-            self.sb.table("risk_scores").upsert(payload, on_conflict="event_id,nullifier").execute()
+            try:
+                if payload:
+                    self.sb.table("risk_scores").upsert(payload, on_conflict="deployment,event_id,nullifier").execute()
+            except Exception:
+                self._warn_backup()
         self._local(event_id, "risk").write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")
         # 關係圖含錢包地址，只存在平台內部（不進 Supabase、不上鏈）
         self._local(event_id, "graph").write_text(json.dumps(graph, ensure_ascii=False), encoding="utf-8")
@@ -60,7 +90,10 @@ class Store:
         if hit:
             self._local(event_id, "risk").write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")
             if self.sb:
-                self.sb.table("risk_scores").update({"reviewed": reviewed}).eq("event_id", event_id).eq("nullifier", nullifier).execute()
+                try:
+                    self.sb.table("risk_scores").update({"reviewed": reviewed}).eq("deployment", self.deployment_id).eq("event_id", event_id).eq("nullifier", nullifier).execute()
+                except Exception:
+                    self._warn_backup()
         return hit
 
     # ── 轉賣貼文（AI-6）：本機 JSON 為主，Supabase social_posts 為備份 ──
@@ -70,18 +103,12 @@ class Store:
         posts.insert(0, record)
         self._local(event_id, "posts").write_text(json.dumps(posts, ensure_ascii=False, indent=1), encoding="utf-8")
         if self.sb:
-            row = {"event_id": event_id, "raw_text": record["text"], "parsed_json": {"parsed": record["parsed"], "match": record["match"]},
+            row = {"deployment": self.deployment_id, "event_id": event_id, "raw_text": record["text"], "parsed_json": {"parsed": record["parsed"], "match": record["match"]},
                    "matched_token_id": record["match"].get("tokenId")}
             try:
                 self.sb.table("social_posts").insert(row).execute()
-            except Exception as e:  # 舊版 schema 沒有 event_id 欄位：改放進 parsed_json
-                log.warning("social_posts 寫入失敗，改用相容格式：%s", e)
-                row.pop("event_id")
-                row["parsed_json"]["event_id"] = event_id
-                try:
-                    self.sb.table("social_posts").insert(row).execute()
-                except Exception as e2:
-                    log.warning("social_posts 寫入失敗（只保留本機紀錄）：%s", e2)
+            except Exception:
+                self._warn_backup()
         return record
 
     def list_posts(self, event_id: int) -> list[dict]:
