@@ -14,6 +14,8 @@
 - `npm run dev:phone`：HTTPS 版（手機相機需要）；`npm run check-meid -- <地址>`：查 ME 測試網的 KYC 等級
 - 單一模組：`npm --prefix contracts test`、`npm --prefix pass-service test`、`node scripts/run-py.js -m pytest -q tests`（工作目錄是 `ai/`）
 
+- 測試網：`npm run check-testnet -- metestnet`／`npm run check-real -- <eventId> <地址…>` 為只讀檢查；`npm run attack:testnet` 僅可在體驗合約重播，`npm run attack:live-local` 為真實時間本機排練（詳見 06-testing）。
+
 ## 網路參數（規格書 16.1）
 - ME Network 測試網 EVM RPC `http://118.175.0.249:8545`、chain ID `400`（只有 http，瀏覽器一律走 `pass-service` 的 `/v1/rpc`）
 - 合約：Solidity 0.8.24、evmVersion `paris`、OpenZeppelin **5.0.2**（5.1 以上用到 `mcopy`，與 paris 不相容）

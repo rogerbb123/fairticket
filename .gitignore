@@ -34,3 +34,6 @@ seed-event-*.json
 
 # 前端截圖（web/scripts/screens.mjs 產生）
 web/screens/
+
+# 攻擊重播的測試錢包種子與交易日誌
+.attack/

@@ -1,5 +1,5 @@
 require("@nomicfoundation/hardhat-toolbox");
-require("dotenv").config({ path: require("path").join(__dirname, "..", ".env") });
+if (process.env.FT_SKIP_DOTENV !== "1") require("dotenv").config({ path: require("path").join(__dirname, "..", ".env") });
 
 const { ME_EVM_RPC_URL, ME_EVM_CHAIN_ID, DEPLOYER_KEY } = process.env;
 

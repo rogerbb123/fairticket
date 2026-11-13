@@ -40,13 +40,18 @@ def _normal_delay(rng, batch: bool, reg_duration: int) -> int:
     return max(1, int(rng.exponential(600) if rng.random() < 0.25 else rng.uniform(0, reg_duration)))
 
 
-def generate_redteam(profile: str, seed: int = 42, mode: str = "lottery", ring_size: int = RING) -> dict:
+def generate_redteam(profile: str, seed: int = 42, mode: str = "lottery", ring_size: int = RING, n_normal: int = 200) -> dict:
+    if n_normal < 12:
+        raise ValueError("正常人數至少 12，四個子群各至少 3 人")
+    sizes = [max(3, int(size * n_normal / 200)) for size in (10, 6, 12, 6)]
+    normal = dict(n_normal=n_normal, club_size=sizes[0], friends_size=sizes[1],
+                  company_size=sizes[2], solo_size=sizes[3])
     if profile not in PROFILES:
         raise ValueError(f"未知的攻擊手法：{profile}")
     if profile == "baseline":
-        return generate_scenario(seed=seed, mode=mode, ring_size=ring_size)
+        return generate_scenario(seed=seed, mode=mode, ring_size=ring_size, **normal)
 
-    sc = generate_scenario(seed=seed, mode=mode, ring_size=0)
+    sc = generate_scenario(seed=seed, mode=mode, ring_size=0, **normal)
     # ring_size=0 仍會留下空的集團金主，移除
     sc["funders"] = [f for f in sc["funders"] if f["kind"] not in ("ring_boss", "ring_mule")]
     rng = np.random.default_rng(seed + 1000)
@@ -134,13 +139,13 @@ def replay(sc: dict, seed: int) -> EventData:
     return data
 
 
-def run(seeds: int, mode: str) -> dict:
+def run(seeds: int, mode: str, n_normal: int = 200) -> dict:
     out = {}
     for profile in PROFILES:
         res = []
         fp = []
         for k in range(seeds):
-            data = replay(generate_redteam(profile, seed=42 + k, mode=mode), seed=7 + k)
+            data = replay(generate_redteam(profile, seed=42 + k, mode=mode, n_normal=n_normal), seed=7 + k)
             feats, _ = build_features(data)
             s = score(feats)
             truth = s["wallet"].map(data.truth).astype(bool)
@@ -168,17 +173,20 @@ def main() -> None:
     ap.add_argument("--out", type=Path)
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--ring", type=int, default=RING)
+    ap.add_argument("--normal", type=int, default=200)
     args = ap.parse_args()
+    if args.normal < 12:
+        ap.error("正常人數至少 12，四個子群各至少 3 人")
     if args.emit:
         if args.ring < 0:
             ap.error("集團人數不得小於零")
-        scenario = generate_redteam(args.emit, args.seed, args.mode, args.ring)
+        scenario = generate_redteam(args.emit, args.seed, args.mode, args.ring, args.normal)
         target = args.out or Path(__file__).resolve().parents[1] / "data" / f"redteam-{args.emit}.json"
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(json.dumps(scenario, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
         return
-    res = run(args.seeds, args.mode)
-    print(f"══ 紅隊評估（{'抽選' if args.mode == 'lottery' else '分批搶購'}，{args.seeds} 組種子平均；每組 200 正常＋20 黃牛）══")
+    res = run(args.seeds, args.mode, args.normal)
+    print(f"══ 紅隊評估（{'抽選' if args.mode == 'lottery' else '分批搶購'}，{args.seeds} 組種子平均；每組 {args.normal} 正常＋20 黃牛）══")
     print(f"{'手法':<16}{'高風險 精確':>10}{'高風險 召回':>10}{'中以上 召回':>10}{'有票黃牛召回':>10}{'正常被標高':>8}")
     for p, r in res.items():
         print(f"{p:<16}{r['high']['precision']:>12.0%}{r['high']['recall']:>12.0%}{r['medium']['recall']:>12.0%}"

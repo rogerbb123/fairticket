@@ -167,6 +167,8 @@ AI 服務啟動後會在背景同步鏈上事件與資金轉帳（快取在 `ai/
 
 ## 部署到 ME Network 測試網
 
+`npm run check-testnet -- metestnet` 檢查健康狀態；真人操作後用 `npm run check-real -- <eventId> <地址…>` 驗證。體驗合約可用 `npm run attack:testnet` 重播攻擊並回收測試幣（本機：`npm run attack:live-local`）；參數、接續與限制見 [測試網測試](docs/spec/06-testing.md)。
+
 ME 測試網實測（2026-11）：約 4.9 秒一個區塊、`eth_getLogs` 一次最多 10,000 個區塊、只有 http。前端與 AI 都已改成分段查詢。
 
 0. 測試 MEC：官方水龍頭 <https://www.mec.me/zh-TW/faucet>（選 Hub，每個地址每天 2 MEC）。ME 用 Ethermint 金鑰，`me1…` 和 `0x…` 是同一個帳戶的兩種寫法，Hub 上領到的錢在 EVM 也能用；1 MEC = 10^18 wei。

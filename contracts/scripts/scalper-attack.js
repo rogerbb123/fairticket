@@ -1,11 +1,9 @@
 // AI-1～AI-3／DM-3：本機鏈紅隊重播；先啟動既有本機服務，不負責部署。
 // ATTACK_PROFILE=baseline ATTACK_RING=20 ATTACK_MODE=lottery ATTACK_SEED=42 npm run attack
 const fs = require("fs");
-const os = require("os");
 const path = require("path");
-const { spawnSync } = require("child_process");
 const hre = require("hardhat");
-const { computeNullifier, signPass } = require("../lib/signing");
+const { generateScenario, makeAttackPass, request, riskClient, reportRisk } = require("../lib/attack-common");
 const { attachFairTicket } = require("../lib/deploy");
 const { DEMO_ACCOUNTS } = require("../lib/demo-accounts");
 const ROOT = path.resolve(__dirname, "../..");
@@ -30,18 +28,7 @@ async function main() {
   const ai = localUrl(process.env.AI_URL || "http://localhost:8100");
   const pass = localUrl(process.env.PASS_URL || `http://localhost:${process.env.PASS_SERVICE_PORT || 8787}`);
   stage = "產生紅隊情境";
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "fairticket-redteam-"));
-  let scenario;
-  try {
-    const out = path.join(tmp, "scenario.json");
-    const args = [path.join(ROOT, "scripts/run-py.js"), "-m", "fairticket_ai.redteam", "--emit", profile, "--out", out, "--mode", mode, "--seed", seed];
-    if (process.env.ATTACK_RING) args.push("--ring", process.env.ATTACK_RING);
-    const result = spawnSync(process.execPath, args, { cwd: ROOT, stdio: "pipe" });
-    if (result.status !== 0) throw new Error("情境產生失敗，請檢查參數與 Python 環境");
-    scenario = JSON.parse(fs.readFileSync(out, "utf8"));
-  } finally {
-    fs.rmSync(tmp, { recursive: true, force: true });
-  }
+  const scenario = generateScenario({ profile, mode, seed, ring: process.env.ATTACK_RING });
   stage = "連接本機既有合約";
   const provider = ethers.provider;
   const { chainId } = await provider.getNetwork();
@@ -86,14 +73,7 @@ async function main() {
   const funders = Object.fromEntries(scenario.funders.map((f) => [f.id, { ...f, w: wallet(f.id) }]));
   const actors = scenario.actors.map((a) => ({ ...a, w: wallet(a.id) }));
   async function makePass(w, id, ts) {
-    const nullifier = computeNullifier(salt, `did:me:attack:${eventId}:${id}`, eventId);
-    const expiry = ts + 300;
-    return { nullifier, expiry, sig: await signPass(passSigner, { wallet: w.address, nullifier, eventId, expiry, chainId, contract: dep.address }) };
-  }
-  async function request(base, route, method, headers, body) {
-    const res = await fetch(`${base}${route}`, { method, headers, body, redirect: "error", signal: AbortSignal.timeout(180000) });
-    if (!res.ok) throw new Error("本機服務請求失敗");
-    return res.json();
+    return makeAttackPass({ signer: passSigner, salt, wallet: w.address, id, eventId, ts, chainId, contract: dep.address });
   }
   stage = "寫入活動名稱";
   const meta = { title: `鏈上黃牛攻擊測試 #${eventId}`, description: `紅隊情境：${profile}`, venue: "本機測試", organizer_name: "FairTicket 紅隊", poster_url: "", notice: "", zones: [{ name: "全區", color: "#ff3d8b" }] };
@@ -203,13 +183,7 @@ async function main() {
     }
   }
   stage = "同步真鏈並重新評分";
-  async function riskRequest(method, suffix = "") {
-    const now = Math.floor(Date.now() / 1000);
-    return request(ai, `/v1/risk/${eventId}${suffix}`, method, {
-      "x-ft-address": organizer.address, "x-ft-timestamp": String(now),
-      "x-ft-signature": await organizer.signMessage(`FairTicket 風險儀表板\n活動:${eventId}\n時間:${now}`),
-    });
-  }
+  const riskRequest = riskClient(ai, organizer, eventId);
   // recompute 內部同步補完事件與金流；再確認兩個游標都涵蓋最後一筆交易。
   const lastBlock = await provider.getBlockNumber();
   // 納入背景 keeper 配對的候補票，召回率分母以鏈上紀錄為準。
@@ -228,16 +202,9 @@ async function main() {
   }
   if (!synced) throw new Error("索引器尚未同步完成");
   const result = await riskRequest("GET");
-  const scores = new Map(result.accounts.map((a) => [a.wallet.toLowerCase(), a]));
-  if (actors.some((a) => !scores.has(a.w.address.toLowerCase()))) throw new Error("評分缺少參與者");
-  const high = (a) => scores.get(a.w.address.toLowerCase()).riskScore >= 80;
-  const ring = actors.filter((a) => a.isScalper);
-  const normal = actors.filter((a) => !a.isScalper);
-  const got = ring.filter((a) => acquired.has(a.id));
-  const ratio = (list) => `${list.filter(high).length}/${list.length}（${list.length ? (100 * list.filter(high).length / list.length).toFixed(1) : "0.0"}%）`;
-  console.table({ "集團高風險比例": ratio(ring), "正常群體被標高風險": normal.filter(high).length, "有票黃牛召回": ratio(got) });
+  const normalHigh = reportRisk(result, actors, acquired);
   console.log(`http://localhost:5173/o/risk/${eventId}`);
-  if (normal.some(high)) process.exitCode = 1;
+  if (normalHigh) process.exitCode = 1;
 }
 
 main().catch(() => {
