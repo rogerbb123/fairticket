@@ -82,3 +82,13 @@ def test_three_person_group_stays_out_of_high(mode):
     feats, _ = build_features(data)
     s = score(feats)
     assert not ((~s["wallet"].map(data.truth).astype(bool)) & (s["risk_score"] >= HIGH)).any()
+
+
+@pytest.mark.parametrize("mode", ["lottery", "batch"])
+def test_slow_ring_reaches_review_list(mode):
+    """2026-11-13：金主經中間錢包分兩層發錢、提早養錢包、分散登記。其他行為都像正常人，靠多層注資進中風險名單；不判高風險"""
+    s = _scored("slow_ring", mode)
+    ring = s[s["truth"]]
+    assert (ring["risk_score"] >= MEDIUM).mean() >= 0.9
+    assert (ring["layered_funding"] >= 3).mean() >= 0.9
+    assert (s.loc[~s["truth"], "layered_funding"] == 0).all()

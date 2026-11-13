@@ -100,11 +100,15 @@ def cluster_risk(f: pd.DataFrame) -> pd.Series:
     # 正常群體頂多一兩個（社團：統一儲值、活動後還錢給幹部）。加權平均會讓訊號越多、每個的權重越小而被稀釋。
     signals = np.column_stack([np.asarray(x, dtype=float) for x in (sync, exact, fresh, fast, resale, swept)])
     behaviour = np.sort(np.nan_to_num(signals), axis=1)[:, -TOP_SIGNALS:].mean(axis=1)
-    return (size_score * behaviour).clip(0, 1)
+    # 多層注資本身就是刻意隱藏共同金主：就算其他行為都像正常人（提早養錢包、分散登記、慢慢釋出），
+    # 也至少進中風險名單給主辦方看；不直接判高風險（沒有轉賣或同步登記的證據）。
+    layered = (f["layered_funding"] >= MIN_HIGH_CLUSTER).groupby(f["cluster_id"]).transform("mean") if "layered_funding" in f else 0.0
+    return np.maximum(size_score * behaviour, LAYERED_FLOOR * size_score * (layered >= 0.5)).clip(0, 1)
 
 
 SWEEP_FLAG = 5
 SIZE_FLOOR, SIZE_FULL = 2, 5
+LAYERED_FLOOR = 0.6
 TOP_SIGNALS = 3
 
 
@@ -118,6 +122,7 @@ FEATURE_LABELS = {
     "transfer_discount": "轉讓價低於原價的比例",
     "sweep_fanin": "資金回收錢包收到幾人的錢",
     "cluster_size": "所屬群組人數",
+    "layered_funding": "經中間錢包多層注資的人數",
     "cluster_reg_spread_sec": "群組登記時間離散（秒）",
 }
 
@@ -157,6 +162,7 @@ def suspicion_z(f: pd.DataFrame) -> pd.DataFrame:
         "transfer_discount": np.where(f["gave_away_all"], 3 * f["transfer_discount"].fillna(0), 0.0),
         "sweep_fanin": np.where(f["sweep_fanin"] >= 3, np.log1p(f["sweep_fanin"]) * 1.5, 0.0),
         "cluster_size": robust(np.log1p(f["cluster_size"])),
+        "layered_funding": np.where(f["layered_funding"] >= MIN_HIGH_CLUSTER, 4.0, 0.0) if "layered_funding" in f else 0.0,
         "cluster_reg_spread_sec": np.where(f["cluster_size"] >= 2, 3 * np.exp(-f["cluster_reg_spread_sec"].fillna(1e9) / 600.0), 0.0),
     }, index=f.index)
 

@@ -125,6 +125,28 @@ def _link_same_amount_funding(g: nx.Graph, data: EventData, hubs: set[str], regs
                 g.add_edge(o, other, weight=1, kind="same_amount")
 
 
+LAYER_MIN_MIDDLE, LAYER_MIN_EACH = 2, 2
+
+
+def _layered(g: nx.Graph, regs: set[str]) -> dict[str, float]:
+    """多層注資：同一個錢包把錢交給至少 2 個中間錢包，每個中間錢包再各自注資至少 2 位登記者。
+    回傳 登記者 -> 同一個上游底下共有幾位登記者。社團幹部、福委會是一層（幹部直接給社員），
+    一般人的資金來源各自獨立；刻意分一層再發下去，是為了不讓人頭看起來有共同金主（2026-11-13 紅隊評估 slow_ring）。"""
+    def funded(node):  # node 直接注資的對象
+        return {n for n in g.neighbors(node) if g[node][n].get("kind") == "funding" and g[node][n].get("src") == node}
+    out: dict[str, float] = {}
+    for boss in g.nodes:
+        if boss in regs:
+            continue
+        mids = [m for m in funded(boss) if m not in regs and len(funded(m) & regs) >= LAYER_MIN_EACH]
+        if len(mids) < LAYER_MIN_MIDDLE:
+            continue
+        members = set().union(*(funded(m) & regs for m in mids))
+        for w in members:
+            out[w] = max(out.get(w, 0), len(members))
+    return out
+
+
 def detect_clusters(g: nx.Graph, registrants: set[str], seed: int = 42) -> dict[str, int]:
     """連通元件即為群組；過大的元件再用 Louvain 切分。回傳 wallet -> cluster_id。"""
     cluster_of: dict[str, int] = {}
@@ -216,6 +238,7 @@ def build_features(data: EventData) -> tuple[pd.DataFrame, nx.Graph]:
     spread = feats.groupby("cluster_id")["reg_delay_sec"].transform(lambda s: (s - s.median()).abs().median()).fillna(0.0)
     feats["cluster_reg_spread_sec"] = np.where(feats["cluster_size"] >= 2, spread, np.nan)
     feats["acquired"] = feats["nullifier"].isin(set(data.acquisitions["nullifier"]))
+    feats["layered_funding"] = feats["wallet"].map(_layered(g, set(feats["wallet"]))).fillna(0).astype(float)
     # 分批搶購：開賣瞬間大家都在搶，「秒登記」「群組同步登記」對黃牛和真粉絲沒有區別，模型不使用這兩類訊號
     feats["rush_sale"] = bool(len(data.registrations) and (data.registrations["kind"] == "order").mean() > 0.5)
     return feats, g
