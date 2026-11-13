@@ -49,3 +49,36 @@ def test_individual_never_high_without_group():
     assert (solo["risk_score"] < HIGH).all()
     # 特徵確實看到了轉讓（分析當下還沒轉出的人頭除外）
     assert s.loc[s["truth"] & s["acquired"], "gave_away_all"].mean() >= 0.5
+
+
+@pytest.mark.parametrize("mode", ["lottery", "batch"])
+@pytest.mark.parametrize("ring", [6, 8])
+def test_small_ring_caught(ring, mode):
+    """2026-11-13：群組人數原本 10 人才滿分，5～8 人的集團只到中風險"""
+    data = replay(generate_redteam("baseline", seed=42, mode=mode, ring_size=ring), seed=7)
+    feats, _ = build_features(data)
+    s = score(feats)
+    truth = s["wallet"].map(data.truth).astype(bool)
+    assert (s.loc[truth, "risk_score"] >= HIGH).mean() >= 0.8
+    assert not ((~truth) & (s["risk_score"] >= HIGH)).any()
+
+
+@pytest.mark.parametrize("mode", ["lottery", "batch"])
+def test_small_event_not_merged_through_exchange(mode):
+    """2026-11-13：人數少時交易所注資不到 HUB_OUT_DEGREE 個人，所有人被連成同一群，集團反而抓不到"""
+    data = replay(generate_redteam("baseline", seed=42, mode=mode, ring_size=10, n_normal=20), seed=7)
+    feats, _ = build_features(data)
+    s = score(feats)
+    truth = s["wallet"].map(data.truth).astype(bool)
+    assert s.loc[~truth, "cluster_size"].max() < 10
+    assert (s.loc[truth, "risk_score"] >= HIGH).mean() >= 0.8
+    assert not ((~truth) & (s["risk_score"] >= HIGH)).any()
+
+
+@pytest.mark.parametrize("mode", ["lottery", "batch"])
+def test_three_person_group_stays_out_of_high(mode):
+    """3 人可能只是朋友：就算行為訊號全中也只到中風險，交給主辦方看"""
+    data = replay(generate_redteam("baseline", seed=42, mode=mode, ring_size=3), seed=7)
+    feats, _ = build_features(data)
+    s = score(feats)
+    assert not ((~s["wallet"].map(data.truth).astype(bool)) & (s["risk_score"] >= HIGH)).any()

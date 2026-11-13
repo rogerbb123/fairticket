@@ -21,6 +21,10 @@ async function main() {
   const passUrl = env.PASS_URL || 'http://localhost:8787', ai = env.AI_URL || 'http://localhost:8100';
   const health = await request(passUrl, '/v1/health', 'GET');
   if (health.identityMode !== 'mock' || health.contract?.toLowerCase() !== dep.address.toLowerCase()) throw Error();
+  // 資金來源錢包要被 AI 當成交易所，否則規模小時（注資不到 50 人）所有人會經由它連成同一個群組。
+  if (chainId === 400n && !(await request(ai, '/v1/health', 'GET')).knownExchanges?.includes(sourceAddress.toLowerCase())) {
+    console.error(`請在 AI 服務設定 KNOWN_EXCHANGE_WALLETS 包含 ${sourceAddress} 後重新啟動`); throw Error();
+  }
   const dir = path.join(ROOT, '.attack'); fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   // 排他鎖避免兩個程序同時操作相同錢包；異常終止後須確認舊 PID 已不存在。
   const lock = path.join(dir, `${network.name}.lock`);

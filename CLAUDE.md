@@ -31,7 +31,7 @@
 - **志願配位一致**：`contracts/lib/lottery.js` 與 `web/src/lib/signing.js` 的 `allocate` 必須與合約 `_allocate` 相同。
 - **申請通行證的本人證明**：`passAuthMessage` 在 `pass-service/src/signing.js` 與 `web/src/lib/signing.js` 必須相同（`signing-web.test.js` 交叉比對）；前端 `requestPass(signer, …)` 要傳簽章者，不是地址。
 - **入場金鑰授權最長 15 分鐘**：合約 `MAX_ENTRY_KEY_TTL`、`contracts/lib/signing.js`、`web/src/lib/signing.js` 三處一致。不要再放寬：長時間授權等於讓人頭事先把入場資格交給買家（2026-11-10 安全檢查）。
-- **AI 風險分數**：高風險只給所屬群組 ≥ 3 人（`MIN_HIGH_CLUSTER`）；個人行為（例如把票 0 元轉出）最高中風險。改模型後跑 `python -m fairticket_ai.redteam` 與 `tests/test_redteam.py`，任何手法都不能讓正常人被標高風險。
+- **AI 風險分數**：高風險只給所屬群組 ≥ 3 人（`MIN_HIGH_CLUSTER`），群組人數 3 人起算、5 人滿分（`SIZE_FLOOR`、`SIZE_FULL`）；發幣錢包要列在 `KNOWN_EXCHANGE_WALLETS`；個人行為（例如把票 0 元轉出）最高中風險。改模型後跑 `python -m fairticket_ai.redteam` 與 `tests/test_redteam.py`，任何手法都不能讓正常人被標高風險。
 - **本機與測試網共用 .env**：`npm run dev` 會強制 `FT_NETWORK=localhost`、`IDENTITY_MODE=mock`、`KEEPER_KEY` 留空（Hardhat #19）；單獨啟動服務時才讀 `.env` 的測試網設定。
 - **無障礙資格通行證**：`FT_ACCESS` 前綴，`accessPassHash` 在 `contracts/lib/signing.js`、`pass-service/src/signing.js` 與合約 `_verifyAccessPass` 必須一致（`server.test.js` 交叉比對）。
 - **票區通道**：候補名單與候補池以 `lane = eventId << 8 | zone` 為單位；抽選固定票區 0。退款、轉讓上限、配對一律用「這張票所屬票區的價格」，不要用單一票價。

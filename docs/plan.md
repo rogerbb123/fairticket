@@ -71,7 +71,7 @@
 2. 這個模式有自己的合約、`PASS_SIGNER_KEY`、`SECRET_SALT`（不與另一個模式共用；鹽值上線後不可更換）。
 3. `deployments/<network>.json` 含主合約、`sales`、`relay` 三個地址與 `deploymentId`；`deployments/FairTicket.abi.json` 是這次編譯產生的。
 4. Supabase 已執行最新的 `supabase/schema.sql`。第六版（C-7）還沒上線時，兩個模式各用一個專案。
-5. 服務設定：`TRUST_PROXY`（在反向代理後面時）、`CORS_ORIGINS`、`RPC_RATE_PER_MIN`、`PLATFORM_RESERVE_MEC`；真實模式 `IDENTITY_MODE=mehub`；AI `LLM_BACKEND=api`。
+5. 服務設定：`TRUST_PROXY`（在反向代理後面時）、`CORS_ORIGINS`、`RPC_RATE_PER_MIN`、`PLATFORM_RESERVE_MEC`；真實模式 `IDENTITY_MODE=mehub`；AI `LLM_BACKEND=api`。AI 的 `KNOWN_EXCHANGE_WALLETS` 要包含平台錢包（發測試幣的 `KEEPER_KEY` 地址）與跑攻擊測試的資金來源錢包，否則人少時所有領過測試幣的人會被連成同一個群組。
 6. 平台錢包有足夠的測試幣；`/v1/health` 的 `platformLow` 是 `false`。
 7. 重跑種子腳本；`/live` 兩個模式都看得到事件與三個合約地址。
 8. 全隊跑過 `npm run check-meid -- <地址>`。

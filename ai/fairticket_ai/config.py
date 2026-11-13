@@ -49,6 +49,11 @@ def load_abi() -> list:
     return json.loads((DEPLOY_DIR / "FairTicket.abi.json").read_text(encoding="utf-8"))
 
 
+SIM_EXCHANGE = "0xexchange"
+
+
 def known_exchanges() -> set[str]:
     raw = os.getenv("KNOWN_EXCHANGE_WALLETS", "")
-    return {a.strip().lower() for a in raw.split(",") if a.strip()}
+    # SIM_EXCHANGE：離線重播裡的交易所代號。人數少的情境裡它注資不到 HUB_OUT_DEGREE 個人，
+    # 不列在這裡的話所有人會經由它連成同一個群組（2026-11-13 紅隊評估）。
+    return {a.strip().lower() for a in raw.split(",") if a.strip()} | {SIM_EXCHANGE}

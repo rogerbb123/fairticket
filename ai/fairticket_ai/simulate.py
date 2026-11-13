@@ -19,7 +19,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .config import DATA_DIR
+from .config import DATA_DIR, SIM_EXCHANGE
 from .data import EventData
 
 ETH = 10**18
@@ -208,7 +208,7 @@ def wallet_of(actor_or_funder_id: str) -> str:
     return Account.from_key(Web3.keccak(text=f"fairticket-sim:{actor_or_funder_id}")).address.lower()
 
 
-def offline_replay(scenario: dict, seed: int = 7, exchange: str = "0xexchange") -> EventData:
+def offline_replay(scenario: dict, seed: int = 7, exchange: str = SIM_EXCHANGE) -> EventData:
     """不經過鏈，直接把情境重播成 EventData（抽選以隨機排列模擬）。錢包以 id 代替地址。"""
     rng = np.random.default_rng(seed)
     ev = scenario["event"]

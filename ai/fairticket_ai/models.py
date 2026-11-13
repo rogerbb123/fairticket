@@ -82,7 +82,9 @@ def cluster_risk(f: pd.DataFrame) -> pd.Series:
     """群組越大、登記越同步、越多新錢包剛好注資、越多人把票全部轉出、越多人把錢回收到同一處，群組風險越高。"""
     g = f.groupby("cluster_id")
     size = g["nullifier"].transform("count")
-    size_score = ((size - 1) / 9.0).clip(0, 1)
+    # 3 人起算、5 人滿分。原本是 10 人才滿分，5～8 人的集團就算行為訊號全中也只到中風險（2026-11-13 紅隊評估：
+    # 5 人 1/25、8 人 18/40）；人數只是門檻，真正區分集團與社團／朋友的是下面的行為訊號。
+    size_score = ((size - SIZE_FLOOR) / float(SIZE_FULL - SIZE_FLOOR)).clip(0, 1)
     sync = np.where(_rush(f), 0.0, np.exp(-f["cluster_reg_spread_sec"].fillna(1e9) / 600.0))
     exact = g["funded_exact_price"].transform("mean")
     fresh = (f["wallet_age_hr"] < 72).groupby(f["cluster_id"]).transform("mean")
@@ -102,6 +104,7 @@ def cluster_risk(f: pd.DataFrame) -> pd.Series:
 
 
 SWEEP_FLAG = 5
+SIZE_FLOOR, SIZE_FULL = 2, 5
 TOP_SIGNALS = 3
 
 

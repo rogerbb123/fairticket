@@ -84,7 +84,9 @@ def require_organizer(event_id: int, address: str | None, ts: str | None, sig: s
 def health():
     mode = llm_backend()
     sync = indexer.status()
-    return {"ok": True, "llm": mode != "template", "llmBackend": mode, "supabase": store.sb is not None, "chainSync": sync}
+    return {"ok": True, "llm": mode != "template", "llmBackend": mode, "supabase": store.sb is not None, "chainSync": sync,
+            # 公開地址：讓部署檢查與攻擊重播確認發幣／資金來源錢包有被當成交易所，不會把所有人連成一群
+            "knownExchanges": sorted(config.known_exchanges() - {config.SIM_EXCHANGE})}
 
 
 @app.get("/v1/risk/{event_id}")
