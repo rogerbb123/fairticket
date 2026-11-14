@@ -120,6 +120,8 @@ function Content() {
             <div className="stat"><div className="k">已審查</div><div className="v">{accounts.filter((a) => a.reviewed).length}</div></div>
           </div>
 
+          <TransferStats accounts={accounts} />
+
           <div className="card">
             <h2>資金關係圖</h2>
             <p className="hint">每個框是一個群組，由左到右是「錢從哪來 → 誰登記 → 錢回到哪」。圓點是登記者（數字＝風險分數），圓形錢包是資金來源或回收錢包；箭頭上的光點是錢的流向。交易所等大型熱錢包不畫入。</p>
@@ -153,6 +155,33 @@ function Content() {
       <ModelEval />
       <PostCheck eventId={Number(id)} />
     </>
+  );
+}
+
+// 整場的轉讓與釋出概況（2026-11-14 紅隊評估）：找真人當人頭、鏈下收錢、0 元轉讓給買家，個別看和「送朋友」一模一樣，
+// AI 不會因此把個人標成高風險；但整場有很多人這樣做時，主辦方從比例看得出來。只呈現數字，不指控個人。
+// 門檻是經驗值：模擬裡正常人幾乎不會把票全部轉出；20 個人頭占 220 人登記時，轉出比例約 10%。
+const GIVEAWAY_WARN_RATIO = 0.08, GIVEAWAY_WARN_MIN = 5;
+function TransferStats({ accounts }) {
+  const got = accounts.filter((a) => a.features?.acquired);
+  if (!got.length) return null;
+  const gave = got.filter((a) => a.features.gave_away_all);
+  const free = gave.filter((a) => (a.features.transfer_discount ?? 0) >= 0.99);
+  const fast = got.filter((a) => a.features.release_after_claim_hr != null && a.features.release_after_claim_hr < 24);
+  const pct = (n) => `${Math.round((100 * n) / got.length)}%`;
+  const warn = gave.length >= GIVEAWAY_WARN_MIN && gave.length / got.length >= GIVEAWAY_WARN_RATIO;
+  return (
+    <div className="card">
+      <h2>轉讓與釋出概況</h2>
+      <p className="hint">整場的統計，不針對個人。把票送給朋友很正常，但比例很高時，可能有人找真人代買、私下收錢後轉給買家；這種做法從單一帳號看不出來。</p>
+      <div className="stats">
+        <div className="stat"><div className="k">拿到票的帳號</div><div className="v">{got.length}</div></div>
+        <div className="stat"><div className="k">把票全部轉給別人</div><div className="v" style={warn ? { color: "var(--warn)" } : undefined}>{gave.length}<span className="small muted">（{pct(gave.length)}）</span></div></div>
+        <div className="stat"><div className="k">其中以 0 元轉出</div><div className="v">{free.length}</div></div>
+        <div className="stat"><div className="k">領票後一天內釋出</div><div className="v">{fast.length}<span className="small muted">（{pct(fast.length)}）</span></div></div>
+      </div>
+      {warn && <div className="notice" style={{ marginTop: 10 }}>把票全部轉出的比例偏高（{pct(gave.length)}）。這不代表個別帳號有問題，取消票券前請先個別確認；下一場熱門活動可以考慮「不開放轉讓＋每人限購 1 張」，票就只能釋出回候補池，無法交給指定的買家。</div>}
+    </div>
   );
 }
 

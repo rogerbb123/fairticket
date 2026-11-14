@@ -42,6 +42,7 @@ def run(data: EventData, use_llm: bool | None = None) -> tuple[list[dict], dict]
                              "release_after_claim_hr": float(r["release_after_claim_hr"]),
                              "friend_transfer_used": bool(r["friend_transfer_used"]),
                              "gave_away_all": bool(r["gave_away_all"]),
+                             "acquired": bool(r["acquired"]),
                              "transfer_discount": float(r["transfer_discount"]),
                              "sweep_fanin": float(r["sweep_fanin"]),
                              "layered_funding": float(r["layered_funding"]),
