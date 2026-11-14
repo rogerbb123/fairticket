@@ -258,7 +258,11 @@ function Form() {
             <select value={f.transferLimit} onChange={set("transferLimit")}>
               {[0, 1, 2, 3, 5].map((n) => <option key={n} value={n}>{n === 0 ? "不開放轉讓" : `${n} 次`}</option>)}
             </select>
-            <div className="hint">{Number(f.transferLimit) > 1 ? "次數越多，越容易被黃牛私下加價轉賣。" : "買多張的人另外可分票給朋友（張數 − 1 次）。"}</div></div>
+            <div className="hint">{Number(f.transferLimit) > 1 ? "次數越多，越容易被黃牛私下加價轉賣。"
+              : Number(f.transferLimit) === 0 ? (Number(f.maxPerPerson) > 1
+                ? "不能指定轉給別人，但買多張的人仍可分票（張數 − 1 次）。要完全擋住私下轉賣，每人限購請設 1 張。"
+                : "熱門場次建議這樣設：票只能釋出回候補池，由系統以原價配給下一位。賣家不能選買家，私下交易就無法交貨。")
+              : "買多張的人另外可分票給朋友（張數 − 1 次）。"}</div></div>
           <div className="field"><label>轉讓抽成（%，上限 10）</label><input type="number" min="0" max="10" step="0.5" value={f.royalty} onChange={set("royalty")} /></div>
         </div>
         <label className="check">

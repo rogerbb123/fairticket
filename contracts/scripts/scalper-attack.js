@@ -61,9 +61,13 @@ async function main() {
   const regOpen = clock + 60 - earliest;
   const regEnd = regOpen + sc.regDurationSec + scenario.actors.length * 3;
   const drawSeed = ethers.hexlify(ethers.randomBytes(32));
+  // ATTACK_TRANSFER_LIMIT=0：主辦方不開放指定轉讓（R-13）。人頭想把票交給買家會被合約擋下，這裡計數。
+  const transferLimit = Number(process.env.ATTACK_TRANSFER_LIMIT ?? 1);
+  if (!Number.isInteger(transferLimit) || transferLimit < 0 || transferLimit > 255) throw new Error("轉讓次數無效");
+  let transferTried = 0, transferBlocked = 0;
   const rc = await send(clock + 1, () => ft.connect(organizer).createEvent({
     mode: mode === "batch" ? 1 : 0, maxPerPerson: 1, royaltyBps: sc.royaltyBps,
-    transferLimit: 1, onePerHolder: false, batchSecs: mode === "batch" ? sc.batchSecs : 0,
+    transferLimit, onePerHolder: false, batchSecs: mode === "batch" ? sc.batchSecs : 0,
     regStart: regOpen, regEnd, revealDeadline: mode === "batch" ? 0 : regEnd + 3600,
     startTime: regEnd + sc.startAfterRegEndSec,
   }, [{ price, supply: sc.supply, accessible: false }], ethers.keccak256(drawSeed)));
@@ -159,7 +163,9 @@ async function main() {
       const a = p.transfer;
       const buyer = wallet(`buyer:${a.id}`);
       await send(p.ts, () => deployer.sendTransaction({ to: buyer.address, value: ethers.parseEther("0.01") }));
-      await send(clock + 1, () => ft.connect(a.w).offerToFriend(a.token, buyer.address, 0));
+      transferTried++;
+      try { await send(clock + 1, () => ft.connect(a.w).offerToFriend(a.token, buyer.address, 0)); }
+      catch (e) { if (transferLimit === 0) { transferBlocked++; continue; } throw e; }
       await send(clock + 1, async (t) => {
         const bp = await makePass(buyer, `buyer:${a.id}`, t);
         return ft.connect(buyer).acceptFriendOffer(a.token, bp.nullifier, bp.expiry, bp.sig);
@@ -203,6 +209,7 @@ async function main() {
   if (!synced) throw new Error("索引器尚未同步完成");
   const result = await riskRequest("GET");
   const normalHigh = reportRisk(result, actors, acquired);
+  if (transferTried) console.log(`人頭把票交給指定買家：嘗試 ${transferTried} 次，被合約擋下 ${transferBlocked} 次（本場每人可指定轉讓 ${transferLimit} 次）`);
   console.log(`http://localhost:5173/o/risk/${eventId}`);
   if (normalHigh) process.exitCode = 1;
 }
