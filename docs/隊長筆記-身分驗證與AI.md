@@ -116,6 +116,7 @@ ME ID 只在簽發通行證的瞬間出現在伺服器記憶體裡，不寫進�
 - [x] 規格同步：AI-4 說明上限由 60 字改回原規格書的 50 字（`docs/spec/01`、`04`、`06`）（11/14）
 - [x] 在本機鏈上用真實交易跑 AI：從鏈上讀回的結果和離線模擬完全一致（11/14）
 - [x] Pull Request 檢查清單（`.github/pull_request_template.md`），審查隊友分支時照著核對（11/14）
+- [x] 更新本機 Claude Code（2.1.325），AI 說明與貼文解析改用 Claude 重測通過（11/14）
 
 **需要你自己做**
 
@@ -123,7 +124,6 @@ ME ID 只在簽發通行證的瞬間出現在伺服器記憶體裡，不寫進�
 - [ ] 11/14 前：把 4 位隊友加進 GitHub repo，設定 `main` 分支需要 Pull Request 才能合併（GitHub → Settings → Branches）
 - [ ] 把 `integration` 合併進 `main`（目前 `main` 落後 18 個 commit）
 - [ ] 把**真實模式簽章地址**給區塊鏈組員部署用（見部署文件第 1 節），並提醒他測試網上的合約是舊版
-- [ ] 執行 `claude update`（本機 Claude Code 太舊，AI 說明目前只能用模板）
 - [ ] 合約部署後：在 Render 建立 4 個服務，把網址給技術組員 B
 - [ ] 綁定自己的 ME ID 子帳戶，用 `npm run check-meid` 確認
 - [ ] 整合測試後：收集第 4 節的證據，用真實交易重跑 AI 並更新評估報告
