@@ -70,11 +70,12 @@ async function main() {
     const wallet = id => new ethers.Wallet(ethers.id(`${state.seed}:${id}`), provider);
     const allIds = [...new Set([...sc.funders.map(f => f.id), ...actors.map(a => a.id), ...actors.filter(a => a.transfer).map(a => `buyer:${a.id}`), 'collector'])];
     // 即使後續讀鏈上狀態會跳過領票等操作，仍先補齊所有收據與費用。
-    for (const action of Object.values(state.actions)) {
+    for (const [actionId, action] of Object.entries(state.actions)) {
+      if (state.skipped?.[actionId]) continue;
       const receipt = await recoverReceipt(provider, action, action.address);
       if (receipt) {
         action.done = receiptComplete(receipt); action.fee = String(receipt.fee); saveState(file, state);
-        if (!action.done && env.ATTACK_REFUND_ONLY !== '1') throw Error('先前交易失敗，請先回收');
+
       }
     }
     const funders = Object.fromEntries(sc.funders.map(f => [f.id, f]));
@@ -112,16 +113,19 @@ async function main() {
       const address = await signer.getAddress();
       if (action) {
         const receipt = await recoverReceipt(provider, action, address);
+        if (receipt && receiptComplete(receipt)) { action.done = true; action.fee = String(receipt.fee); save(); return receipt; }
         if (receipt) {
-          action.done = receiptComplete(receipt); action.fee = String(receipt.fee); save();
-          if (!action.done) throw Error('交易失敗');
-          return receipt;
-        }
-        if (await provider.getTransactionCount(address, 'pending') > action.nonce) throw Error('交易尚未確認');
+          // 上鏈後被合約拒絕的交易沒有改變任何狀態（例如估手續費之後換了批次而手續費不足）：換新的流水號重送，最多兩次
+          if ((action.retries || 0) >= 2) throw Error('交易失敗');
+          state.failedFees = String(BigInt(state.failedFees || 0) + BigInt(receipt.fee));
+          action = state.actions[id] = { address, nonce: await provider.getTransactionCount(address, 'pending'), block: await provider.getBlockNumber(), retries: (action.retries || 0) + 1 }; save();
+        } else if (await provider.getTransactionCount(address, 'pending') > action.nonce) throw Error('交易尚未確認');
       } else {
         action = state.actions[id] = { address, nonce: await provider.getTransactionCount(address, 'pending'), block: await provider.getBlockNumber() }; save();
       }
       const populated = await populate();
+      // 估算值加五成：合約呼叫的實際用量會隨上鏈當下的狀態變動（分批搶購換批時多寫一格儲存）
+      if (populated.data && populated.gasLimit == null) populated.gasLimit = (await signer.estimateGas(populated)) * 3n / 2n;
       action.to = populated.to; action.value = String(populated.value || 0n);
       action.dataHash = ethers.keccak256(populated.data || '0x'); save();
       const tx = await signer.sendTransaction({ ...populated, nonce: action.nonce });
@@ -130,7 +134,7 @@ async function main() {
       let receipt;
       try { receipt = await tx.wait(); } catch (error) { receipt = error.receipt; if (!receipt) throw Error(); }
       action.done = receiptComplete(receipt); action.fee = String(receipt.fee); save();
-      if (!action.done) throw Error();
+      if (!action.done) return transaction(id, signer, populate);
       return receipt;
     }
     const call = (id, signer, method, args) => transaction(id, signer, () => ft.connect(signer)[method].populateTransaction(...args));
@@ -189,10 +193,21 @@ async function main() {
       const maxDelay = Math.max(1, ...actors.map(a => a.regDelaySec));
       await parallel([...actors].sort((a, b) => a.regDelaySec - b.regDelaySec), concurrency, async a => {
         const id = `register:${a.id}`;
+        if (state.skipped?.[id]) return;
         if (!state.actions[id]) await waitFor(b => b.timestamp >= state.params.regStart + compress(a.regDelaySec, maxDelay, state.window));
         const p = await makePass(a.id), args = [eventId, p.nullifier, p.expiry, p.sig, { value: price }];
         if (state.params.mode) args.splice(1, 0, 0, 1);
-        await call(id, wallet(a.id), state.params.mode ? 'order' : 'register', args);
+        // 沒趕上：登記／開賣期間已結束（例如中斷很久才接續），或分批搶購前面的批次結算後票已賣完（SoldOut）。
+        // 合約會拒絕，這是「沒登記到／沒買到」，不是失敗。
+        const closed = async () => {
+          if ((await latest()).timestamp >= state.params.regEnd - 2) return true;
+          if (!state.params.mode) return false;
+          const z = (await ft.getZones(eventId))[0]; return z.issued >= z.supply;
+        };
+        const skip = () => { (state.skipped ||= {})[id] = true; save(); };
+        if (!state.actions[id]?.done && await closed()) return skip();
+        try { await call(id, wallet(a.id), state.params.mode ? 'order' : 'register', args); }
+        catch (e) { if (await closed()) return skip(); throw e; }
       });
       stage = '抽選或分批結算';
       await waitFor(b => b.timestamp > state.params.regEnd);
@@ -272,7 +287,9 @@ async function main() {
         const end = await provider.getBlockNumber(); let synced = false;
         for (let i = 0; i < 60; i++) { const h = await request(ai, '/v1/health', 'GET'); if (h.chainSync?.logsCursor > end && h.chainSync?.scanCursor > end) { synced = true; break; } await pause(); }
         if (!synced) throw Error();
-        const flagged = reportRisk(await risk('GET'), actors.map(a => ({ ...a, w: wallet(a.id) })), new Set(Object.keys(state.tokens)), Number(env.ATTACK_FUNDING_GAP_SEC || 0) >= 3600 ? [] : ['solo']);
+        const missed = actors.filter(a => state.skipped?.[`register:${a.id}`]).length;
+        if (missed) console.log(`沒趕上登記或下單（期間結束或票已賣完）：${missed} 人，不列入統計`);
+        const flagged = reportRisk(await risk('GET'), actors.filter(a => !state.skipped?.[`register:${a.id}`]).map(a => ({ ...a, w: wallet(a.id) })), new Set(Object.keys(state.tokens)), Number(env.ATTACK_FUNDING_GAP_SEC || 0) >= 3600 ? [] : ['solo']);
         if (flagged) process.exitCode = 1;
         state.reported = true; save();
       } catch { console.error('風險統計階段失敗，繼續回收測試幣'); process.exitCode = 1; }
@@ -300,8 +317,13 @@ async function main() {
     }
     state.refunded = true; state.complete = env.ATTACK_REFUND_ONLY === '1' || !!state.reported; save();
     const actions = Object.values(state.actions).filter(a => a.fee != null);
-    console.log(`交易總數 ${actions.length}；手續費 ${ethers.formatEther(actions.reduce((n, a) => n + BigInt(a.fee), 0n))} MEC；淨花費 ${ethers.formatEther(BigInt(state.initialBalance) - await provider.getBalance(sourceAddress))} MEC`);
+    console.log(`交易總數 ${actions.length}；手續費 ${ethers.formatEther(actions.reduce((n, a) => n + BigInt(a.fee), BigInt(state.failedFees || 0)))} MEC；淨花費 ${ethers.formatEther(BigInt(state.initialBalance) - await provider.getBalance(sourceAddress))} MEC`);
     if (state.eventId) console.log(`${env.WEB_URL || 'http://localhost:5173'}/o/risk/${state.eventId}`);
   } finally { fs.unlinkSync(lock); }
 }
-main().catch(() => { console.error(`攻擊重播失敗：${stage}。可接續或使用 ATTACK_REFUND_ONLY=1 回收。`); process.exitCode = 1; });
+main().catch((e) => {
+  console.error(`攻擊重播失敗：${stage}。可接續或使用 ATTACK_REFUND_ONLY=1 回收。`);
+  // 原始例外可能含完整交易或簽章：只在本機鏈排練時、明確要求才印
+  if (process.env.ATTACK_DEBUG === '1' && hre.network.name === 'localhost') console.error(e);
+  process.exitCode = 1;
+});
