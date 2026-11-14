@@ -51,7 +51,8 @@ function reportRisk(result, actors, acquired, compressedRoles = []) {
   const normal = actors.filter((a) => !a.isScalper && !compressedRoles.includes(a.role));
   const got = ring.filter((a) => acquired.has(a.id));
   const ratio = (list) => `${list.filter(high).length}/${list.length}（${list.length ? (100 * list.filter(high).length / list.length).toFixed(1) : "0.0"}%）`;
-  const table = { "集團高風險比例": ratio(ring), "正常群體被標高風險": normal.filter(high).length, "有票黃牛召回": ratio(got) };
+  const review = (a) => scores.get(a.w.address.toLowerCase()).riskScore >= 50;
+  const table = { "集團高風險比例": ratio(ring), "集團進審核名單（中風險以上）": `${ring.filter(review).length}/${ring.length}`, "正常群體被標高風險": normal.filter(high).length, "有票黃牛召回": ratio(got) };
   if (skipped.length) table["入金時間被壓縮的單人粉絲被標高風險（不計）"] = `${skipped.filter(high).length}/${skipped.length}`;
   console.table(table);
   return normal.some(high);
