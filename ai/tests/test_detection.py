@@ -66,7 +66,7 @@ def test_template_explanations_short_and_present(scored):
     ex = explain(s, use_llm=False)
     flagged = s["level"].isin(["high", "medium"])
     assert (ex[flagged].str.len() > 0).all()
-    assert (ex[flagged].str.len() <= 60).all()
+    assert (ex[flagged].str.len() <= 50).all()  # 規格書 AI-4
     assert (ex[~flagged] == "").all()
 
 
