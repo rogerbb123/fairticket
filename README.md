@@ -169,7 +169,7 @@ AI 服務啟動後會在背景同步鏈上事件與資金轉帳（快取在 `ai/
 
 `npm run check-testnet -- metestnet` 檢查健康狀態；真人操作後用 `npm run check-real -- <eventId> <地址…>` 驗證。體驗合約可用 `npm run attack:testnet` 重播攻擊並回收測試幣（本機：`npm run attack:live-local`）；參數、接續與限制見 [測試網測試](docs/spec/06-testing.md)。
 
-ME 測試網實測（2026-11）：約 4.9 秒一個區塊、`eth_getLogs` 一次最多 10,000 個區塊、只有 http。前端與 AI 都已改成分段查詢。
+ME 測試網實測（2026-11）：約 4.9 秒一個區塊、`eth_getLogs` 一次最多 10,000 個區塊、只有 http；交易附帶的金額必須是 0.00000001 MEC（10^10 wei）的整數倍，否則節點拒絕。前端與 AI 都已改成分段查詢。
 
 0. 測試 MEC：官方水龍頭 <https://www.mec.me/zh-TW/faucet>（選 Hub，每個地址每天 2 MEC）。ME 用 Ethermint 金鑰，`me1…` 和 `0x…` 是同一個帳戶的兩種寫法，Hub 上領到的錢在 EVM 也能用；1 MEC = 10^18 wei。
 1. 在 `.env` 設定 `DEPLOYER_KEY`。每個測試網模式另建一個設定檔 `.env.metestnet`（真實）與 `.env.metestnetdemo`（體驗），各放**重新產生**的 `PASS_SIGNER_KEY`、`SECRET_SALT`（本機那組不要沿用，兩個模式也不要共用）以及該模式的 `FT_NETWORK`、`IDENTITY_MODE`。部署腳本依 `--network`、服務依 `FT_NETWORK` 先讀對應的檔案再讀 `.env`，同名變數以該模式的檔案為準；這些檔案同樣不進版本控制。ME Pass 不能匯出私鑰、只有助記詞時，推導路徑是 `m/44'/118'/0'/0/0`（不是 MetaMask 的 60），地址用 EVM 算法。`npm run dev` 一律用本機鏈、模擬身分與 Hardhat 帳號 #19 當 keeper，不受這些設定影響。

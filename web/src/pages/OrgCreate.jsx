@@ -112,6 +112,8 @@ function Form() {
     } catch {
       return notify("error", "票價格式不正確");
     }
+    // ME Network 的付款金額必須是 0.00000001 MEC 的整數倍，否則每一筆購票都會被拒絕
+    if (chainZones.some((z) => z.price % 10n ** 10n)) return notify("error", "票價最多到小數第 8 位");
     if (!(p.maxPerPerson >= 1 && p.maxPerPerson <= 10)) return notify("error", "每人限購請填 1–10 張");
     // 合約只回「資料有誤」，這裡先把合約會擋的情況講清楚
     const chainT = chainNow();

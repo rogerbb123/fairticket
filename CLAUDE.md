@@ -18,6 +18,7 @@
 
 ## 網路參數（規格書 16.1）
 - ME Network 測試網 EVM RPC `http://118.175.0.249:8545`、chain ID `400`（只有 http，瀏覽器一律走 `pass-service` 的 `/v1/rpc`）
+- **付款金額的最小單位是 10^10 wei（0.00000001 MEC）**：交易附帶的金額不是它的整數倍，節點直接拒絕（`tx value … is not divisible by 10000000000`，2026-11-15 實測）；合約內部轉出的金額不受限（以估算驗證）。前端的票價與轉讓價格輸入已檢查，腳本送錢前要先進位。本機鏈沒有這個限制，測不出來
 - 合約：Solidity 0.8.24、evmVersion `paris`、OpenZeppelin **5.0.2**（5.1 以上用到 `mcopy`，與 paris 不相容）
 
 ## 不能破壞的約定

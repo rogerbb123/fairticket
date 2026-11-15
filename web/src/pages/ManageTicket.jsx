@@ -72,6 +72,7 @@ function Content() {
     } catch {
       return notify("error", "金額格式不正確");
     }
+    if (wei % 10n ** 10n) return notify("error", "金額最多到小數第 8 位"); // ME Network 付款金額的最小單位
     if (wei > face) return notify("error", `轉讓價格不能高於原價 ${mec(face)}`);
     await act(KIND.offer, { a: tokenId, to: friend, c: wei }, (c) => c.offerToFriend(tokenId, friend, wei), { pending: "送出轉讓中…", success: "已送出，把轉讓連結傳給朋友" });
   }

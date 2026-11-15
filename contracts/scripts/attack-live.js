@@ -62,11 +62,13 @@ async function main() {
     const feeData = await provider.getFeeData();
     const gasPrice = feeData.maxFeePerGas || feeData.gasPrice;
     if (!gasPrice || gasPrice <= 0n) throw Error();
-    const reserve = gasPrice * 1200000n;
+    // ME 測試網的轉帳金額必須是 10^10 wei（鏈上最小單位 0.00000001 MEC）的整數倍，否則節點直接拒絕；本機鏈沒有這個限制，但一律照做
+    const UNIT = 10n ** 10n, up = v => (v + UNIT - 1n) / UNIT * UNIT, down = v => v / UNIT * UNIT;
+    const reserve = up(gasPrice * 1200000n);
     // AI 的「剛好票價」容許範圍是絕對金額（0.002），票價要維持在模型校準的 0.01 附近；
     // 為了省測試幣，只把「遠超過票價」的部分壓成百分之一（對判斷沒有影響：都不是剛好票價）。
     const band = price * 2n;
-    const scaled = v => { const x = scale(v, price, sc.event.priceWei); return x <= band ? x : band + (x - band) / 100n; };
+    const scaled = v => { const x = scale(v, price, sc.event.priceWei); return up(x <= band ? x : band + (x - band) / 100n); };
     const wallet = id => new ethers.Wallet(ethers.id(`${state.seed}:${id}`), provider);
     const allIds = [...new Set([...sc.funders.map(f => f.id), ...actors.map(a => a.id), ...actors.filter(a => a.transfer).map(a => `buyer:${a.id}`), 'collector'])];
     // 即使後續讀鏈上狀態會跳過領票等操作，仍先補齊所有收據與費用。
@@ -84,7 +86,7 @@ async function main() {
       if (visited.has(id)) throw Error(); visited.add(id);
       const children = sc.funders.filter(f => f.fundedBy === id);
       const outgoing = actors.flatMap(a => a.fundings).filter(f => f.funder === id);
-      const need = children.reduce((n, c) => n + budget(c.id, new Set(visited)), 0n) + outgoing.reduce((n, f) => n + scaled(f.wei), 0n) + gasPrice * 21000n * BigInt(children.length + outgoing.length + 2);
+      const need = children.reduce((n, c) => n + budget(c.id, new Set(visited)), 0n) + outgoing.reduce((n, f) => n + scaled(f.wei), 0n) + (gasPrice * 21000n + UNIT) * BigInt(children.length + outgoing.length + 2);
       return budgets[id] = need > scaled(funders[id].balanceWei) ? need : scaled(funders[id].balanceWei);
     }
     sc.funders.filter(f => !f.fundedBy).forEach(f => budget(f.id));
@@ -138,7 +140,7 @@ async function main() {
       return receipt;
     }
     const call = (id, signer, method, args) => transaction(id, signer, () => ft.connect(signer)[method].populateTransaction(...args));
-    const transfer = (id, from, to, value) => transaction(id, from, async () => ({ to, value }));
+    const transfer = (id, from, to, value) => transaction(id, from, async () => ({ to, value: up(value) }));
     const parsed = (rc, name) => rc.logs.map(l => { try { return ft.interface.parseLog(l); } catch { return null; } }).filter(l => l?.name === name);
     const logs = async name => {
       const result = [], end = await provider.getBlockNumber();
@@ -276,7 +278,7 @@ async function main() {
           await call(`accept:${a.id}`, buyer, 'acceptFriendOffer', [token, p.nullifier, p.expiry, p.sig]);
         } else {
           if (await ft.credits(w.address) > 0n) await call(`sweep-withdraw:${a.id}`, w, 'withdraw', []);
-          const balance = await provider.getBalance(w.address), wanted = scaled(a.sweep.wei), available = balance - reserve / 4n;
+          const balance = await provider.getBalance(w.address), wanted = scaled(a.sweep.wei), available = down(balance - reserve / 4n);
           if (available > 0n) await transfer(`sweep:${a.id}`, w, wallet('collector').address, wanted < available ? wanted : available);
         }
         await enqueueAcquired();
@@ -312,7 +314,7 @@ async function main() {
         await call(`withdraw:${id}`, w, 'withdraw', []);
       }
       const b = await provider.getBalance(w.address), fees = await provider.getFeeData(), fee = fees.gasPrice || fees.maxFeePerGas;
-      const value = b - fee * 21000n;
+      const value = down(b - fee * 21000n);
       if (value > 0n) await transaction(`refund:${id}`, w, async () => ({ to: sourceAddress, value, gasLimit: 21000n, gasPrice: fee, type: 0 }));
     }
     state.refunded = true; state.complete = env.ATTACK_REFUND_ONLY === '1' || !!state.reported; save();
@@ -322,7 +324,9 @@ async function main() {
   } finally { fs.unlinkSync(lock); }
 }
 main().catch((e) => {
-  console.error(`攻擊重播失敗：${stage}。可接續或使用 ATTACK_REFUND_ONLY=1 回收。`);
+  // 錯誤代碼不含交易內容，測試網上也印，否則無從判斷原因；數字代碼是節點回的 JSON-RPC 錯誤，附上節點訊息的開頭
+  const why = typeof e?.code === 'string' ? `（${e.code}）` : typeof e?.code === 'number' ? `（節點錯誤 ${e.code}：${String(e.message).slice(0, 160)}）` : '';
+  console.error(`攻擊重播失敗：${stage}${why}。可接續或使用 ATTACK_REFUND_ONLY=1 回收。`);
   // 原始例外可能含完整交易或簽章：只在本機鏈排練時、明確要求才印
   if (process.env.ATTACK_DEBUG === '1' && hre.network.name === 'localhost') console.error(e);
   process.exitCode = 1;
