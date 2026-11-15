@@ -73,7 +73,7 @@ npm run dev:phone   # 同上，但網頁改用 HTTPS，手機才能開相機掃�
 ## 測試
 
 ```bash
-npm test                      # 合約 104 項＋身分驗證服務 26 項＋AI 32 項
+npm test                      # 合約 147 項＋身分驗證服務 48 項＋AI 145 項（2026-11-15）
 npm run e2e                   # 端對端 22 項（需先 npm run dev；會改變 demo 狀態，重跑 dev 即可重置）
 npm run rush                  # 搶票模擬（需先 npm run dev）：腳本與真人的中選率比較
 npm run verify-draw -- 2      # LT-8：用鏈上公開資料重算活動 #2 的抽選

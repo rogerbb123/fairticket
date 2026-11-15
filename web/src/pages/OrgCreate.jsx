@@ -52,7 +52,8 @@ function Form() {
   const nav = useNavigate();
   const now = useMemo(() => chainNow(), [chainNow]);
   const timeDefaults = (t) => ({
-    regStart: toInput(t), regEnd: toInput(t + 86400), // 抽選：建立後立即開放登記 revealDeadline: toInput(t + 86400 + 3600), startTime: toInput(t + 8 * 86400),
+    // 抽選：建立後立即開放登記
+    regStart: toInput(t), regEnd: toInput(t + 86400), revealDeadline: toInput(t + 86400 + 3600), startTime: toInput(t + 8 * 86400),
     saleStart: toInput(t + 600), saleEnd: toInput(t + 3 * 86400), batchStartTime: toInput(t + 8 * 86400),
   });
   const [mode, setMode] = useState("lottery");
