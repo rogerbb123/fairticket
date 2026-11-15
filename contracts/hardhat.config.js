@@ -1,5 +1,12 @@
 require("@nomicfoundation/hardhat-toolbox");
-if (process.env.FT_SKIP_DOTENV !== "1") require("dotenv").config({ path: require("path").join(__dirname, "..", ".env") });
+if (process.env.FT_SKIP_DOTENV !== "1") {
+  // 有 .env.<網路> 就先讀（先讀到的優先）：兩個測試網模式各自的簽章金鑰與鹽值放各自的檔案，不會部署錯
+  const root = require("path").join(__dirname, "..");
+  const i = process.argv.indexOf("--network");
+  const net = process.env.HARDHAT_NETWORK || (i > 0 && process.argv[i + 1]);
+  if (net) require("dotenv").config({ path: require("path").join(root, `.env.${net}`), quiet: true });
+  require("dotenv").config({ path: require("path").join(root, ".env") });
+}
 
 const { ME_EVM_RPC_URL, ME_EVM_CHAIN_ID, DEPLOYER_KEY } = process.env;
 

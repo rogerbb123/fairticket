@@ -1,8 +1,13 @@
 const fs = require("fs");
 const path = require("path");
-require("dotenv").config({ path: path.join(__dirname, "..", "..", ".env"), quiet: true });
+const dotenv = require("dotenv");
 
 const ROOT = path.join(__dirname, "..", "..");
+// 有 .env.<FT_NETWORK> 就先讀（先讀到的優先）：真實模式與體驗模式各自的簽章金鑰與鹽值放各自的檔案
+const base = path.join(ROOT, ".env");
+const net = process.env.FT_NETWORK || (fs.existsSync(base) ? dotenv.parse(fs.readFileSync(base)).FT_NETWORK : "");
+if (net) dotenv.config({ path: path.join(ROOT, `.env.${net}`), quiet: true });
+dotenv.config({ path: base, quiet: true });
 const DEPLOY_DIR = process.env.DEPLOY_DIR || path.join(ROOT, "deployments");
 const NETWORK = process.env.FT_NETWORK || "localhost";
 

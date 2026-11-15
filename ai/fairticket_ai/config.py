@@ -2,13 +2,17 @@ import json
 import os
 from pathlib import Path
 
-from dotenv import load_dotenv
+from dotenv import dotenv_values, load_dotenv
 
 ROOT = Path(__file__).resolve().parents[2]
 AI_DIR = ROOT / "ai"
 DATA_DIR = AI_DIR / "data"
 DEPLOY_DIR = ROOT / "deployments"
 
+# 有 .env.<FT_NETWORK> 就先讀（先讀到的優先）：真實模式與體驗模式各自的設定放各自的檔案
+_net = os.getenv("FT_NETWORK") or dotenv_values(ROOT / ".env").get("FT_NETWORK")
+if _net:
+    load_dotenv(ROOT / f".env.{_net}")
 load_dotenv(ROOT / ".env")
 
 NETWORK = os.getenv("FT_NETWORK", "localhost")

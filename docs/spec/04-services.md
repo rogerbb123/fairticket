@@ -69,7 +69,7 @@
 | 變數 | 說明 |
 | --- | --- |
 | `FT_NETWORK` | `localhost`／`metestnet`／`metestnetdemo`，決定讀哪個 `deployments/<network>.json` |
-| `PASS_SIGNER_KEY`、`SECRET_SALT` | 信任根。測試網必須重新產生；鹽值上線後不可更換 |
+| `PASS_SIGNER_KEY`、`SECRET_SALT` | 信任根。測試網必須重新產生；鹽值上線後不可更換。真實與體驗模式各一組，放在 `.env.<FT_NETWORK>`（先於 `.env` 讀取） |
 | `IDENTITY_MODE`、`MOCK_DEFAULT_KYC`、`ME_HUB_REST_URL`、`ME_KYC_MIN_LEVEL` | 身分來源 |
 | `KEEPER_KEY`、`KEEPER`、`RELAY` | 平台錢包；`off` 可分別關閉自動結算與代付 |
 | `PASS_HOST`、`PASS_SERVICE_PORT`、`CORS_ORIGINS` | 預設只聽 127.0.0.1 |

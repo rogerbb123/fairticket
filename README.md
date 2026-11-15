@@ -172,7 +172,7 @@ AI 服務啟動後會在背景同步鏈上事件與資金轉帳（快取在 `ai/
 ME 測試網實測（2026-11）：約 4.9 秒一個區塊、`eth_getLogs` 一次最多 10,000 個區塊、只有 http。前端與 AI 都已改成分段查詢。
 
 0. 測試 MEC：官方水龍頭 <https://www.mec.me/zh-TW/faucet>（選 Hub，每個地址每天 2 MEC）。ME 用 Ethermint 金鑰，`me1…` 和 `0x…` 是同一個帳戶的兩種寫法，Hub 上領到的錢在 EVM 也能用；1 MEC = 10^18 wei。
-1. 在 `.env` 設定 `DEPLOYER_KEY`，並**重新產生** `PASS_SIGNER_KEY` 與 `SECRET_SALT`（本機那組不要沿用），再設定 `FT_NETWORK=metestnet`、`IDENTITY_MODE=mehub`。ME Pass 不能匯出私鑰、只有助記詞時，推導路徑是 `m/44'/118'/0'/0/0`（不是 MetaMask 的 60），地址用 EVM 算法。`npm run dev` 一律用本機鏈、模擬身分與 Hardhat 帳號 #19 當 keeper，不受這些設定影響。
+1. 在 `.env` 設定 `DEPLOYER_KEY`。每個測試網模式另建一個設定檔 `.env.metestnet`（真實）與 `.env.metestnetdemo`（體驗），各放**重新產生**的 `PASS_SIGNER_KEY`、`SECRET_SALT`（本機那組不要沿用，兩個模式也不要共用）以及該模式的 `FT_NETWORK`、`IDENTITY_MODE`。部署腳本依 `--network`、服務依 `FT_NETWORK` 先讀對應的檔案再讀 `.env`，同名變數以該模式的檔案為準；這些檔案同樣不進版本控制。ME Pass 不能匯出私鑰、只有助記詞時，推導路徑是 `m/44'/118'/0'/0/0`（不是 MetaMask 的 60），地址用 EVM 算法。`npm run dev` 一律用本機鏈、模擬身分與 Hardhat 帳號 #19 當 keeper，不受這些設定影響。
 2. 確認自己的 ME ID：`npm run check-meid -- <0x 或 me1 地址>`，看到「達到登記門檻」才能取得通行證。先當 ETH 子帳戶查，查不到再當 ME ID 主帳戶查（ME Pass 的 ME ID 可能直接綁在這個地址上）。
 3. `npm --prefix contracts run deploy:testnet`，然後到[區塊瀏覽器](https://www.explorer-testnet.me/)確認。
 4. 把 `pass-service` 和 `ai` 部署到 Render 或 Railway（需 HTTPS），`LLM_BACKEND` 改成 `api` 或 `template`；前端的 `VITE_PASS_SERVICE_URL`、`VITE_AI_SERVICE_URL` 指向它們。

@@ -46,13 +46,16 @@ async function checkTestnet({ network = 'metestnet', deployment: d, provider, fe
   if (env.AI_URL) await check('AI 鏈上同步', async () => !!(await json(fetchImpl, `${env.AI_URL}/v1/health`)).chainSync);
   return failures;
 }
-function loadEnvironment() {
-  if (process.env.FT_SKIP_DOTENV !== '1') require('../pass-service/node_modules/dotenv').config({ path: path.join(ROOT, '.env'), quiet: true });
+function loadEnvironment(network) {
+  if (process.env.FT_SKIP_DOTENV === '1') return;
+  const dotenv = require('../pass-service/node_modules/dotenv');
+  if (network) dotenv.config({ path: path.join(ROOT, `.env.${network}`), quiet: true }); // 該模式自己的設定優先
+  dotenv.config({ path: path.join(ROOT, '.env'), quiet: true });
 }
 if (require.main === module) (async () => {
-  loadEnvironment();
   const network = process.argv[2] || 'metestnet';
   if (!['metestnet', 'metestnetdemo'].includes(network)) throw Error();
+  loadEnvironment(network);
   let deployment, artifact;
   try { deployment = JSON.parse(fs.readFileSync(path.join(ROOT, 'deployments', `${network}.json`))); } catch { /* 交由檢查回報 */ }
   try { artifact = JSON.parse(fs.readFileSync(path.join(ROOT, 'contracts/artifacts/contracts/FairTicket.sol/FairTicket.json'))); } catch { /* 編譯提示 */ }
