@@ -124,8 +124,8 @@ function Content() {
 
           <div className="card">
             <h2>資金關係圖</h2>
-            <p className="hint">每個框是一個群組，由左到右是「錢從哪來 → 誰登記 → 錢回到哪」。圓點是登記者（數字＝風險分數），圓形錢包是資金來源或回收錢包；箭頭上的光點是錢的流向。交易所等大型熱錢包不畫入。</p>
-            <RiskGraph graph={risk.graph} selected={selected} onSelect={setSelected} />
+            <p className="hint">每個框是一個群組，由左到右是完整的金流：上游金主 → 資金來源 → 登記者 → 買家 → 回收錢包。圓點是登記者（數字＝風險分數，右上角的小方塊表示有拿到票），錢包圖示是金主或回收錢包；箭頭上的光點是錢的流向。交易所人人都用，不算關係，只用灰線標示錢從那裡來。圖下方的「路徑說明」把同一個群組照順序寫成文字。</p>
+            <RiskGraph graph={risk.graph} accounts={accounts} selected={selected} onSelect={setSelected} />
           </div>
 
           <div className="card">

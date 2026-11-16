@@ -92,3 +92,18 @@ def test_slow_ring_reaches_review_list(mode):
     assert (ring["risk_score"] >= MEDIUM).mean() >= 0.9
     assert (ring["layered_funding"] >= 3).mean() >= 0.9
     assert (s.loc[~s["truth"], "layered_funding"] == 0).all()
+
+
+def test_graph_shows_full_path():
+    """後台關係圖的資料要畫得出完整金流：邊有時間、交易所入金看得到來源、單獨把票轉出的帳號也在圖上（AI-3）"""
+    from fairticket_ai.pipeline import run
+
+    _, graph = run(replay(generate_redteam("sweep_ring", seed=42), seed=7), use_llm=False)
+    assert all(e["firstAt"] is not None for e in graph["edges"] if e["kind"] in ("funding", "sweep"))
+    assert any(e["kind"] == "sweep" for e in graph["edges"])
+    assert sum(1 for n in graph["nodes"] if n.get("exchange")) >= 9  # 人頭都從交易所入金
+
+    _, graph = run(replay(generate_redteam("offchain_mules", seed=42), seed=7), use_llm=False)
+    solo = {n["id"] for n in graph["nodes"] if n["clusterId"] == -1}
+    gave = [e for e in graph["edges"] if e["kind"] == "transfer" and e["source"] in solo]
+    assert gave and all(e["target"] in solo for e in gave)

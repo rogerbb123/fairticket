@@ -521,12 +521,15 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 800; letter-spacing:
 .rg-edge.funding { stroke: color-mix(in srgb, var(--ok) 70%, transparent); }
 .rg-edge.sweep { stroke: color-mix(in srgb, var(--pink) 75%, transparent); }
 .rg-edge.transfer { stroke: color-mix(in srgb, var(--brand) 70%, transparent); }
+.rg-edge.exchange { stroke: color-mix(in srgb, var(--muted) 70%, transparent); stroke-width: 1.3; }
 .rg-edge.same_amount { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; opacity: .6; }
 .rg-arrow.funding { fill: var(--ok); }
+.rg-arrow.exchange { fill: var(--muted); }
 .rg-arrow.sweep { fill: var(--pink); }
 .rg-arrow.transfer { fill: var(--brand); }
 .rg-dot { pointer-events: none; }
 .rg-dot.funding { fill: var(--ok); }
+.rg-dot.exchange { fill: var(--muted); }
 .rg-dot.sweep { fill: var(--pink); }
 .rg-dot.transfer { fill: var(--brand); }
 .rg-elabel { font-size: 8.5px; font-weight: 600; fill: var(--text); paint-order: stroke; stroke: var(--surface); stroke-width: 3px; pointer-events: none; }
@@ -539,8 +542,14 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 800; letter-spacing:
 .rg-node.sel .rg-reg { stroke: var(--text-strong); stroke-width: 2.5; }
 .rg-score { font-size: 9px; font-weight: 800; fill: #fff; pointer-events: none; font-variant-numeric: tabular-nums; }
 .rg-funder { fill: var(--surface); stroke: var(--text); stroke-width: 1.6; }
-.rg-funder.c0 { stroke: var(--brand); }
-.rg-funder.c3 { stroke: var(--pink); fill: var(--pink-soft); }
+.rg-funder.upstream { stroke: var(--brand); stroke-width: 2.2; }
+.rg-funder.personal { stroke: var(--muted); stroke-dasharray: 2 2; }
+.rg-funder.exchange { stroke: var(--muted); fill: var(--surface-2); }
+.rg-funder.buyer { stroke: var(--brand); fill: var(--brand-soft); }
+.rg-funder.collector { stroke: var(--pink); fill: var(--pink-soft); }
+.rg-tix { stroke: var(--surface); stroke-width: 1; pointer-events: none; }
+.rg-tix.held { fill: var(--text); }
+.rg-tix.gone { fill: var(--surface); stroke: var(--text); stroke-dasharray: 1.5 1.5; }
 .rg-wallet { fill: none; stroke: var(--text); stroke-width: 1.3; stroke-linejoin: round; pointer-events: none; }
 .rg-io { font-size: 8.5px; font-weight: 700; fill: var(--text); pointer-events: none; }
 .rg-addr { font-size: 8px; fill: var(--muted); font-family: ui-monospace, monospace; pointer-events: none; }
@@ -561,7 +570,22 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 800; letter-spacing:
 .rg-legend .dot.low { background: var(--muted); }
 .rg-legend .sq { width: 11px; height: 11px; border-radius: 50%; border: 1.6px solid var(--text); }
 .rg-legend .ln { width: 18px; height: 0; border-top: 2px solid var(--ok); }
+.rg-legend .ln.exchange { border-color: var(--muted); }
 .rg-legend .ln.sweep { border-color: var(--pink); }
+.rg-legend .tix { width: 11px; height: 8px; border-radius: 2px; background: var(--text); }
+.rg-legend .tix.gone { background: none; border: 1.3px dashed var(--text); }
+.rg-toggle { display: inline-flex; align-items: center; gap: 5px; margin: 0; font: inherit; font-weight: 400; color: inherit; cursor: pointer; white-space: nowrap; }
+.rg-toggle input { width: auto; margin: 0; }
+.rg-story { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.rg-story-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 8px; }
+.rg-story ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; counter-reset: rg; }
+.rg-story li { display: grid; grid-template-columns: 5.6em 1fr; gap: 10px; align-items: start; counter-increment: rg; font-size: 0.88rem; line-height: 1.55; }
+.rg-story li > b { color: var(--text-strong); white-space: nowrap; }
+.rg-story li > b::before { content: counter(rg); display: inline-grid; place-items: center; width: 1.45em; height: 1.45em; margin-right: 6px; border-radius: 50%; background: var(--surface-2); font-size: 0.78em; font-variant-numeric: tabular-nums; }
+.rg-story li p { margin: 0; }
+.rg-story li p + p { margin-top: 2px; }
+.rg-story time { color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rg-why { margin: 10px 0 0; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 0.85rem; color: var(--muted); }
 .rg-legend .ln.transfer { border-color: var(--brand); }
 .rg-legend .ln.dash { border-top: 1.5px dashed var(--muted); }
 
