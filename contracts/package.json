@@ -13,7 +13,8 @@
     "rush": "hardhat run scripts/rush-sim.js --network localhost",
     "attack": "hardhat run scripts/scalper-attack.js --network localhost",
     "attack:testnet": "hardhat run scripts/attack-live.js --network metestnetdemo",
-    "attack:live-local": "hardhat run scripts/attack-live.js --network localhost"
+    "attack:live-local": "hardhat run scripts/attack-live.js --network localhost",
+    "seed:testnet-demo": "hardhat run scripts/seed-testnet-demo.js --network metestnetdemo"
   },
   "keywords": [],
   "author": "",

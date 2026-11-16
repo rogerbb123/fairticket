@@ -71,8 +71,12 @@ async function main() {
   const chainNow = async () => (await provider.getBlock("latest")).timestamp;
 
   await check("服務健康檢查", async () => {
-    const h = await http(PASS, "/v1/health");
-    const a = await http(AI, "/v1/health");
+    // npm run dev 印出「已啟動」時 AI 服務可能還在載入，最多等 30 秒
+    let h, a;
+    for (let i = 0; ; i++) {
+      try { h = await http(PASS, "/v1/health"); a = await http(AI, "/v1/health"); break; }
+      catch (e) { if (i >= 30) throw e; await new Promise((r) => setTimeout(r, 1000)); }
+    }
     assert(h.body.ok && a.body.ok, "服務未啟動");
     return `身分模式 ${h.body.identityMode}、儲存 ${h.body.store}、中文說明 ${a.body.llmBackend || (a.body.llm ? "api" : "template")}`;
   });

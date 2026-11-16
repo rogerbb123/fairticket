@@ -112,7 +112,7 @@ node scripts/run-py.js -m fairticket_ai.posts --eval 1        # AI-6：10 則假
 | [docs/spec/04-services.md](docs/spec/04-services.md) | 身分驗證服務、AI 服務、資料庫 |
 | [docs/spec/05-web.md](docs/spec/05-web.md) | 前端路由、帳號、文案規則 |
 | [docs/spec/06-testing.md](docs/spec/06-testing.md) | 測試層級、需求追溯、紅隊清單 |
-| [docs/spec/07-changes.md](docs/spec/07-changes.md) | 已定案、尚未實作的變更規格（做完會併回 01–06） |
+| [docs/spec/07-changes.md](docs/spec/07-changes.md) | 2026-11-12 已全部實作的變更 C-1～C-22 紀錄（決策理由與測試案例；現況以 01–06 為準） |
 | [docs/plan.md](docs/plan.md) | 到 12/6 的時程、決策結論、工作包與分工 |
 | [docs/review-2026-11-11.md](docs/review-2026-11-11.md) | 審查報告（已知問題與處理狀態） |
 | [docs/presentation.md](docs/presentation.md) | Demo Day、demo 影片與評審問答 |
@@ -190,6 +190,7 @@ ME 測試網實測（2026-11）：約 4.9 秒一個區塊、`eth_getLogs` 一次
 
 - pass-service 與 ai 各部署兩份（真實、體驗），雲端平台上設 `PASS_HOST=0.0.0.0`；前端設 `VITE_PASS_SERVICE_URL`／`VITE_AI_SERVICE_URL`（真實）與 `VITE_DEMO_PASS_SERVICE_URL`／`VITE_DEMO_AI_SERVICE_URL`（體驗），用 `npm --prefix web run build` 產生靜態檔上傳。
 - 體驗模式的 keeper 錢包（`KEEPER_KEY`）負責發測試幣、代付手續費、紅隊演練，需要定期到水龍頭補 MEC。
+- **體驗模式的示範活動**：`npm --prefix contracts run seed:testnet-demo` 照真實時間建立一場抽選與一場分批搶購（登記到 2026-12-26），活動資訊寫進 `deployments/events-meta.metestnetdemo.json`（服務啟動時載入）；抽選種子存在 `deployments/seed-event-<編號>.metestnetdemo.json`，不可提交或分享。已經建立過就不會重複建立。
 - **證明後台真的在跑**：上方「幕後」頁即時列出合約事件與服務狀態，每筆交易都連到區塊瀏覽器；AI 頁的「紅隊演練」會現場建立 1 個金主＋數個人頭錢包並登記，重新分析後關係圖多出一個紅框（本機實測 10/10 判為高風險、其他帳號 0 誤判）。
 
 ## 與規格書不同的設計決定
