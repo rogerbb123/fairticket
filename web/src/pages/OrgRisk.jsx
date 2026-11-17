@@ -293,18 +293,30 @@ function RiskGroup({ g, selected, onSelect, ticketOf, canRevoke, reason, setReas
   );
 }
 
+// 紅隊演練的攻擊手法（與 ai/fairticket_ai/redteam.py 的 PROFILES 相同；後端 /v1/demo/sybils 依此建立資金路徑）
+const TACTICS = [
+  { key: "baseline", label: "共同金主", desc: "1 個金主把「剛好票價」轉給每個人頭，人頭幾乎同時登記。最典型的人頭集團。" },
+  { key: "slow_ring", label: "分層注資", desc: "金主先把錢分給 3 個中間錢包，再由中間錢包轉給人頭，金額不固定，想把金主藏在第二層。" },
+  { key: "exchange_noise", label: "交易所入金", desc: "每個人頭各自從交易所（這裡是平台錢包）入金、金額不固定，彼此沒有共同金主；中籤後立刻把票釋出。" },
+  { key: "sweep_ring", label: "資金回收", desc: "同「交易所入金」，但登記完每個人頭把剩下的錢轉回同一個回收錢包（真實黃牛多在活動後做，這裡當場做）。" },
+  { key: "offchain_mules", label: "租真人＋0 元轉票", desc: "像找真人當人頭：各自入金、沒有共同金主；中籤後以 0 元指定轉讓給買家，錢在鏈下收。" },
+  { key: "entry_key_sale", label: "賣入場金鑰", desc: "同上，但不轉票，而是把手機的入場金鑰交給買家。鏈上看起來跟一般粉絲完全一樣，用來展示 AI 的盲點。" },
+];
+
 // 紅隊演練：證明 AI 不是寫死的畫面——現場製造一個新的人頭集團，再重新分析，看 AI 能不能抓到
 function SybilDrill({ eventId, ev, signer, notify, txLink, disabled, onDone }) {
   const [n, setN] = useState(10);
+  const [tactic, setTactic] = useState("baseline");
   const [busy, setBusy] = useState(false);
   const [last, setLast] = useState(null);
   const ready = ev.status === "Registering" && ev.mode !== "batch";
+  const t = TACTICS.find((x) => x.key === tactic);
   async function run() {
     setBusy(true);
-    notify("pending", `紅隊演練：建立 1 個金主與 ${n} 個人頭錢包，轉帳並登記中…`, 0);
+    notify("pending", `紅隊演練（${t.label}）：建立 ${n} 個人頭錢包，轉帳並登記中…`, 0);
     try {
-      const r = await runSybilDrill(signer, eventId, n);
-      setLast(r);
+      const r = await runSybilDrill(signer, eventId, n, tactic);
+      setLast({ ...r, label: t.label });
       notify("success", `${r.wallets.length} 個人頭已登記成功（合約擋不下來），AI 重新分析中…`, 5000);
       await onDone();
     } catch (e) {
@@ -317,25 +329,32 @@ function SybilDrill({ eventId, ev, signer, notify, txLink, disabled, onDone }) {
     <div className="card drill">
       <h2>紅隊演練：現場製造人頭集團</h2>
       <p className="hint" style={{ marginTop: 0 }}>
-        按下後系統當場建立 1 個金主錢包和數個人頭錢包：金主把「剛好票價」轉給每個人頭，人頭們幾乎同時登記。
-        每個人頭都是不同的模擬 ME ID（等同向真人租身分），合約的「一人一票」擋不下來——接著看 AI 能不能只從資金關係把他們抓出來。
-        開獎後，中籤的人頭會自動領票（像真的黃牛一樣），你就可以在這裡取消他們的票。
+        按下後系統當場用真的交易建立一批人頭錢包並登記。每個人頭都是不同的模擬 ME ID（等同向真人租身分），
+        合約的「一人一票」擋不下來，接著看 AI 能不能只從鏈上的資金關係把他們抓出來。開獎後中籤的人頭會自動領票，你就可以在這裡取消他們的票。
+        現場無法快轉時間，「提早幾天養錢包、分散登記時間」要用指令版重播（<code>npm run attack</code>）。
       </p>
       {ready ? (
-        <div className="row">
-          <select value={n} onChange={(e) => setN(Number(e.target.value))} aria-label="人頭數量" style={{ width: "auto" }}>
-            {[5, 10, 15].map((x) => <option key={x} value={x}>{x} 個人頭</option>)}
-          </select>
-          <button className="btn danger" disabled={busy || disabled} onClick={run}>{busy ? "演練中…（約 10–60 秒）" : "開始演練"}</button>
-        </div>
+        <>
+          <p className="small" style={{ marginTop: 0 }}><b>{t.label}：</b>{t.desc}</p>
+          <div className="row">
+            <select value={tactic} onChange={(e) => setTactic(e.target.value)} aria-label="攻擊手法" style={{ width: "auto" }}>
+              {TACTICS.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
+            </select>
+            <select value={n} onChange={(e) => setN(Number(e.target.value))} aria-label="人頭數量" style={{ width: "auto" }}>
+              {[5, 10, 15].map((x) => <option key={x} value={x}>{x} 個人頭</option>)}
+            </select>
+            <button className="btn danger" disabled={busy || disabled} onClick={run}>{busy ? "演練中…（約 10–60 秒）" : "開始演練"}</button>
+          </div>
+        </>
       ) : (
         <p className="notice small" style={{ margin: 0 }}>需要「登記中」的單一票區抽選活動。本機 demo 請到活動 #2；體驗模式可以自己建一場抽選活動。</p>
       )}
       {last && (
         <p className="small" style={{ marginBottom: 0 }}>
-          上次演練：金主 <code>{short(last.funder)}</code> → {last.wallets.length} 個人頭
+          上次演練（{last.label}）：{last.funder ? <>金主 <code>{short(last.funder)}</code> → </> : "各自入金 → "}{last.wallets.length} 個人頭
+          {last.collector && <>，回收到 <code>{short(last.collector)}</code></>}
           {txLink(last.txs[0]) && <> · <a href={txLink(last.txs[0])} target="_blank" rel="noreferrer">看其中一筆登記交易 ↗</a></>}
-          。往下看關係圖，應該多出一個紅色框。
+          。往下看關係圖，看 AI 有沒有把他們框起來。
         </p>
       )}
     </div>

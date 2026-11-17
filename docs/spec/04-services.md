@@ -46,7 +46,7 @@
 | `POST /v1/appeals/:eventId/:tokenId/reply` | 主辦方簽章 | body `{reply, wallet}`：回覆指定錢包的申訴（≤ 500 字），之後不可再改申訴。沒帶 `wallet` 時，這張票只有一筆申訴就回覆那一筆，超過一筆回 `BAD_REQUEST` |
 | `POST /v1/gate/:eventId/session` | 驗票人員簽章 | 備份待補送清單 `{deviceId, pending:[{tokenId, scannedAt}]}`（≤ 2000 筆） |
 | `POST /v1/demo/faucet` | —（僅體驗模式） | 餘額不到一半才發；每地址 10 分鐘 1 次、每 IP 每小時 10 次、全站每天 300 次。平台錢包低於保留額度時視同關閉（`METHOD_NOT_ALLOWED`），紅隊演練同樣 |
-| `POST /v1/demo/sybils/:eventId` | 主辦方簽章（僅體驗模式） | 現場建立 1 個金主＋3–15 個人頭登記；開獎後自動領票 |
+| `POST /v1/demo/sybils/:eventId` | 主辦方簽章（僅體驗模式） | `{ count, tactic }`：現場建立 3–15 個人頭登記，`tactic` 同 `redteam.py` 的六種手法（預設 `baseline`）。資金路徑：`baseline` 平台→金主→人頭（剛好票價）；`slow_ring` 平台→金主→3 個中間錢包→人頭（金額不固定）；其他手法由平台錢包（視為交易所）直接入金、金額不固定；`sweep_ring` 登記後把餘額轉回同一個回收錢包。開獎後中籤者自動領票，`exchange_noise`／`sweep_ring` 隨即釋出、`offchain_mules` 以 0 元指定轉讓給新錢包 |
 | `POST /v1/dev/time-travel`、`/v1/dev/mine` | —（僅 31337） | 本機鏈快轉與出塊 |
 
 錯誤碼：`BAD_REQUEST 400`、`AUTH_INVALID 401`、`NO_ME_ID 403`、`KYC_INCOMPLETE 403`、`NOT_ACCESSIBLE 403`、`NOT_ORGANIZER 403`、`NOT_GATE 403`、`NOT_REVOKED 403`、`METHOD_NOT_ALLOWED 403`、`EVENT_NOT_FOUND 404`、`APPEAL_NOT_FOUND 404`、`APPEAL_CLOSED 409`、`RATE_LIMITED 429`、`RELAY_REJECTED 400`、`CHAIN_UNAVAILABLE 502`、`RELAY_DISABLED 503`。

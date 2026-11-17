@@ -37,13 +37,13 @@ export const getHealth = () => request(PASS_URL, "/v1/health");
 export const getAiHealth = () => request(AI_URL, "/v1/health");
 export const requestFaucet = (address) => request(PASS_URL, "/v1/demo/faucet", { method: "POST", body: { address } });
 /** 紅隊演練：現場建立一個金主＋count 個人頭錢包並登記（只在體驗模式／本機開放） */
-export async function runSybilDrill(signer, eventId, count) {
+export async function runSybilDrill(signer, eventId, count, tactic) {
   const ts = Math.floor(Date.now() / 1000);
   const sig = await signer.signMessage(`FairTicket 紅隊演練
 活動:${eventId}
 時間:${ts}`);
   return request(PASS_URL, `/v1/demo/sybils/${eventId}`, {
-    method: "POST", body: { count },
+    method: "POST", body: { count, tactic },
     headers: { "x-ft-address": await signer.getAddress(), "x-ft-timestamp": String(ts), "x-ft-signature": sig },
   });
 }
