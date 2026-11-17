@@ -320,7 +320,7 @@ async function main() {
     state.refunded = true; state.complete = env.ATTACK_REFUND_ONLY === '1' || !!state.reported; save();
     const actions = Object.values(state.actions).filter(a => a.fee != null);
     console.log(`交易總數 ${actions.length}；手續費 ${ethers.formatEther(actions.reduce((n, a) => n + BigInt(a.fee), BigInt(state.failedFees || 0)))} MEC；淨花費 ${ethers.formatEther(BigInt(state.initialBalance) - await provider.getBalance(sourceAddress))} MEC`);
-    if (state.eventId) console.log(`${env.WEB_URL || 'http://localhost:5173'}/o/risk/${state.eventId}`);
+    if (state.eventId) console.log(`${env.WEB_URL || 'http://localhost:5173'}/org/${state.eventId}/risk`);
   } finally { fs.unlinkSync(lock); }
 }
 main().catch((e) => {

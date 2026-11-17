@@ -210,7 +210,7 @@ async function main() {
   const result = await riskRequest("GET");
   const normalHigh = reportRisk(result, actors, acquired);
   if (transferTried) console.log(`人頭把票交給指定買家：嘗試 ${transferTried} 次，被合約擋下 ${transferBlocked} 次（本場每人可指定轉讓 ${transferLimit} 次）`);
-  console.log(`http://localhost:5173/o/risk/${eventId}`);
+  console.log(`http://localhost:5173/org/${eventId}/risk`);
   if (normalHigh) process.exitCode = 1;
 }
 
