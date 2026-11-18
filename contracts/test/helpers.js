@@ -48,8 +48,17 @@ async function deployFixture() {
     return log.args.eventId;
   }
 
+  /**
+   * 目前的鏈上時間。先出一個區塊再讀：loadFixture 還原快照後，time.latest() 是快照當時的時間，
+   * 但下一筆交易的區塊時間會加上這段期間經過的真實時間；測試跑得慢時（超過 10 秒）regStart 就已經過了。
+   */
+  async function chainNow() {
+    await mine();
+    return time.latest();
+  }
+
   async function createEvent(overrides = {}) {
-    const now = await time.latest();
+    const now = await chainNow();
     const params = {
       price: PRICE,
       supply: 3,
@@ -69,7 +78,7 @@ async function deployFixture() {
 
   /** 分批搶購活動：預設三個票區、每批 10 秒、開賣後 1 小時停售 */
   async function createBatch(overrides = {}) {
-    const now = await time.latest();
+    const now = await chainNow();
     const params = {
       mode: Mode.Batch,
       zones: [

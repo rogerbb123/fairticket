@@ -200,6 +200,8 @@ export function AppProvider({ children }) {
         refresh();
         return r;
       } catch (e) {
+        // C-13：平台暫停代付（保留額度不足）→ 改由自己的錢包送出
+        if (e.code === "RELAY_DISABLED") return send(direct, { pending, success });
         console.error(e);
         // 合約會拒絕的操作：服務回傳錯誤名稱，轉成白話訊息
         const name = e.code === "RELAY_REJECTED" ? e.detail : null;

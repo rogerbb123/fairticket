@@ -34,7 +34,7 @@ WORKERS = int(os.getenv("INDEXER_WORKERS", "4"))
 MAX_PREDEPLOY_BLOCKS = int(os.getenv("INDEXER_MAX_PREDEPLOY_BLOCKS", "60000"))  # 測試網約 3.4 天
 RPC_TIMEOUT = 30
 
-EVENT_NAMES = ["Registered", "QueueJoined", "Ordered", "TicketClaimed", "TicketMatched", "TicketReleased", "TicketTransferred", "CheckedIn"]
+EVENT_NAMES = ["Registered", "QueueJoined", "Ordered", "TicketClaimed", "TicketMatched", "TicketReleased", "TicketReclaimed", "TicketTransferred", "CheckedIn"]
 
 
 @lru_cache(maxsize=1)
@@ -182,7 +182,9 @@ def _decode_args(contract, name: str, raw: dict) -> dict:
 def _sync_logs(cache: ChainCache, contract, latest: int) -> int:
     topics = {}
     for name in EVENT_NAMES:
-        abi = next(e for e in contract.abi if e.get("type") == "event" and e["name"] == name)
+        abi = next((e for e in contract.abi if e.get("type") == "event" and e["name"] == name), None)
+        if abi is None:  # C-16：舊部署沒有取回事件。
+            continue
         sig = f"{name}({','.join(i['type'] for i in abi['inputs'])})"
         topics["0x" + Web3.keccak(text=sig).hex().removeprefix("0x")] = name
     new = 0
@@ -311,6 +313,24 @@ def start_background_sync(interval_sec: float = 15, budget: int = 5000, on_synce
     return th
 
 
+def effective_releases(logs: list[dict]) -> list[dict]:
+    """C-16：按區塊與 log 順序，只抵銷同票最近一次尚未配對的釋出。"""
+    releases = []
+    pending = {}
+    cancelled = set()
+    for lg in sorted(logs, key=lambda x: (x["block"], x["idx"])):
+        token = lg["args"].get("tokenId")
+        if lg["name"] == "TicketReleased":
+            pending[token] = len(releases)
+            releases.append(lg)
+        elif lg["name"] == "TicketReclaimed":
+            if token in pending:
+                cancelled.add(pending.pop(token))
+        elif lg["name"] in ("TicketMatched", "TicketClaimed", "TicketTransferred"):
+            pending.pop(token, None)
+    return [lg for i, lg in enumerate(releases) if i not in cancelled]
+
+
 def load_event_data(event_id: int) -> EventData:
     w3, _, _ = connect()
     params = get_event_params(event_id)
@@ -331,7 +351,7 @@ def load_event_data(event_id: int) -> EventData:
             for name, kind in (("Registered", "register"), ("QueueJoined", "join_queue"), ("Ordered", "order")) for lg, t in rows(name)]
     acq = [(lg["args"]["tokenId"], lg["args"]["nullifier"], lg["args"]["wallet"], t, "claim") for lg, t in rows("TicketClaimed")]
     acq += [(lg["args"]["tokenId"], lg["args"]["nullifier"], lg["args"]["buyer"], t, "match") for lg, t in rows("TicketMatched")]
-    rel = [(lg["args"]["tokenId"], lg["args"]["nullifier"], lg["args"]["seller"], t) for lg, t in rows("TicketReleased")]
+    rel = [(lg["args"]["tokenId"], lg["args"]["nullifier"], lg["args"]["seller"], t) for lg in effective_releases(logs) for t in [bt[lg["block"]]]]
     trs = [(lg["args"]["tokenId"], lg["args"]["fromNullifier"], lg["args"]["toNullifier"], lg["args"]["from"], lg["args"]["to"], t,
             int(lg["args"].get("price", 0)))
            for lg, t in rows("TicketTransferred")]

@@ -3,7 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { hexToMe, meToHex } = require("../src/bech32");
 const { meHubIdentity, meetsKycLevel } = require("../src/identity");
-const { createChain, retryable } = require("../src/chain");
+const { createChain, retryable, findRevocation } = require("../src/chain");
 
 // 2026-11 在 ME 測試網實際查到的子帳戶（公開鏈上資料）
 const REAL_ME = "me1ya7xmdc765w9nwaqw3fvmr2tn73xh2d5f3vyrc";
@@ -87,6 +87,67 @@ test("RPC 轉發：送交易不重試、讀取逾時會中止", async () => {
   const slow = (_url, { signal }) => new Promise((_, reject) => signal.addEventListener("abort", () => reject(new Error("aborted"))));
   const chain = createChain({ rpcUrl: "http://x", contractAddress: null, abi: [], timeoutMs: 50, fetchImpl: slow });
   const t = Date.now();
-  await assert.rejects(chain.rpc({ jsonrpc: "2.0", id: 1, method: "eth_blockNumber" }), /aborted/);
+  // AbortSignal.timeout 的計時器不會撐住事件迴圈（Node 22 會直接結束並把這個測試標成取消），用一個一般計時器撐住
+  const keepAlive = setTimeout(() => {}, 5000);
+  try {
+    await assert.rejects(chain.rpc({ jsonrpc: "2.0", id: 1, method: "eth_blockNumber" }), /aborted/);
+  } finally {
+    clearTimeout(keepAlive);
+  }
   assert.ok(Date.now() - t < 1000);
+});
+
+test("C-14：通過認證的結果快取；未通過、沒有 ME ID、查詢失敗都不快取；過期重查；0 關閉", async () => {
+  let t = 1000;
+  const now = () => t;
+  let hub = fakeHub({ [REAL_ME]: info("KYC_LEVEL_TWO") });
+  let idn = meHubIdentity({ restUrl: "http://hub", fetchImpl: hub.fetchImpl, now });
+  const first = await idn.lookup(REAL_HEX);
+  first.kycVerified = false; // 呼叫端改動回傳值不能影響快取
+  assert.equal((await idn.lookup(REAL_HEX)).kycVerified, true);
+  assert.equal(hub.calls.length, 1);
+  t += 59;
+  await idn.lookup(REAL_HEX);
+  assert.equal(hub.calls.length, 1);
+  t += 1; // 滿 60 秒重查
+  await idn.lookup(REAL_HEX);
+  assert.equal(hub.calls.length, 2);
+
+  for (const route of [info("KYC_LEVEL_ONE"), notFound]) {
+    hub = fakeHub({ "*": route });
+    idn = meHubIdentity({ restUrl: "http://hub", fetchImpl: hub.fetchImpl, now });
+    await idn.lookup(REAL_HEX);
+    const n = hub.calls.length;
+    await idn.lookup(REAL_HEX);
+    assert.equal(hub.calls.length, n * 2); // 第二次仍然重查
+  }
+
+  hub = fakeHub({ "*": new Error("ECONNREFUSED") });
+  idn = meHubIdentity({ restUrl: "http://hub", fetchImpl: hub.fetchImpl, now });
+  await assert.rejects(idn.lookup(REAL_HEX));
+  await assert.rejects(idn.lookup(REAL_HEX));
+
+  hub = fakeHub({ [REAL_ME]: info("KYC_LEVEL_TWO") });
+  idn = meHubIdentity({ restUrl: "http://hub", fetchImpl: hub.fetchImpl, now, cacheSec: 0 });
+  await idn.lookup(REAL_HEX);
+  await idn.lookup(REAL_HEX);
+  assert.equal(hub.calls.length, 2);
+});
+
+test("C-12：findRevocation 掃完所有區段，回傳本人最後一次被取消的紀錄", async () => {
+  const A = "0x" + "aa".repeat(20);
+  const B = "0x" + "bb".repeat(20);
+  const log = (blockNumber, index, wallet, reasonCode) => ({ blockNumber, index, args: { wallet, reasonCode: BigInt(reasonCode) } });
+  // 票先在 A 手上被取消（原因 1），後來在 B 手上（原因 2），再回到 A 手上又被取消（原因 3）
+  const logs = [log(10, 0, A, 1), log(9500, 2, B, 2), log(20000, 1, A.toUpperCase().replace("0X", "0x"), 3)];
+  const ranges = [];
+  const contract = {
+    filters: { TicketRevoked: (eventId, tokenId) => ({ eventId, tokenId }) },
+    queryFilter: async (_f, from, to) => { ranges.push([from, to]); return logs.filter((l) => l.blockNumber >= from && l.blockNumber <= to); },
+  };
+  const ctx = { provider: { getBlockNumber: async () => 20500 }, contract, deployBlock: 5 };
+  assert.equal((await findRevocation(ctx, 1, 7, A)).reasonCode, 3);
+  assert.deepEqual(ranges, [[5, 9004], [9005, 18004], [18005, 20500]]);
+  assert.equal((await findRevocation(ctx, 1, 7, B)).reasonCode, 2);
+  assert.equal(await findRevocation(ctx, 1, 7, "0x" + "cc".repeat(20)), null);
 });

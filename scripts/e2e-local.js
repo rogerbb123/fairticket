@@ -36,7 +36,7 @@ async function http(base, p, opts = {}) {
 async function main() {
   const { body: cfg } = await http(PASS, "/v1/config");
   assert(cfg.chainId === 31337, "e2e 只能在本機鏈執行");
-  const provider = new JsonRpcProvider(new FetchRequest(`${PASS}/v1/rpc`), Network.from(cfg.chainId), { staticNetwork: true });
+  const provider = new JsonRpcProvider(new FetchRequest(`${PASS}/v1/rpc`), Network.from(cfg.chainId), { staticNetwork: true, cacheTimeout: -1 });
   const ft = new Contract(cfg.contract, cfg.abi, provider);
   const acct = (i) => HDNodeWallet.fromPhrase(MNEMONIC, undefined, `m/44'/60'/0'/0/${i}`).connect(provider);
   const [organizer, gate, fanA, fanB, fanC, fanD, noMeId, noKyc, extra1] = [1, 2, 3, 4, 5, 6, 8, 9, 15].map(acct);
@@ -174,9 +174,8 @@ async function main() {
     const validUntil = now + 600; // 入場金鑰授權最長 15 分鐘
     const auth = await signEntryKeyAuth(fanC, { ...base(tC.tokenId), entryKey: key.address, validUntil });
     // 模擬 5 分鐘後再出示：錢包不必再簽，只由金鑰簽（授權最長 15 分鐘）
-    // 用快轉 API 回傳的鏈上時間算時間窗（provider 可能還快取著快轉前的區塊）
-    const travel = await http(PASS, "/v1/dev/time-travel", { method: "POST", body: JSON.stringify({ seconds: 300 }) });
-    const window = windowOf(travel.body.chainTime);
+    await http(PASS, "/v1/dev/time-travel", { method: "POST", body: JSON.stringify({ seconds: 300 }) });
+    const window = windowOf(await chainNow());
     const sig = await signCheckIn(key, { ...base(tC.tokenId), window });
     await (await ft.connect(gate).checkInDelegated(tC.tokenId, window, key.address, validUntil, auth, sig)).wait();
     assert((await ft.tickets(tC.tokenId)).used, "未核銷");
@@ -301,6 +300,7 @@ async function main() {
     const t = (await ft.getTickets(0, 10000)).find((x) => Number(x.eventId) === 3 && x.owner === fanE.address && !x.used);
     assert(t, "小恩在活動 #3 沒有票");
     await (await ft.connect(organizer).revokeTicket(t.tokenId, 1)).wait();
+    await new Promise((r) => setTimeout(r, 300)); // 身分驗證服務的鏈上查詢有 250ms 快取，馬上申訴會查不到剛發生的取消
     const sign = async (w, text) => {
       const ts = Math.floor(Date.now() / 1000);
       return { "x-ft-address": w.address, "x-ft-timestamp": String(ts), "x-ft-signature": await w.signMessage(text(ts)) };

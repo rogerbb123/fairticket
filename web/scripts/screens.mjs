@@ -78,7 +78,11 @@ const plan = [
   ["11-org-create", { role: "organizer", url: "/org/new", wait: 2500 }],
   ["12-org-manage-2", { role: "organizer", url: "/org/2" }],
   ["13-org-manage-3", { role: "organizer", url: "/org/3" }],
-  ["14-org-risk-1", { role: "organizer", url: "/org/1/risk", before: clickText(/載入|查看|顯示/), wait: 4000 }],
+  // C-9：重啟後不會沿用上一條鏈的分析結果，先重新分析再截圖（後面的貼文比對也用得到風險分數）
+  ["14-org-risk-1", { role: "organizer", url: "/org/1/risk", wait: 1500, before: async (p) => {
+    await p.getByRole("button", { name: "重新分析鏈上資料" }).click();
+    await p.getByText("分析帳號").first().waitFor({ timeout: 120000 });
+  } }],
   ["15-gate-phone", { role: "gate", url: "/gate", viewport: PHONE, wait: 3000 }],
   ["15b-gate-offline-phone", { role: "gate", url: "/gate", viewport: PHONE, wait: 3000, after: async (p) => { await p.getByLabel("模擬離線").check(); await p.waitForTimeout(500); } }],
   ["14b-org-risk-post", { role: "organizer", url: "/org/1/risk", wait: 1500, full: false, after: async (p) => {

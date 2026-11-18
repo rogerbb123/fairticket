@@ -85,7 +85,7 @@ abstract contract FairTicketBase is ERC721, AccessControl, ReentrancyGuard {
 
     struct Ticket {
         uint256 eventId;
-        bytes32 holder;         // 持有人的匿名代號；在候補池中時為 0
+        bytes32 holder;         // C-3：持有人代號；釋出在池中時保留，原始票為 0
         bool    used;
         bool    inPool;
         bool    refunded;       // 活動取消後已退款
@@ -142,7 +142,7 @@ abstract contract FairTicketBase is ERC721, AccessControl, ReentrancyGuard {
     mapping(uint256 => uint32) internal _queueHead;                   // lane => 候補名單目前輪到的位置
     mapping(uint256 => mapping(bytes32 => bool)) public joined;       // lane => 匿名代號是否已登記或候補過
     mapping(uint256 => mapping(bytes32 => uint16)) public held;       // eventId => 匿名代號目前持有張數
-    mapping(uint256 => mapping(bytes32 => uint16)) public bought;     // eventId => 匿名代號自己買到的張數（決定分票次數）
+    mapping(uint256 => mapping(bytes32 => uint16)) public bought;     // C-1：eventId => 自己買到且仍計入額度的張數（也決定分票次數）
     mapping(uint256 => mapping(bytes32 => uint16)) public transfersUsed; // eventId => 已指定轉讓次數
     mapping(uint256 => mapping(bytes32 => bool)) public entered;      // eventId => 匿名代號已入場（onePerHolder）
     mapping(uint256 => mapping(address => bool)) public isGate;
@@ -182,6 +182,8 @@ abstract contract FairTicketBase is ERC721, AccessControl, ReentrancyGuard {
     event TicketClaimed(uint256 indexed eventId, uint256 indexed tokenId, uint256 position, bytes32 indexed nullifier, address wallet);
     event QueueLeft(uint256 indexed eventId, uint8 zone, uint256 position, bytes32 indexed nullifier, address indexed wallet);
     event QueueJoined(uint256 indexed eventId, uint8 zone, uint256 position, bytes32 indexed nullifier, address indexed wallet);
+    // C-3：尚未配對的票由釋出者取回。
+    event TicketReclaimed(uint256 indexed eventId, uint256 indexed tokenId, bytes32 indexed nullifier, address wallet);
     event TicketReleased(uint256 indexed eventId, uint256 indexed tokenId, bytes32 indexed nullifier, address seller);
     event TicketMatched(uint256 indexed eventId, uint256 indexed tokenId, uint256 position, bytes32 indexed nullifier, address buyer, address seller);
     event FriendOfferCreated(uint256 indexed eventId, uint256 indexed tokenId, address indexed to, uint128 price);
@@ -340,6 +342,22 @@ abstract contract FairTicketBase is ERC721, AccessControl, ReentrancyGuard {
         _mint(pooled ? address(this) : to, tokenId);
     }
 
+    /// @dev C-1：每場累計額度，受讓持票與未結算訂單也占額度。
+    function _quota(uint256 eventId, bytes32 n) internal view returns (uint256) {
+        return _counted(eventId, n) + pendingQty[eventId][n];
+    }
+
+    function _counted(uint256 eventId, bytes32 n) internal view returns (uint256) {
+        uint256 h = held[eventId][n];
+        uint256 b = bought[eventId][n];
+        return h > b ? h : b;
+    }
+
+    /// @dev C-1：非指定路徑離開時返還額度，不返還轉讓次數。
+    function _restoreQuota(uint256 eventId, bytes32 n) internal {
+        if (bought[eventId][n] > 0) bought[eventId][n] -= 1;
+    }
+
     function _pushPool(uint256 lane, uint256 tokenId, address seller) internal {
         poolSeller[tokenId] = seller;
         _pool[lane].push(tokenId);
@@ -364,7 +382,7 @@ abstract contract FairTicketBase is ERC721, AccessControl, ReentrancyGuard {
                 continue;
             }
             uint256 paid = _entryPrice(eventId, en);
-            if (held[eventId][en.nullifier] + pendingQty[eventId][en.nullifier] >= e.maxPerPerson) {
+            if (_quota(eventId, en.nullifier) >= e.maxPerPerson) {
                 en.withdrawn = true;
                 _refundFromEscrow(eventId, en.wallet, paid);
                 emit QueueLeft(eventId, zone, qh, en.nullifier, en.wallet);
@@ -380,6 +398,7 @@ abstract contract FairTicketBase is ERC721, AccessControl, ReentrancyGuard {
                 ++ph;
                 seller = poolSeller[tokenId];
                 Ticket storage t = tickets[tokenId];
+                if (seller != address(0)) _restoreQuota(eventId, t.holder);
                 t.holder = en.nullifier;
                 t.inPool = false;
                 t.companion = false;

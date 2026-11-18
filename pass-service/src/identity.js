@@ -37,8 +37,9 @@ const NOT_FOUND = /failed to get DID by sub-account|DID not found/i;
  * - KYC 門檻預設 KYC_LEVEL_TWO（測試網只出現 ONE、TWO 兩級；二級＝進階認證仍待官方確認，規格書 19.3）。
  * - 查無此人 → hasMeId=false；連不上或其他錯誤 → 丟出 CHAIN_UNAVAILABLE，不會被當成「沒有 ME ID」。
  */
-function meHubIdentity({ restUrl, minLevel = "KYC_LEVEL_TWO", timeoutMs = 8000, fetchImpl = fetch } = {}) {
+function meHubIdentity({ restUrl, minLevel = "KYC_LEVEL_TWO", timeoutMs = 8000, fetchImpl = fetch, cacheSec = 60, now = () => Date.now() / 1000 } = {}) {
   if (!KYC_LEVELS.includes(minLevel)) throw new Error(`ME_KYC_MIN_LEVEL 不是有效等級：${minLevel}`);
+  const cache = new Map(); // C-14：只在記憶體保留通過認證的結果，最多 5,000 筆
   const base = restUrl.replace(/\/$/, "");
   const unavailable = (msg) => Object.assign(new Error(msg), { code: "CHAIN_UNAVAILABLE" });
 
@@ -70,6 +71,9 @@ function meHubIdentity({ restUrl, minLevel = "KYC_LEVEL_TWO", timeoutMs = 8000, 
     minLevel,
     async lookup(address) {
       const meAddr = address.startsWith("me1") ? address : hexToMe(address);
+      const hit = cache.get(meAddr);
+      if (cacheSec > 0 && hit && now() - hit.at < cacheSec) return { ...hit.result };
+      cache.delete(meAddr);
       // 先當作 ETH 子帳戶查；查不到再當作 ME ID 主帳戶查。
       // ME Pass 的 ME ID 可能直接綁在這個 EVM 位址上（主帳戶本身就是 EVM 位址、沒有另外綁子帳戶，2026-11-10 測試網實測）
       const body =
@@ -78,7 +82,7 @@ function meHubIdentity({ restUrl, minLevel = "KYC_LEVEL_TWO", timeoutMs = 8000, 
       const info = body?.info;
       if (!info?.did) return { hasMeId: false, kycVerified: false, did: null, kycLevel: null };
       const active = info.status === "DID_STATUS_ACTIVE";
-      return {
+      const result = {
         hasMeId: true,
         kycVerified: active && meetsKycLevel(info.kycLevel, minLevel),
         did: `did:me:${info.did}`,
@@ -87,6 +91,11 @@ function meHubIdentity({ restUrl, minLevel = "KYC_LEVEL_TWO", timeoutMs = 8000, 
         // ME ID 目前沒有身心障礙證明的欄位；正式版需串接身障證明（衛福部）或主辦方人工審核
         accessible: false,
       };
+      if (cacheSec > 0 && result.kycVerified) {
+        if (cache.size >= 5000) cache.delete(cache.keys().next().value);
+        cache.set(meAddr, { at: now(), result });
+      }
+      return { ...result };
     },
   };
 }

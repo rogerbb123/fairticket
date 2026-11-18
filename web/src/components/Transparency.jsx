@@ -72,11 +72,13 @@ export function OrganizerAppeals({ eventId }) {
       notify("error", explainError(e));
     }
   }
+  // C-12：同一張票可能有不同錢包各自申訴
+  const draftKey = (a) => `${a.token_id}:${a.wallet}`;
   async function reply(a) {
-    const text = (drafts[a.token_id] || "").trim();
+    const text = (drafts[draftKey(a)] || "").trim();
     if (!text) return notify("error", "請寫下回覆內容");
     try {
-      await replyAppeal(signer, eventId, a.token_id, text);
+      await replyAppeal(signer, eventId, a.token_id, text, a.wallet);
       notify("success", "已回覆");
       await load();
     } catch (e) {
@@ -95,7 +97,7 @@ export function OrganizerAppeals({ eventId }) {
       ) : (
         <ul className="list">
           {list.map((a) => (
-            <li key={a.token_id} className="stack">
+            <li key={draftKey(a)} className="stack">
               <div className="row between small">
                 <span>票號 #{a.token_id} · <code>{short(a.wallet)}</code> · {reasonLabel(a.reason_code)}</span>
                 <span className={`badge ${a.status === "replied" ? "ok" : "warn"}`}>{a.status === "replied" ? "已回覆" : "待回覆"}</span>
@@ -105,7 +107,7 @@ export function OrganizerAppeals({ eventId }) {
                 <div className="small appeal-reply"><b>你的回覆：</b>{a.reply}</div>
               ) : (
                 <div className="stack">
-                  <textarea value={drafts[a.token_id] || ""} onChange={(e) => setDrafts((d) => ({ ...d, [a.token_id]: e.target.value }))} maxLength={500}
+                  <textarea value={drafts[draftKey(a)] || ""} onChange={(e) => setDrafts((d) => ({ ...d, [draftKey(a)]: e.target.value }))} maxLength={500}
                     placeholder="例如：已重新審查。取消的票款已全額退回；若確認誤判，將以指定轉讓補發。" aria-label={`回覆票號 ${a.token_id}`} />
                   <button className="btn small" onClick={() => reply(a)}>送出回覆</button>
                 </div>

@@ -149,12 +149,12 @@ contract FairTicket is FairTicketActions {
         EventInfo storage e = _requireEvent(eventId);
         if (_statusOf(eventId) != Status.Drawn || block.timestamp >= e.startTime || zone >= e.zoneCount) revert WrongStatus();
         Zone storage z = _zones[eventId][zone];
-        if (e.mode == Mode.Batch && z.issued < z.supply) revert WrongStatus(); // 還有票：請直接購買
+        if (e.mode == Mode.Batch && z.issued < z.supply && block.timestamp < e.regEnd) revert WrongStatus(); // C-2：開賣期間還有票才須直接購買
         if (msg.value != z.price) revert WrongPayment();
         _verifyZonePass(eventId, zone, nullifier, expiry, pass);
         uint256 lane = _lane(eventId, e.mode == Mode.Lottery ? 0 : zone);
         if (joined[lane][nullifier] || (e.mode == Mode.Lottery && held[eventId][nullifier] > 0)) revert AlreadyJoined();
-        if (held[eventId][nullifier] + pendingQty[eventId][nullifier] >= e.maxPerPerson) revert LimitReached();
+        if (_quota(eventId, nullifier) >= e.maxPerPerson) revert LimitReached();
 
         joined[lane][nullifier] = true;
         escrow[eventId] += msg.value;
@@ -318,7 +318,7 @@ contract FairTicket is FairTicketActions {
         if (reasonCode == 0) revert InvalidParams();
         if (t.used) revert TicketUsed();
         uint256 price = _price(eventId, t.zone);
-        if (t.inPool || _statusOf(eventId) != Status.Drawn || revenue[eventId] < price) revert WrongStatus();
+        if (t.inPool || _statusOf(eventId) != Status.Drawn || block.timestamp >= e.startTime || revenue[eventId] < price) revert WrongStatus();
 
         address holderWallet = _ownerOf(tokenId);
         bytes32 holder = t.holder;

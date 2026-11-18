@@ -292,11 +292,12 @@ describe("分批搶購（售票方式 Batch）", function () {
         await f.ft.connect(friend).acceptFriendOffer(mine_[i].tokenId, p.nullifier, p.expiry, p.sig);
       }
       expect(await f.ft.transfersLeft(ev.eventId, holder)).to.equal(0n);
-      // 再買一張：分票次數依自己買到的總張數計算，所以多出 1 次
+      // C-1：累計第 4 張仍在限購 4 內；不能因轉出再買第 5 張
       await f.order(f.fans[0], "did:a", ev.eventId, 2, 1);
       await toBatch(ev, 2);
       await f.settleAll(ev.eventId);
       expect(await f.ft.transfersLeft(ev.eventId, holder)).to.equal(1n); // 買到第 4 張 → 分票次數 +1
+      await expect(f.order(f.fans[0], "did:a", ev.eventId, 2, 1)).to.be.revertedWithCustomError(f.ft, "LimitReached");
     });
 
     it("主辦方設定轉讓 0 次、只買 1 張 → 不能轉讓", async function () {
@@ -373,5 +374,115 @@ describe("分批搶購（售票方式 Batch）", function () {
       expect(await f.ft.escrow(ev.eventId)).to.equal(0n);
       await f.assertSolvent([ev.eventId]);
     });
+  });
+});
+
+// C-1、C-2：每場累計與停售後候補的回歸案例。
+describe('WP-1 每場累計與停售候補', function () {
+  const { batch, buy, holder, give, queue, did } = require('./wp1-helpers');
+  it('C1-a 限購 2：買 2、轉出 1 後仍不能再買', async function () {
+    const f = await loadFixture(deployFixture); const ev = await batch(f);
+    const ts = await buy(f, ev, 0, 2); await give(f, ev, ts[0].tokenId, 0, 1);
+    await expect(f.order(f.fans[0], did(0), ev.eventId, 0, 1)).to.be.revertedWithCustomError(f.ft, 'LimitReached');
+    await f.assertSolvent([ev.eventId]);
+  });
+  it('C1-b 買 1 再買 3 成交，買第 5 張失敗，轉讓額度為設定值加 3', async function () {
+    const f = await loadFixture(deployFixture); const ev = await batch(f, { maxPerPerson: 4 });
+    await buy(f, ev, 0); await buy(f, ev, 0, 3);
+    expect(await f.ft.bought(ev.eventId, await holder(f, ev, 0))).to.equal(4n);
+    expect(await f.ft.transfersLeft(ev.eventId, await holder(f, ev, 0))).to.equal(4n);
+    await expect(f.order(f.fans[0], did(0), ev.eventId, 0, 1)).to.be.revertedWithCustomError(f.ft, 'LimitReached');
+    await f.assertSolvent([ev.eventId]);
+  });
+  it('C1-c 受讓占持有額度，轉出後可以自行買入', async function () {
+    const f = await loadFixture(deployFixture); const ev = await batch(f, { maxPerPerson: 1 });
+    const [t] = await buy(f, ev, 1); await give(f, ev, t.tokenId, 1, 0);
+    await expect(f.order(f.fans[0], did(0), ev.eventId, 0, 1)).to.be.revertedWithCustomError(f.ft, 'LimitReached');
+    await give(f, ev, t.tokenId, 0, 2); await buy(f, ev, 0);
+    expect(await f.ft.bought(ev.eventId, await holder(f, ev, 0))).to.equal(1n);
+    await f.assertSolvent([ev.eventId]);
+  });
+  for (const mode of ['退票', '取消', '訂單接手', '候補接手']) {
+    const code = { 退票: 'C1-f', 取消: 'C1-h', 訂單接手: 'C1-g', 候補接手: 'C1-g' }[mode];
+    it(`${code} ${mode}後額度與轉讓次數符合規則`, async function () {
+      const f = await loadFixture(deployFixture); const ev = await batch(f, { maxPerPerson: 1, transferLimit: 0, zones: [{ price: PRICE, supply: mode === '訂單接手' ? 2 : 1 }, { price: PRICE, supply: 5 }] });
+      const [t] = await buy(f, ev, 0);
+      if (mode === '退票') {
+        await f.ft.connect(f.organizer).openRefundWindow(ev.eventId, ev.params.regEnd, 0, 1);
+        await f.ft.connect(f.fans[0]).returnTicket(t.tokenId);
+      } else if (mode === '取消') {
+        await f.ft.connect(f.organizer).revokeTicket(t.tokenId, 1);
+      } else {
+        await f.ft.connect(f.fans[0]).releaseToPool(t.tokenId);
+        if (mode === '訂單接手') await buy(f, ev, 1);
+        else {
+          await queue(f, ev, 1);
+        }
+      }
+      const n = await holder(f, ev, 0);
+      if (mode === '取消') {
+        await expect(f.order(f.fans[0], did(0), ev.eventId, 1, 1)).to.be.revertedWithCustomError(f.ft, 'LimitReached');
+        expect(await f.ft.bought(ev.eventId, n)).to.equal(1n);
+      } else {
+        expect(await f.ft.bought(ev.eventId, n)).to.equal(0n);
+        await buy(f, ev, 0, 1, 1); expect(await f.ft.bought(ev.eventId, n)).to.equal(1n);
+      }
+      expect(await f.ft.transfersLeft(ev.eventId, n)).to.equal(0n);
+      await f.assertSolvent([ev.eventId]);
+    });
+  }
+  it('C1-i 已用轉讓次數不因釋出被接手及再買而返還', async function () {
+    const f = await loadFixture(deployFixture); const ev = await batch(f, { transferLimit: 0 });
+    const ts = await buy(f, ev, 0, 2); await give(f, ev, ts[0].tokenId, 0, 1);
+    await f.ft.connect(f.fans[0]).releaseToPool(ts[1].tokenId); await buy(f, ev, 2);
+    const [t] = await buy(f, ev, 0);
+    expect(await f.ft.bought(ev.eventId, await holder(f, ev, 0))).to.equal(2n);
+    await expect(f.ft.connect(f.fans[0]).offerToFriend(t.tokenId, f.fans[3].address, 0)).to.be.revertedWithCustomError(f.ft, 'LimitReached');
+    await f.assertSolvent([ev.eventId]);
+  });
+  it('C1-d 跨區候補者已買到上限時自動退款，票給下一位', async function () {
+    const f = await loadFixture(deployFixture); const ev = await batch(f, { zones: [{ price: PRICE, supply: 10 }, { price: PRICE, supply: 1 }] });
+    const [y] = await buy(f, ev, 1, 1, 1); await buy(f, ev, 0);
+    await queue(f, ev, 0, 1); await queue(f, ev, 2, 1); await buy(f, ev, 0);
+    await expect(f.ft.connect(f.fans[1]).releaseToPool(y.tokenId)).to.emit(f.ft, 'QueueLeft');
+    expect(await f.ft.ownerOf(y.tokenId)).to.equal(f.fans[2].address);
+    expect(await f.ft.credits(f.fans[0].address)).to.equal(PRICE);
+    await f.assertSolvent([ev.eventId]);
+  });
+  it('C1-e 未結算 X 區與 Y 區配對占滿額度，Z 區退款，X 區仍成交', async function () {
+    const f = await loadFixture(deployFixture); const ev = await batch(f, { batchSecs: 100, zones: [{ price: PRICE, supply: 10 }, { price: PRICE, supply: 1 }, { price: PRICE, supply: 1 }] });
+    const [y] = await buy(f, ev, 1, 1, 1); const [z] = await buy(f, ev, 2, 1, 2);
+    await f.order(f.fans[0], did(0), ev.eventId, 0, 1);
+    await queue(f, ev, 0, 1); await queue(f, ev, 0, 2);
+    await f.ft.connect(f.fans[1]).releaseToPool(y.tokenId);
+    await expect(f.ft.connect(f.fans[2]).releaseToPool(z.tokenId)).to.emit(f.ft, 'QueueLeft');
+    expect(await f.ft.credits(f.fans[0].address)).to.equal(PRICE);
+    await time.increase(101); await f.settleAll(ev.eventId);
+    expect(await f.ft.bought(ev.eventId, await holder(f, ev, 0))).to.equal(2n);
+    expect((await f.ft.ordersOf(ev.eventId, f.fans[0].address))[0].state).to.equal(1n);
+    await f.assertSolvent([ev.eventId]);
+  });
+  it('C2-a 開賣期間未售完不能排候補', async function () {
+    const f = await loadFixture(deployFixture); const ev = await batch(f);
+    await expect(queue(f, ev, 0)).to.be.revertedWithCustomError(f.ft, 'WrongStatus');
+    await f.assertSolvent([ev.eventId]);
+  });
+  for (const first of [true, false]) it(`${first ? 'C2-b' : 'C2-c'} 停售未售完，${first ? '先釋出' : '先候補'}仍立即配對`, async function () {
+    const f = await loadFixture(deployFixture); const ev = await batch(f); const [t] = await buy(f, ev, 0);
+    await time.increaseTo(ev.params.regEnd);
+    if (first) { await f.ft.connect(f.fans[0]).releaseToPool(t.tokenId); await queue(f, ev, 1); }
+    else { await queue(f, ev, 1); await f.ft.connect(f.fans[0]).releaseToPool(t.tokenId); }
+    expect(await f.ft.ownerOf(t.tokenId)).to.equal(f.fans[1].address);
+    expect(await f.ft.credits(f.fans[0].address)).to.equal(PRICE * 9500n / 10000n);
+    expect(await f.ft.unsold(ev.eventId << 8n)).to.equal(0n);
+    expect((await f.ft.getZones(ev.eventId))[0].issued).to.equal(1n);
+    await f.assertSolvent([ev.eventId]);
+  });
+  it('C2-d 停售後池中沒票，退出候補全額退款', async function () {
+    const f = await loadFixture(deployFixture); const ev = await batch(f); await time.increaseTo(ev.params.regEnd);
+    await queue(f, ev, 0); await f.ft.connect(f.fans[0]).leaveQueue(ev.eventId, 0, 0);
+    expect(await f.ft.credits(f.fans[0].address)).to.equal(PRICE);
+    expect((await f.ft.getZones(ev.eventId))[0].issued).to.equal(0n);
+    await f.assertSolvent([ev.eventId]);
   });
 });

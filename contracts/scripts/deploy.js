@@ -1,4 +1,4 @@
-// 部署 FairTicket（主合約＋售票模組），並把地址與合併後的 ABI 寫到 deployments/ 供其他模組使用
+// 部署 FairTicket（主合約＋售票模組＋代付模組），並把地址與合併後的 ABI 寫到 deployments/ 供其他模組使用
 // 用法：npx hardhat run scripts/deploy.js --network localhost | metestnet
 const fs = require("fs");
 const path = require("path");
@@ -16,9 +16,10 @@ async function main() {
   console.log(`部署者：${deployer.address}`);
   console.log(`通行證簽章者：${passSigner}`);
 
-  const { core, abi, salesAddress } = await deployFairTicket(hre, deployer.address, passSigner, deployer);
+  const { core, abi, salesAddress, relayAddress } = await deployFairTicket(hre, deployer.address, passSigner, deployer);
   const address = await core.getAddress();
   const receipt = await core.deploymentTransaction().wait();
+  console.log(`代付模組 FairTicketRelay：${relayAddress}`);
   console.log(`售票模組 FairTicketSales：${salesAddress}`);
   console.log(`FairTicket 已部署：${address}（區塊 ${receipt.blockNumber}）`);
 
@@ -28,7 +29,7 @@ async function main() {
     path.join(outDir, `${network.name}.json`),
     JSON.stringify(
       {
-        network: network.name, chainId: network.config.chainId, address, sales: salesAddress, deployBlock: receipt.blockNumber, passSigner, admin: deployer.address,
+        network: network.name, chainId: network.config.chainId, address, sales: salesAddress, relay: relayAddress, deployBlock: receipt.blockNumber, passSigner, admin: deployer.address,
         // 鏈下資料（Supabase）以這個代號區分不同次部署：本機鏈每次重開的合約地址都一樣，所以加上部署區塊雜湊
         deploymentId: `${network.config.chainId}:${address.toLowerCase()}:${receipt.blockHash.slice(2, 10)}`,
       },

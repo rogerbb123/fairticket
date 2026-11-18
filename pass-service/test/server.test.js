@@ -18,7 +18,7 @@ const noKyc = Wallet.createRandom();
 const wheel = Wallet.createRandom();
 const GATES = new Set(); // 測試用：活動 1 的驗票人員
 
-function setup({ now, relayer } = {}) {
+function setup({ now, relayer, sponsor, cfg: extraCfg = {}, chain: extraChain = {} } = {}) {
   const identities = {
     [fan.address.toLowerCase()]: { did: "did:me:alice", hasMeId: true, kyc: true },
     [sameMeIdOther.address.toLowerCase()]: { did: "did:me:alice", hasMeId: true, kyc: true },
@@ -35,9 +35,10 @@ function setup({ now, relayer } = {}) {
     isGate: async (id, w) => id === 1 && GATES.has(w.toLowerCase()),
     findRevocation: async (id, tokenId) => (id === 1 && tokenId === 7 ? { wallet: fan.address, reasonCode: 2 } : null),
     rpc: async (body) => ({ jsonrpc: "2.0", id: body.id, result: "0x1" }),
+    ...extraChain,
   };
-  const cfg = { corsOrigins: ["*"], passSignerKey: signerKey, secretSalt: "test-salt", contractAddress: CONTRACT };
-  const app = createApp({ cfg, identity: mockIdentity({ identities, defaultKyc: false }), store, chain, relayer, now, chainNow: now ? async () => now() : undefined, log: { info: (m) => logs.push(m), warn: (m) => logs.push(m) } });
+  const cfg = { corsOrigins: ["*"], passSignerKey: signerKey, secretSalt: "test-salt", contractAddress: CONTRACT, ...extraCfg };
+  const app = createApp({ cfg, identity: mockIdentity({ identities, defaultKyc: false }), store, chain, relayer, sponsor, now, chainNow: now ? async () => now() : undefined, log: { info: (m) => logs.push(m), warn: (m) => logs.push(m) } });
   return { app, store, logs };
 }
 
@@ -273,7 +274,7 @@ test("申訴：只有被取消票券的持票人能申訴；主辦方看得到�
   });
 });
 
-test("無障礙資格通行證：只發給有資格的人，格式與合約端一致", async () => {
+test("C-10 無障礙資格通行證：只發給有資格的人，格式與合約端一致", async () => {
   const { accessPassHash } = require("../src/signing");
   const fields = { wallet: fan.address, nullifier: "0x" + "cd".repeat(32), eventId: 4, expiry: 99, chainId: 400, contract: CONTRACT };
   assert.equal(accessPassHash(fields), contractsSigning.accessPassHash(fields));
@@ -289,7 +290,7 @@ test("無障礙資格通行證：只發給有資格的人，格式與合約端�
     const signer = verifyMessage(getBytes(accessPassHash({ wallet: wheel.address, nullifier: p.nullifier, eventId: 1, expiry: p.expiry, chainId: 31337, contract: CONTRACT })), p.pass);
     assert.equal(signer, new Wallet(signerKey).address);
     const idn = await (await fetch(`${base}/v1/identity/${wheel.address}`)).json();
-    assert.equal(idn.accessible, true);
+    assert.equal(Object.hasOwn(idn, "accessible"), false);
   });
 });
 
@@ -332,5 +333,137 @@ test("手續費代付：只代送格式正確、簽章有效、期限合理的�
   await withServer(off, async (base) => {
     const r = await post(base, "/v1/relay", await sign(fan, 7, {}));
     assert.equal(r.status, 503);
+  });
+});
+
+test("C-11：RPC 依來源 IP 限流，批次逐筆計數，超過時整個請求不轉發；0 表示不限", async () => {
+  const call = (id) => ({ jsonrpc: "2.0", id, method: "eth_blockNumber", params: [] });
+  const from = (ip) => ({ "x-forwarded-for": ip });
+  let forwarded = 0;
+  const chain = { rpc: async (body) => { forwarded++; return Array.isArray(body) ? body.map((c) => ({ id: c.id, result: "0x1" })) : { id: body.id, result: "0x1" }; } };
+  const { app } = setup({ cfg: { rpcRatePerMin: 5, trustProxy: true }, chain });
+  await withServer(app, async (base) => {
+    for (let i = 0; i < 3; i++) assert.equal((await post(base, "/v1/rpc", call(i), from("10.0.0.1"))).status, 200);
+    const r = await post(base, "/v1/rpc", [call(1), call(2), call(3)], from("10.0.0.1"));
+    assert.equal(r.status, 429);
+    assert.equal((await r.json()).error.code, "RATE_LIMITED");
+    assert.equal(forwarded, 3); // 第二個請求一筆都沒轉發
+    // 被拒絕的請求不佔額度：還剩 2 筆
+    assert.equal((await post(base, "/v1/rpc", [call(1), call(2)], from("10.0.0.1"))).status, 200);
+    assert.equal((await post(base, "/v1/rpc", call(9), from("10.0.0.1"))).status, 429);
+    // 不同 IP 互不影響
+    assert.equal((await post(base, "/v1/rpc", [call(1), call(2), call(3)], from("10.0.0.2"))).status, 200);
+  });
+  const { app: unlimited } = setup({ cfg: { rpcRatePerMin: 0 } });
+  await withServer(unlimited, async (base) => {
+    for (let i = 0; i < 8; i++) assert.equal((await post(base, "/v1/rpc", call(i))).status, 200);
+  });
+});
+
+test("C-11：限流視窗 60 秒後重新計數", async () => {
+  let t = 1000;
+  const { app } = setup({ now: () => t, cfg: { rpcRatePerMin: 1 } });
+  const call = { jsonrpc: "2.0", id: 1, method: "eth_blockNumber", params: [] };
+  await withServer(app, async (base) => {
+    assert.equal((await post(base, "/v1/rpc", call)).status, 200);
+    assert.equal((await post(base, "/v1/rpc", call)).status, 429);
+    t += 60;
+    assert.equal((await post(base, "/v1/rpc", call)).status, 200);
+  });
+});
+
+test("C-12：同一張票先後被取消兩次（不同錢包）→ 各自申訴、互相看不到；主辦方指定錢包回覆", async () => {
+  const { appealMessage, replyMessage, myAppealsMessage } = require("../src/app");
+  // 票 7 先後在 fan、wheel 手上被取消
+  const revoked = { [fan.address.toLowerCase()]: 2, [wheel.address.toLowerCase()]: 3 };
+  const chain = { findRevocation: async (id, tokenId, wallet) => (id === 1 && tokenId === 7 && revoked[wallet.toLowerCase()] ? { wallet, reasonCode: revoked[wallet.toLowerCase()] } : null) };
+  const { app } = setup({ now: () => 8000, chain });
+  const headers = async (wallet, msg) => ({ "x-ft-address": wallet.address, "x-ft-timestamp": "8000", "x-ft-signature": await wallet.signMessage(msg) });
+  const mine = async (base, w) => (await (await post(base, "/v1/appeals/mine", {}, await headers(w, myAppealsMessage(8000)))).json()).appeals;
+  await withServer(app, async (base) => {
+    for (const w of [fan, wheel]) {
+      const text = `申訴 ${w.address}`;
+      assert.equal((await post(base, "/v1/appeals/1/7", { message: text }, await headers(w, appealMessage(1, 7, 8000, text)))).status, 200);
+    }
+    // 沒被取消過的人不能申訴
+    assert.equal((await post(base, "/v1/appeals/1/7", { message: "我也要" }, await headers(noKyc, appealMessage(1, 7, 8000, "我也要")))).status, 403);
+    assert.deepEqual((await mine(base, fan)).map((a) => [a.wallet, a.reason_code]), [[fan.address.toLowerCase(), 2]]);
+    assert.deepEqual((await mine(base, wheel)).map((a) => [a.wallet, a.reason_code]), [[wheel.address.toLowerCase(), 3]]);
+    // 兩筆申訴、沒指定錢包 → 400；錢包格式錯 → 400
+    const sig = await headers(organizer, replyMessage(1, 7, 8000, "已處理"));
+    assert.equal((await post(base, "/v1/appeals/1/7/reply", { reply: "已處理" }, sig)).status, 400);
+    assert.equal((await post(base, "/v1/appeals/1/7/reply", { reply: "已處理", wallet: "0x1234" }, sig)).status, 400);
+    // 指定錢包各回覆一次
+    assert.equal((await post(base, "/v1/appeals/1/7/reply", { reply: "已處理", wallet: fan.address }, sig)).status, 200);
+    assert.equal((await mine(base, fan))[0].status, "replied");
+    assert.equal((await mine(base, wheel))[0].status, "open");
+    assert.equal((await post(base, "/v1/appeals/1/7/reply", { reply: "已處理", wallet: wheel.address }, sig)).status, 200);
+    assert.equal((await mine(base, wheel))[0].reply, "已處理");
+    // 沒有申訴的錢包 → 404
+    assert.equal((await post(base, "/v1/appeals/1/7/reply", { reply: "已處理", wallet: noKyc.address }, sig)).status, 404);
+  });
+});
+
+test("C-13：平台錢包低於保留額度 → 停代付與水龍頭，health／config 反映；足夠時照常", async () => {
+  const { parseEther } = require("ethers");
+  const relaySigning = require("../../contracts/lib/relay");
+  const platform = Wallet.createRandom();
+  let balance = parseEther("0.5");
+  let asked = 0;
+  let t = 1000;
+  const sponsor = { getAddress: async () => platform.address };
+  const chain = { provider: { getBalance: async (a) => (a === platform.address ? (asked++, balance) : parseEther("1")) } };
+  const relayer = { execute: async () => ({ txHash: "0xabc", block: 11 }) };
+  const { app } = setup({ now: () => t, relayer, sponsor, chain, cfg: { platformReserveMec: "1", faucetMec: "0.1" } });
+  const relayBody = async (nonce) => {
+    const action = relaySigning.makeAction(relaySigning.KIND.withdraw, { nonce, deadline: t + 600 });
+    const sig = await relaySigning.signAction(fan, { chainId: 31337, contract: CONTRACT }, action);
+    return { action: Object.fromEntries(Object.entries(action).map(([k, v]) => [k, typeof v === "bigint" ? v.toString() : v])), sig };
+  };
+  await withServer(app, async (base) => {
+    let r = await post(base, "/v1/relay", await relayBody(0));
+    assert.equal(r.status, 503);
+    assert.equal((await r.json()).error.code, "RELAY_DISABLED");
+    assert.equal((await post(base, "/v1/demo/faucet", { address: fan.address })).status, 403);
+    assert.equal((await (await fetch(`${base}/v1/health`)).json()).platformLow, true);
+    assert.equal((await (await fetch(`${base}/v1/config`)).json()).relay, false);
+    assert.equal(asked, 1); // 餘額查詢快取 30 秒
+    // 補錢之後，快取過期才會恢復
+    balance = parseEther("2");
+    assert.equal((await post(base, "/v1/relay", await relayBody(0))).status, 503);
+    t += 30;
+    assert.equal((await post(base, "/v1/relay", await relayBody(0))).status, 200);
+    assert.equal((await (await fetch(`${base}/v1/health`)).json()).platformLow, false);
+    assert.equal((await (await fetch(`${base}/v1/config`)).json()).relay, true);
+    assert.equal((await (await post(base, "/v1/demo/faucet", { address: fan.address })).json()).skipped, true);
+  });
+  // 沒有平台錢包：health 沒有 platformLow 這個鍵；保留額度 0 = 不啟用，不查餘額
+  const { app: none } = setup();
+  await withServer(none, async (base) => {
+    assert.equal(Object.hasOwn(await (await fetch(`${base}/v1/health`)).json(), "platformLow"), false);
+  });
+  asked = 0;
+  balance = 0n;
+  const { app: off } = setup({ now: () => 1000, relayer, sponsor, chain });
+  await withServer(off, async (base) => {
+    assert.equal((await post(base, "/v1/relay", await relayBody(0))).status, 200);
+    assert.equal((await (await fetch(`${base}/v1/health`)).json()).platformLow, false);
+    assert.equal(asked, 0);
+  });
+});
+
+test("C-15：/v1/config 附部署代號與模組地址；部署紀錄沒有時為 null", async () => {
+  const modules = { sales: "0x" + "11".repeat(20), relay: "0x" + "22".repeat(20) };
+  const { app } = setup({ cfg: { deploymentId: "localhost:abc", modules } });
+  await withServer(app, async (base) => {
+    const c = await (await fetch(`${base}/v1/config`)).json();
+    assert.equal(c.deploymentId, "localhost:abc");
+    assert.deepEqual(c.modules, modules);
+  });
+  const { app: old } = setup();
+  await withServer(old, async (base) => {
+    const c = await (await fetch(`${base}/v1/config`)).json();
+    assert.equal(c.deploymentId, null);
+    assert.deepEqual(c.modules, { sales: null, relay: null });
   });
 });

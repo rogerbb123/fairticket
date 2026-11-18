@@ -1,5 +1,5 @@
 // 手續費代付：粉絲簽好 EIP-712 的操作（合約 FairTicketRelay.execute），由平台錢包送出並付手續費。
-// 只代送合約允許的 7 種「不涉及付款」的操作；先試算（staticCall），確定會成功才送，避免浪費手續費。
+// 只代送合約允許的 8 種（C-3）「不涉及付款」的操作；先試算（staticCall），確定會成功才送，避免浪費手續費。
 const { Contract, verifyTypedData, getAddress } = require("ethers");
 
 const ACTION_TYPES = {
@@ -25,7 +25,7 @@ function parseAction(raw) {
       return n;
     };
     const kind = Number(raw.kind);
-    if (!Number.isInteger(kind) || kind < 1 || kind > 7) return null;
+    if (!Number.isInteger(kind) || kind < 1 || kind > 8) return null;
     return { kind, a: big(raw.a), b: big(raw.b), c: big(raw.c), to: getAddress(raw.to), nonce: big(raw.nonce), deadline: big(raw.deadline) };
   } catch {
     return null;

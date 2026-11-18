@@ -20,7 +20,7 @@ export default function MyTickets() {
 }
 
 function Content() {
-  const { contract, address, signer, send, notify, cfg } = useApp();
+  const { contract, address, signer, send, act, notify, cfg, chainNow } = useApp();
   const me = address.toLowerCase();
   const { data, error, loading } = useLoad(async () => {
     const [events, metas, tickets, revokedLogs] = await Promise.all([
@@ -56,6 +56,14 @@ function Content() {
     }
     return rows.reverse();
   }, [address]);
+
+  // C-19：取回還沒配對的票。池中位置由後往前找（同一張票可能釋出過不只一次）
+  async function reclaim(ev, t) {
+    const pool = (await contract.getPool(ev.id, t.zone)).map(Number);
+    const i = pool.lastIndexOf(t.tokenId);
+    if (i < 0) return notify("error", "這張票的狀態剛剛變了，請重新整理");
+    await act(KIND.reclaim, { a: t.tokenId, b: i }, (c) => c.reclaimFromPool(t.tokenId, i), { pending: "取回中…", success: "已取回，票回到你的錢包" });
+  }
 
   async function acceptOffer(ev, t) {
     try {
@@ -108,7 +116,7 @@ function Content() {
             </li>
           )}
           {entries.map(({ en, queue }) => (
-            <EntryRow key={`${en.zone}-${en.position}`} ev={ev} meta={meta} en={en} queue={queue} send={send} />
+            <EntryRow key={`${en.zone}-${en.position}`} ev={ev} meta={meta} en={en} queue={queue} send={send} atLimit={owned.length >= ev.maxPerPerson} />
           ))}
           {owned.map((t) => (
             <li key={t.tokenId} className="row between">
@@ -128,10 +136,14 @@ function Content() {
           ))}
           {released.map((t) => (
             <li key={t.tokenId} className="row between">
-              <div><b>{seatLabel(meta, ev, t)}</b> <span className="badge warn">已釋出，等待配對</span></div>
+              <div>
+                <b>{seatLabel(meta, ev, t)}</b>{" "}
+                <span className="badge warn">{ev.status === "Drawn" && chainNow() >= ev.startTime ? "沒有配對成功，請取回後入場" : "已釋出，等待配對"}</span>
+              </div>
               {ev.status === "Cancelled" && !t.refunded && (
                 <button className="btn small" onClick={() => send((c) => c.refundCancelledTicket(t.tokenId), { success: "退款已記入錢包" })}>申請退款</button>
               )}
+              {ev.status === "Drawn" && <button className="btn small ghost" onClick={() => reclaim(ev, t)}>取回</button>}
             </li>
           ))}
           {revoked.map((r) => (
@@ -166,14 +178,15 @@ function RefundHint({ ev }) {
   return <p className="hint">主辦方開放退票到 {fmtTime(ev.refundUntil)}：到票券的「釋出／轉讓」頁可以退票{ev.refundFeeBps === 0 ? "（全額退款）" : `（扣 ${ev.refundFeeBps / 100}% 手續費）`}。</p>;
 }
 
-function EntryRow({ ev, meta, en, queue, send }) {
-  const { act } = useApp();
+function EntryRow({ ev, meta, en, queue, send, atLimit }) {
+  const { act, chainNow } = useApp();
+  const started = chainNow() >= ev.startTime;
   const zone = en.zone || 0;
   const price = ev.zones[zone]?.price ?? ev.price;
   const zoneName = ev.mode === "batch" ? `${zoneInfo(meta, ev, zone).name} ` : "";
   const isWinnerSlot = ev.mode === "lottery" && en.assigned !== 255;
   const wonZone = isWinnerSlot && ev.zones.length > 1 ? `（${zoneInfo(meta, ev, en.assigned).name}）` : "";
-  let text, badge, actions = null;
+  let text, badge, actions = null, hint = null;
   if (ev.status === "Cancelled") {
     text = `${zoneName}活動已取消`;
     if (!en.withdrawn && !en.settled) {
@@ -195,9 +208,10 @@ function EntryRow({ ev, meta, en, queue, send }) {
     actions = (
       <div className="row">
         <button className="btn small" onClick={() => act(KIND.claim, { a: ev.id, b: en.position }, (c) => c.claim(ev.id, en.position), { pending: "領票中…", success: "已領票！" })}>領票</button>
-        <button className="btn small ghost" onClick={() => act(KIND.leaveQueue, { a: ev.id, b: 0, c: en.position }, (c) => c.leaveQueue(ev.id, 0, en.position), { success: "已放棄，全額退款已記入錢包" })}>放棄並退款</button>
+        {(!started || atLimit) && <button className="btn small ghost" onClick={() => act(KIND.leaveQueue, { a: ev.id, b: 0, c: en.position }, (c) => c.leaveQueue(ev.id, 0, en.position), { success: "已放棄，全額退款已記入錢包" })}>放棄並退款</button>}
       </div>
     );
+    hint = !started ? "請在活動開始前領票或放棄。活動開始後視為成交，不能再放棄。" : atLimit ? "你已達每人上限，領不到這張票，可以放棄並全額退款。" : "活動已開始，視為成交，不能再放棄。";
   } else {
     const rank = waitlistRank(queue, ev, en.position);
     text = `${zoneName}候補第 ${rank} 位`;
@@ -208,6 +222,7 @@ function EntryRow({ ev, meta, en, queue, send }) {
     <li className="stack">
       <div className="row between"><span>{text}</span>{badge}</div>
       {actions}
+      {hint && <span className="small muted">{hint}</span>}
     </li>
   );
 }

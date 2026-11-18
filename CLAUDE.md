@@ -1,6 +1,6 @@
 # FairTicket：給 Claude Code 的專案說明
 
-完整需求在上層資料夾的《FairTicket 防黃牛實名票券系統：產品與技術規格書.md》。需求編號（EV-1、LT-4、T-08、R-01…）以規格書為準，提交與註解都引用編號。與規格書不同的設計決定列在 README「與規格書不同的設計決定」，修改前先讀。
+完整規格在 `docs/spec/`（01 產品與需求目錄、02 架構、03 合約、04 服務與資料、05 前端、06 測試；01–06 描述目前的程式；07 是 2026-11-12 已全部實作的變更 C-1～C-22 的紀錄，保留決策理由與測試案例表，現況以 01–06 為準）；待辦與優先序在 `docs/plan.md`，已知問題在 `docs/review-2026-11-11.md`。需求編號（EV-1、LT-4、T-08、R-01…）以 `docs/spec/01-product.md` 為準，提交與註解都引用編號；改了行為要同步改規格。原《產品與技術規格書》不在 repo，與它不同的設計決定列在 README「與規格書不同的設計決定」，修改前先讀。
 
 ## 回覆語言
 所有說明、註解、錯誤訊息一律使用繁體中文。
@@ -24,7 +24,7 @@
 - **換行一律 LF**（`.gitattributes`）。用 Node 腳本做多行取代前先確認檔案不是 CRLF。
 - **抽選重算**：`contracts/lib/lottery.js` 與 `web/src/lib/signing.js` 的 `shuffle` 必須與合約 `draw` 相同。
 - **批次重算**：`contracts/lib/batch.js` 與 `web/src/lib/signing.js` 的 `batchRandomness`、`shuffleBatch` 必須與合約 `settleBatch` 相同（亂數 = keccak(錨定區塊雜湊, 活動, 批次)；洗牌用「批次內的位置」）。`BatchSale.test.js` 有第二批的重算測試。
-- **合約拆成三個、共用儲存**：狀態變數只能宣告在 `FairTicketBase.sol`；`FairTicket`（主合約）找不到的函式 delegatecall 給 `FairTicketSales`，它再找不到就給 `FairTicketRelay`。粉絲操作的邏輯在 `FairTicketActions.sol`（以「行為人」參數取代 msg.sender，主合約與代付共用）。部署、測試、腳本一律用 `contracts/lib/deploy.js`（`deployFairTicket`、`attachFairTicket`、合併 ABI），不要直接 `getContractFactory("FairTicket")`。目前主合約約 23.8KB、售票模組約 22.2KB、代付與查詢模組約 16.8KB，上限 24KB：**新功能放 `FairTicketRelay`**。
+- **合約拆成三個、共用儲存**：狀態變數只能宣告在 `FairTicketBase.sol`；`FairTicket`（主合約）找不到的函式 delegatecall 給 `FairTicketSales`，它再找不到就給 `FairTicketRelay`。粉絲操作的邏輯在 `FairTicketActions.sol`（以「行為人」參數取代 msg.sender，主合約與代付共用）。部署、測試、腳本一律用 `contracts/lib/deploy.js`（`deployFairTicket`、`attachFairTicket`、合併 ABI），不要直接 `getContractFactory("FairTicket")`。目前主合約 24,151 bytes、售票模組 22,480、代付與查詢模組 17,429（2026-11-12，C-1～C-5 實測），上限 24,576：**新功能放 `FairTicketRelay`**；`FairTicketBase`／`FairTicketActions` 的程式會同時進三個合約，改完要重新量大小。
 - **代付簽章格式一致**：EIP-712 `Action`（網域 name FairTicket、version 1、主合約地址）在 `contracts/lib/relay.js`、`web/src/lib/relay.js`、`pass-service/src/relay.js` 與合約 `FairTicketRelay` 必須相同。
 - **志願配位一致**：`contracts/lib/lottery.js` 與 `web/src/lib/signing.js` 的 `allocate` 必須與合約 `_allocate` 相同。
 - **申請通行證的本人證明**：`passAuthMessage` 在 `pass-service/src/signing.js` 與 `web/src/lib/signing.js` 必須相同（`signing-web.test.js` 交叉比對）；前端 `requestPass(signer, …)` 要傳簽章者，不是地址。
@@ -38,15 +38,17 @@
 - **時間一律用鏈上時間**：通行證期限、入場碼時間窗、倒數都以區塊時間為準（本機鏈會被快轉，測試網也可能和伺服器時鐘不同）。
 - **款項先記帳、後提領**：合約裡不在迴圈中轉帳；資金守恆 `balance == totalCredits + Σ escrow`（測試 T-19 的 `assertSolvent`）。
 - **隱私**：鏈上、日誌、資料庫、LLM 提示詞都不得出現 ME ID 明文；日誌只記匿名代號前 8 碼。風險分數只給該場主辦方（錢包簽章驗證）。
-- **LLM 呼叫**：`ai/fairticket_ai/explain.py` 依 `LLM_BACKEND` 走 `claude -p`（本機訂閱）或 Anthropic API；任何失敗都退回模板。`claude -p` 必須維持不給工具、`--strict-mcp-config`、空資料夾執行、移除 `ANTHROPIC_API_KEY`。
+- **LLM 呼叫**：一律經過 `ai/fairticket_ai/llm.py` 的 `call_json`，依 `LLM_BACKEND` 走 `claude -p`（本機訂閱）、`opencode`（本機 OpenCode，C-22）或 Anthropic API；任何失敗都退回模板。`claude -p` 必須維持不給工具、`--strict-mcp-config`、空資料夾執行、移除 `ANTHROPIC_API_KEY`。`opencode` 同樣必須維持：無工具代理、空的暫存資料夾、不繼承使用者的設定／MCP／外掛／全域指示（子程序的家目錄與設定目錄都指到暫存資料夾）、用完刪除；兩個本機後端都只限本機 demo，公開部署用 `api`。`opencode` 的旗標與設定格式已對 1.19.5 驗證（`llm.py` 的 `opencode_command`、`opencode_config`；升級 OpenCode 後用 `opencode run --help` 與 `opencode debug agent fairticket-json` 重新核對，後者要顯示所有工具都是停用）。建議模型 `opencode-go/claude-haiku-5-5`，金鑰放 `.env` 的 `OPENCODE_GO_API_KEY`。
 - **AI 只標記不處分**：取消票券必須由主辦方在後台選原因代碼確認。
-- 前端文案不出現「gas」「nonce」「雜湊」；涉及金額的按鈕寫出金額（規格書 14.4）。
+- 前端文案不出現「gas」「nonce」「雜湊」；涉及金額的按鈕寫出金額（規格書 14.4）。例外：公開驗證頁 `/verify/:id` 要讓人照著重算，保留「區塊雜湊」。
+- **測試中的「現在」**：用 `helpers.js` 的 `createEvent`／`createBatch`，或先 `mine()` 再 `time.latest()`。`loadFixture` 還原後直接讀 `time.latest()` 會拿到快照當時的時間，機器慢時測試會失敗。
 
 ## 機密
 `.env` 含私鑰與金鑰，已在 `.gitignore`。不得把 `.env` 內容、種子檔（`seed-event-*.json`）或 `SUPABASE_SECRET_KEY` 寫進程式碼、提交、或貼到任何地方。`contracts/lib/demo-accounts.js` 用的是 Hardhat 公開測試金鑰，只能用在本機鏈。
 
 ## 模組地圖
-- `contracts/`：`FairTicketBase.sol`（型別、狀態、事件）、`FairTicket.sol`（抽選、候補、轉讓、入場）、`FairTicketSales.sol`（建立活動、分批搶購、管理與款項、查詢）；`test/helpers.js` 的 `deployFixture` 提供 `makePass`、`setupDrawn`、`createBatch`、`order`、`settleAll` 等工具；`scripts/seed-demo.js` 依 `ai/data/scenario.json` 在本機鏈重播並建立搶購活動 #4、#5；`scripts/rush-sim.js` 搶票模擬
+- `contracts/`：`FairTicketBase.sol`（型別、狀態、事件）、`FairTicket.sol`（抽選、候補、轉讓、入場）、`FairTicketSales.sol`（建立活動、分批搶購、管理與款項、查詢）、`FairTicketActions.sol`（粉絲操作的共用邏輯）、`FairTicketRelay.sol`（代付、取消後退手續費、分頁查詢）；`test/helpers.js` 的 `deployFixture` 提供 `makePass`、`setupDrawn`、`createBatch`、`order`、`settleAll` 等工具；`scripts/seed-demo.js` 依 `ai/data/scenario.json` 在本機鏈重播並建立搶購活動 #4、#5；`scripts/rush-sim.js` 搶票模擬
 - `pass-service/src/`：`app.js`（路由，`createApp` 可注入 identity／store／chain／relayer 供測試；含申訴與代付 API）、`identity.js`（mock／mehub）、`store.js`（Supabase／記憶體）、`keeper.js`（分批搶購自動結算）、`relay.js`（手續費代付；與 keeper 共用 `KEEPER_KEY` 錢包與 NonceManager）
 - `ai/fairticket_ai/`：`simulate` → `features` → `models` → `explain` → `pipeline` → `api`；`indexer` 讀鏈（背景同步＋快取）；`llm` 共用的 Claude 呼叫；`posts` 轉賣貼文（AI-6）
 - `web/src/`：`lib/app.jsx`（provider、帳號、`send` 交易、鏈上時間）、`lib/chain.js`（`loadEvent` 含票區、`saleState`、`seatLabel`）、`pages/`（F1–F7、O1–O4、G1–G2、P1；`EventPage` 依售票方式分 `LotteryFlow`／`BatchSale`）
+- `docs/`：`spec/`（規格）、`plan.md`（計畫與工作包）、`review-2026-11-11.md`（審查）、`review-poc/`（合約問題的概念驗證，修好後改寫成回歸測試）、`presentation.md`（demo 與簡報）

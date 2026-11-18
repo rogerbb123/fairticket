@@ -46,6 +46,8 @@ function Content() {
     const evTickets = tickets.filter((t) => t.eventId === ev.id);
     const sold = evTickets.filter((t) => !t.inPool).length;
     const waiting = queue.filter((e, i) => i >= ev.winners && !e.withdrawn && !e.settled).length;
+    // C-4：中籤但還沒領票的名額（活動開始後任何人可代領，票仍發給中籤者）
+    const unclaimed = ev.mode === "lottery" ? queue.filter((e) => e.assigned !== 255 && !e.withdrawn && !e.settled).map((e) => e.position) : [];
     let batch = null;
     if (ev.mode === "batch") {
       // 各票區：已售、候補；訂單：待配位／成交／退款
@@ -60,7 +62,7 @@ function Content() {
       };
     }
     return {
-      ev, meta, block, escrow, revenue, batch,
+      ev, meta, block, escrow, revenue, batch, unclaimed,
       gates: [...gates].filter(([, on]) => on).map(([g]) => g),
       stats: {
         entrants: queue.length,
@@ -75,7 +77,7 @@ function Content() {
   if (loading && !data) return <Loading />;
   if (error) return <ErrorBox error={error} />;
   if (!data) return <div className="notice">找不到此活動</div>;
-  const { ev, meta, block, gates, stats, escrow, revenue, batch } = data;
+  const { ev, meta, block, gates, stats, escrow, revenue, batch, unclaimed } = data;
   if (ev.organizer.toLowerCase() !== address.toLowerCase())
     return <div className="notice bad">只有這場活動的主辦方（{short(ev.organizer)}）可以管理。請切換帳號。</div>;
 
@@ -108,6 +110,14 @@ function Content() {
     await devTimeTravel(seconds);
     await syncTime();
     refresh();
+  }
+
+  // C-4：逐筆代領；某一筆失敗（例如中籤者已達每人上限）不影響其他筆
+  async function claimAll() {
+    for (const position of unclaimed) {
+      await send((c) => c.claim(ev.id, position), { pending: "代為領票中…", success: "已代為領票" });
+      await new Promise((r) => setTimeout(r, 300)); // 連線對同一個查詢有 250ms 快取：本機鏈出塊太快，馬上送下一筆會拿到舊的交易序號
+    }
   }
 
   function addGate(addr) {
@@ -206,6 +216,12 @@ function Content() {
       <div className="card">
         <h2>款項</h2>
         <p className="small">已售票款 {mec(revenue)}，活動開始（{fmtTime(ev.startTime)}）後才能結算，確保取消時所有人都能全額退款。</p>
+        {ev.status === "Drawn" && now >= ev.startTime && unclaimed.length > 0 && (
+          <div className="notice" style={{ marginBottom: 10 }}>
+            <p className="small" style={{ marginTop: 0 }}>還有 <b>{unclaimed.length}</b> 位中籤者未領票。活動開始後視為成交：代為領票後，票會發到中籤者的錢包，票款才會算進可結算的金額。</p>
+            <button className="btn small" onClick={claimAll}>代為領票（{unclaimed.length} 筆）</button>
+          </div>
+        )}
         <button className="btn ghost block" disabled={ev.status !== "Drawn" || now < ev.startTime || revenue === 0n}
           onClick={() => send((c) => c.settleRevenue(ev.id), { success: "票款已記入你的錢包，可到「錢包」提領" })}>結算票款</button>
       </div>

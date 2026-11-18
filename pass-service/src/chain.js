@@ -30,15 +30,9 @@ function createChain({ rpcUrl, contractAddress, abi, deployBlock = 0, timeoutMs 
       return info.organizer;
     },
     /** 這張票被主辦方取消的紀錄（TicketRevoked）：{ wallet, reasonCode } 或 null */
-    async findRevocation(eventId, tokenId) {
+    async findRevocation(eventId, tokenId, wallet) {
       if (!contract) throw Object.assign(new Error("尚未部署合約"), { code: "CHAIN_UNAVAILABLE" });
-      const latest = await provider.getBlockNumber();
-      const filter = contract.filters.TicketRevoked(eventId, tokenId);
-      for (let start = Number(deployBlock) || 0; start <= latest; start += 9000) {
-        const logs = await contract.queryFilter(filter, start, Math.min(start + 8999, latest));
-        if (logs.length) return { wallet: logs[0].args.wallet, reasonCode: Number(logs[0].args.reasonCode) };
-      }
-      return null;
+      return findRevocation({ provider, contract, deployBlock }, eventId, tokenId, wallet);
     },
     async isGate(eventId, wallet) {
       if (!contract) throw Object.assign(new Error("尚未部署合約"), { code: "CHAIN_UNAVAILABLE" });
@@ -59,4 +53,20 @@ function createChain({ rpcUrl, contractAddress, abi, deployBlock = 0, timeoutMs 
   };
 }
 
-module.exports = { createChain, retryable };
+/** C-12：掃完每個區段，依區塊與日誌順序選出本人最後一次被取消的紀錄。 */
+async function findRevocation({ provider, contract, deployBlock = 0 }, eventId, tokenId, wallet) {
+  const latest = await provider.getBlockNumber();
+  const filter = contract.filters.TicketRevoked(eventId, tokenId);
+  let last = null;
+  for (let start = Number(deployBlock) || 0; start <= latest; start += 9000) {
+    const logs = await contract.queryFilter(filter, start, Math.min(start + 8999, latest));
+    for (const entry of logs) {
+      if (entry.args.wallet.toLowerCase() !== wallet.toLowerCase()) continue;
+      if (!last || entry.blockNumber > last.blockNumber ||
+          (entry.blockNumber === last.blockNumber && entry.index > last.index)) last = entry;
+    }
+  }
+  return last ? { wallet: last.args.wallet, reasonCode: Number(last.args.reasonCode) } : null;
+}
+
+module.exports = { createChain, retryable, findRevocation };

@@ -1,22 +1,23 @@
 // 鏈下資料（規格書第 15 節）：有 Supabase secret key 時寫入 Supabase，否則存在記憶體（重啟即消失）。
 const { createClient } = require("@supabase/supabase-js");
 
-function memoryStore(seedMeta = {}) {
+function memoryStore(seedMeta = {}, deploymentId = "") {
   const meta = new Map(Object.entries(seedMeta).map(([id, m]) => [Number(id), { event_id: Number(id), ...m }]));
   const passRequests = [];
   const gateSessions = new Map();
-  const appeals = new Map(); // `${eventId}:${tokenId}` =>
+  const appeals = new Map(); // C-8：申訴依票號與錢包區分
   return {
     kind: "memory",
     async upsertAppeal(a) {
-      const key = `${a.event_id}:${a.token_id}`;
+      a = { ...a, wallet: a.wallet.toLowerCase() };
+      const key = `${a.event_id}:${a.token_id}:${a.wallet}`;
       const old = appeals.get(key);
       if (old?.status === "replied") return { conflict: true };
       appeals.set(key, { ...old, ...a, status: "open", created_at: old?.created_at || new Date().toISOString() });
       return { ok: true };
     },
-    async replyAppeal(eventId, tokenId, reply) {
-      const key = `${eventId}:${tokenId}`;
+    async replyAppeal(eventId, tokenId, reply, wallet) {
+      const key = `${eventId}:${tokenId}:${wallet.toLowerCase()}`;
       const old = appeals.get(key);
       if (!old) return null;
       appeals.set(key, { ...old, reply, status: "replied", replied_at: new Date().toISOString() });
@@ -35,10 +36,10 @@ function memoryStore(seedMeta = {}) {
       return [...meta.values()];
     },
     async logPassRequest(row) {
-      passRequests.push({ ...row, requested_at: new Date().toISOString() });
+      passRequests.push({ ...row, deployment: deploymentId, requested_at: new Date().toISOString() });
     },
     async saveGateSession(row) {
-      gateSessions.set(`${row.event_id}:${row.gate_wallet}:${row.device_id}`, { ...row, updated_at: new Date().toISOString() });
+      gateSessions.set(`${row.event_id}:${row.gate_wallet}:${row.device_id}`, { ...row, deployment: deploymentId, updated_at: new Date().toISOString() });
     },
     passRequests,
     gateSessions,
@@ -52,7 +53,7 @@ function memoryStore(seedMeta = {}) {
  */
 function supabaseStore({ url, key, seedMeta = {}, deploymentId = "", client }) {
   const sb = client || createClient(url, key, { auth: { persistSession: false } });
-  const schema = { scoped: true, zones: true, appeals: true };
+  const schema = { scoped: true, zones: true, appeals: true, deployment: true };
   const fallback = memoryStore(); // appeals 資料表還沒建立時，申訴暫存在記憶體
   const strip = (m) => {
     if (schema.zones) return m;
@@ -79,6 +80,12 @@ function supabaseStore({ url, key, seedMeta = {}, deploymentId = "", client }) {
     if (error && /zones|notice/.test(error.message)) {
       schema.zones = false;
       console.warn("[store] events_meta 缺少 zones／notice 欄位，請重新執行 supabase/schema.sql");
+    }
+    // C-8：第六版欄位尚未建立時，保留舊版寫入方式。
+    ({ error } = await sb.from("gate_sessions").select("deployment").limit(1));
+    if (error && /deployment/.test(error.message)) {
+      schema.deployment = false;
+      console.warn("[store] C-8：尚未升級第六版，驗票與通行證紀錄不分部署，請重新執行 supabase/schema.sql");
     }
     // 本機種子活動的展示資訊：這次部署還沒有才寫入（不覆蓋主辦方之後的修改）
     for (const [id, m] of Object.entries(seedMeta)) {
@@ -112,18 +119,19 @@ function supabaseStore({ url, key, seedMeta = {}, deploymentId = "", client }) {
     },
     async upsertAppeal(a) {
       await ready;
+      a = { ...a, wallet: a.wallet.toLowerCase() };
       if (!schema.appeals) return fallback.upsertAppeal(a);
-      const { data: old } = await sb.from("appeals").select("status").eq("deployment", deploymentId).eq("event_id", a.event_id).eq("token_id", a.token_id).maybeSingle();
+      const { data: old } = await sb.from("appeals").select("status").eq("deployment", deploymentId).eq("event_id", a.event_id).eq("token_id", a.token_id).eq("wallet", a.wallet).maybeSingle();
       if (old?.status === "replied") return { conflict: true };
-      const { error } = await sb.from("appeals").upsert({ deployment: deploymentId, ...a, status: "open" }, { onConflict: "deployment,event_id,token_id" });
+      const { error } = await sb.from("appeals").upsert({ deployment: deploymentId, ...a, status: "open" }, { onConflict: `deployment,event_id,token_id${schema.deployment ? ",wallet" : ""}` });
       if (error) throw error;
       return { ok: true };
     },
-    async replyAppeal(eventId, tokenId, reply) {
+    async replyAppeal(eventId, tokenId, reply, wallet) {
       await ready;
-      if (!schema.appeals) return fallback.replyAppeal(eventId, tokenId, reply);
+      if (!schema.appeals) return fallback.replyAppeal(eventId, tokenId, reply, wallet);
       const { data, error } = await sb.from("appeals").update({ reply, status: "replied", replied_at: new Date().toISOString() })
-        .eq("deployment", deploymentId).eq("event_id", Number(eventId)).eq("token_id", Number(tokenId)).select().maybeSingle();
+        .eq("deployment", deploymentId).eq("event_id", Number(eventId)).eq("token_id", Number(tokenId)).eq("wallet", wallet.toLowerCase()).select().maybeSingle();
       if (error) throw error;
       return data;
     },
@@ -138,13 +146,17 @@ function supabaseStore({ url, key, seedMeta = {}, deploymentId = "", client }) {
       return data;
     },
     async logPassRequest(row) {
-      const { error } = await sb.from("pass_requests").insert(row);
+      await ready;
+      const { error } = await sb.from("pass_requests").insert({ ...row, ...(schema.deployment ? { deployment: deploymentId } : {}) });
       if (error) console.warn("[store] 寫入 pass_requests 失敗：", error.message);
     },
     async saveGateSession(row) {
-      let { error } = await sb.from("gate_sessions").upsert({ ...row, updated_at: new Date().toISOString() });
+      await ready;
+      row = { ...row, ...(schema.deployment ? { deployment: deploymentId } : {}) };
+      const options = { onConflict: `${schema.deployment ? "deployment," : ""}event_id,gate_wallet,device_id` };
+      let { error } = await sb.from("gate_sessions").upsert({ ...row, updated_at: new Date().toISOString() }, options);
       // 舊版 schema 沒有 updated_at：不帶這個欄位再試一次
-      if (error && /updated_at/.test(error.message)) ({ error } = await sb.from("gate_sessions").upsert(row));
+      if (error && /updated_at/.test(error.message)) ({ error } = await sb.from("gate_sessions").upsert(row, options));
       if (error) throw error;
     },
   };
@@ -153,7 +165,7 @@ function supabaseStore({ url, key, seedMeta = {}, deploymentId = "", client }) {
 function createStore(cfg) {
   if (cfg.supabaseUrl && cfg.supabaseKey) return supabaseStore({ url: cfg.supabaseUrl, key: cfg.supabaseKey, seedMeta: cfg.seedMeta, deploymentId: cfg.deploymentId });
   console.warn("[store] 未設定 SUPABASE_SECRET_KEY，鏈下資料改存記憶體");
-  return memoryStore(cfg.seedMeta);
+  return memoryStore(cfg.seedMeta, cfg.deploymentId);
 }
 
 module.exports = { createStore, memoryStore, supabaseStore };

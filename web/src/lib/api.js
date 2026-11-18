@@ -165,10 +165,10 @@ export async function eventAppeals(signer, eventId) {
   const r = await request(PASS_URL, `/v1/appeals/${eventId}`, { headers: await signedHeaders(signer, { ts, text: `FairTicket 申訴管理\n活動:${eventId}\n時間:${ts}` }) });
   return r.appeals;
 }
-export async function replyAppeal(signer, eventId, tokenId, reply) {
+export async function replyAppeal(signer, eventId, tokenId, reply, wallet) {
   const ts = nowTs();
   const text = `FairTicket 申訴回覆\n活動:${eventId}\n票號:${tokenId}\n時間:${ts}\n內容:${hashText(reply)}`;
-  return request(PASS_URL, `/v1/appeals/${eventId}/${tokenId}/reply`, { method: "POST", body: { reply }, headers: await signedHeaders(signer, { ts, text }) });
+  return request(PASS_URL, `/v1/appeals/${eventId}/${tokenId}/reply`, { method: "POST", body: { reply, wallet }, headers: await signedHeaders(signer, { ts, text }) });
 }
 export const appealStats = (eventId) => request(PASS_URL, `/v1/appeals/${eventId}/stats`).catch(() => null);
 

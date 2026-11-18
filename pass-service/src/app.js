@@ -49,6 +49,7 @@ const wallNow = () => Math.floor(Date.now() / 1000);
 function createApp({ cfg, identity, store, chain, chainNow, relayer = null, sponsor = null, now = wallNow, log = console }) {
   chainNow = chainNow || (async () => Number((await chain.latestBlock()).timestamp));
   const app = express();
+  if (cfg.trustProxy) app.set("trust proxy", cfg.trustProxy);
   app.use(cors({ origin: cfg.corsOrigins }));
   app.use(express.json({ limit: "256kb" }));
 
@@ -56,9 +57,37 @@ function createApp({ cfg, identity, store, chain, chainNow, relayer = null, spon
   const salt = saltToBytes32(cfg.secretSalt);
   const hits = new Map();
   const relayHits = new Map();
+  const rpcHits = new Map(); // C-11：每個來源 IP 的固定 60 秒視窗
+  const rpcRate = cfg.rpcRatePerMin ?? 600;
+  const reserveWei = parseEther(String(cfg.platformReserveMec ?? "0"));
+  let balanceCache = null;
+  let balancePending = null;
+  // C-13：平台餘額只供代付與體驗工具判斷，不影響 keeper。
+  async function platformLow() {
+    if (!sponsor || reserveWei <= 0n) return false;
+    if (balanceCache && now() - balanceCache.at < 30) return balanceCache.low;
+    if (!balancePending) {
+      balancePending = (async () => {
+        const balance = await chain.provider.getBalance(await sponsor.getAddress());
+        balanceCache = { at: now(), low: balance < reserveWei };
+        return balanceCache.low;
+      })().finally(() => { balancePending = null; });
+    }
+    return balancePending;
+  }
+  async function reserveAllows(res, code) {
+    try {
+      if (!(await platformLow())) return true;
+      fail(res, code);
+    } catch {
+      fail(res, "CHAIN_UNAVAILABLE");
+    }
+    return false;
+  }
   // 定時清掉一分鐘前的限流紀錄，服務長時間執行時記憶體不會一直變大
   const pruneTimer = setInterval(() => {
     const t = Date.now();
+    for (const [ip, v] of rpcHits) if (now() - v.start >= 60) rpcHits.delete(ip);
     for (const m of [hits, relayHits]) {
       for (const [k, v] of m) {
         const recent = v.filter((x) => t - x < RATE_LIMIT.windowMs);
@@ -103,7 +132,8 @@ function createApp({ cfg, identity, store, chain, chainNow, relayer = null, spon
   app.get("/v1/health", async (_req, res) => {
     try {
       const [chainId, block] = await Promise.all([chain.chainId(), chain.latestBlock()]);
-      res.json({ ok: true, chainId, latestBlock: block.number, chainTime: block.timestamp, contract: cfg.contractAddress, identityMode: identity.mode, store: store.kind });
+      const platform = sponsor ? { platformLow: await platformLow() } : {};
+      res.json({ ...platform, ok: true, chainId, latestBlock: block.number, chainTime: block.timestamp, contract: cfg.contractAddress, identityMode: identity.mode, store: store.kind });
     } catch {
       res.status(502).json({ ok: false, error: { code: "CHAIN_UNAVAILABLE", message: ERR.CHAIN_UNAVAILABLE[1] } });
     }
@@ -119,7 +149,9 @@ function createApp({ cfg, identity, store, chain, chainNow, relayer = null, spon
         contract: cfg.contractAddress,
         deployBlock: cfg.deployBlock || 0,
         abi: cfg.abi,
-        relay: !!relayer, // 是否提供手續費代付
+        deploymentId: cfg.deploymentId ?? null, // C-15：公開部署資訊
+        modules: { sales: cfg.modules?.sales ?? null, relay: cfg.modules?.relay ?? null },
+        relay: !!relayer && !(await platformLow()), // 是否提供手續費代付
         demoAccounts: chainId === 31337 ? cfg.demoAccounts || null : null,
         explorer: cfg.explorerUrl || null,
         identityMode: identity.mode, // mock＝體驗模式（模擬身分），mehub＝真實 ME ID
@@ -137,7 +169,7 @@ function createApp({ cfg, identity, store, chain, chainNow, relayer = null, spon
     if (!isAddress(address)) return fail(res, "BAD_REQUEST");
     try {
       const id = await identity.lookup(getAddress(address));
-      res.json({ hasMeId: id.hasMeId, kycVerified: id.kycVerified, kycLevel: id.kycLevel || null, accessible: !!id.accessible });
+      res.json({ hasMeId: id.hasMeId, kycVerified: id.kycVerified, kycLevel: id.kycLevel || null });
     } catch (e) {
       log.warn?.(`[identity] 查詢失敗 ${address}: ${e.message}`);
       fail(res, "CHAIN_UNAVAILABLE");
@@ -198,6 +230,17 @@ function createApp({ cfg, identity, store, chain, chainNow, relayer = null, spon
     const calls = Array.isArray(body) ? body : [body];
     if (!calls.length || calls.length > 50) return fail(res, "BAD_REQUEST");
     for (const c of calls) if (!rpcAllowed(c?.method)) return fail(res, "METHOD_NOT_ALLOWED", c?.method);
+    // C-11：批次逐筆計數，超額時整批都不轉發。
+    if (rpcRate > 0) {
+      const t = now();
+      let window = rpcHits.get(req.ip);
+      if (!window || t - window.start >= 60) {
+        window = { start: t, count: 0 };
+        rpcHits.set(req.ip, window);
+      }
+      if (window.count + calls.length > rpcRate) return fail(res, "RATE_LIMITED");
+      window.count += calls.length;
+    }
     // 讀取最多試 3 次；送交易只送一次（重送可能造成誤判失敗）
     const maxAttempts = chain.retryable && !chain.retryable(body) ? 1 : 3;
     for (let attempt = 1; ; attempt++) {
@@ -277,6 +320,7 @@ function createApp({ cfg, identity, store, chain, chainNow, relayer = null, spon
   // POST /v1/demo/faucet { address }：體驗錢包自動領測試幣（每個地址 10 分鐘 1 次、每個 IP 每小時 10 次、全站每天 300 次）
   app.post("/v1/demo/faucet", async (req, res) => {
     if (!faucetOn()) return fail(res, "METHOD_NOT_ALLOWED");
+    if (!(await reserveAllows(res, "METHOD_NOT_ALLOWED"))) return;
     const { address } = req.body || {};
     if (!isAddress(address || "")) return fail(res, "BAD_REQUEST");
     const wallet = getAddress(address);
@@ -340,6 +384,7 @@ function createApp({ cfg, identity, store, chain, chainNow, relayer = null, spon
   let sybilBusy = false;
   app.post("/v1/demo/sybils/:eventId", async (req, res) => {
     if (!demoToolsOn()) return fail(res, "METHOD_NOT_ALLOWED");
+    if (!(await reserveAllows(res, "METHOD_NOT_ALLOWED"))) return;
     const eventId = parseEventId(req.params.eventId);
     if (!eventId) return fail(res, "BAD_REQUEST");
     const who = signedBy(req, (ts) => sybilMessage(eventId, ts));
@@ -390,6 +435,7 @@ function createApp({ cfg, identity, store, chain, chainNow, relayer = null, spon
 
   app.post("/v1/relay", async (req, res) => {
     if (!relayer) return fail(res, "RELAY_DISABLED");
+    if (!(await reserveAllows(res, "RELAY_DISABLED"))) return;
     const action = parseAction(req.body?.action || {});
     const sig = req.body?.sig;
     if (!action || typeof sig !== "string" || !/^0x[0-9a-fA-F]{130}$/.test(sig)) return fail(res, "BAD_REQUEST");
@@ -446,7 +492,7 @@ function createApp({ cfg, identity, store, chain, chainNow, relayer = null, spon
     const who = signedBy(req, (ts) => appealMessage(eventId, tokenId, ts, message));
     if (!who) return fail(res, "AUTH_INVALID");
     try {
-      const rev = await chain.findRevocation(eventId, tokenId);
+      const rev = await chain.findRevocation(eventId, tokenId, who);
       if (!rev || rev.wallet.toLowerCase() !== who.toLowerCase()) return fail(res, "NOT_REVOKED");
       const r = await store.upsertAppeal({ event_id: eventId, token_id: tokenId, wallet: who.toLowerCase(), reason_code: rev.reasonCode, message: message.trim() });
       if (r.conflict) return fail(res, "APPEAL_CLOSED");
@@ -501,7 +547,16 @@ function createApp({ cfg, identity, store, chain, chainNow, relayer = null, spon
       const organizer = await eventExists(eventId);
       if (!organizer) return fail(res, "EVENT_NOT_FOUND");
       if (organizer.toLowerCase() !== who.toLowerCase()) return fail(res, "NOT_ORGANIZER");
-      const row = await store.replyAppeal(eventId, tokenId, reply.trim());
+      // C-12：指定申訴錢包；舊客戶端省略時，只能選唯一一筆。
+      let wallet = req.body.wallet;
+      if (wallet !== undefined && !isAddress(wallet || "")) return fail(res, "BAD_REQUEST");
+      if (wallet === undefined) {
+        const appeals = (await store.listAppeals({ eventId })).filter((a) => Number(a.token_id) === tokenId);
+        if (appeals.length > 1) return fail(res, "BAD_REQUEST");
+        if (!appeals.length) return fail(res, "APPEAL_NOT_FOUND");
+        wallet = appeals[0].wallet;
+      }
+      const row = await store.replyAppeal(eventId, tokenId, reply.trim(), wallet);
       if (!row) return fail(res, "APPEAL_NOT_FOUND");
       res.json({ ok: true });
     } catch {

@@ -440,3 +440,91 @@ describe("FairTicket 合約單元測試（規格書 17.1）", function () {
     });
   });
 });
+
+// C-4、C-5：活動開始後中籤成交，不能再放棄或由主辦方取消票券。
+describe('WP-1 抽選成交與取消期限', function () {
+  it('C4-a 活動開始前其他人不能代領', async function () {
+    const f = await loadFixture(deployFixture); const { ev, winners } = await f.setupDrawn();
+    await expect(f.ft.connect(f.outsider).claim(ev.eventId, winners[0].position)).to.be.revertedWithCustomError(f.ft, 'NotWinner');
+    await f.assertSolvent([ev.eventId]);
+  });
+  it('C4-b 開始後代領，票與志願差額歸中籤者，票款可再次結算', async function () {
+    const f = await loadFixture(deployFixture);
+    const ev = await f.createEvent({ zones: [{ price: PRICE, supply: 1 }, { price: PRICE * 2n, supply: 1 }] });
+    await time.increaseTo(ev.params.regStart);
+    for (let i = 0; i < 2; i++) {
+      const p = await f.makePass(f.fans[i], `did:c4:${i}`, ev.eventId);
+      await f.ft.connect(f.fans[i]).registerZones(ev.eventId, 1, 0, p.nullifier, p.expiry, p.sig, { value: PRICE * 2n });
+    }
+    await f.drawAll(ev); const q = await f.ft.getQueue(ev.eventId, 0, 0, 10);
+    const cheap = q.findIndex(en => en.assigned === 0n); const costly = 1 - cheap;
+    const winner = f.fans.find(s => s.address === q[cheap].wallet);
+    await time.increaseTo(ev.params.startTime);
+    await f.ft.connect(f.outsider).claim(ev.eventId, costly);
+    await f.ft.connect(f.organizer).settleRevenue(ev.eventId);
+    await expect(f.ft.connect(f.outsider).claim(ev.eventId, cheap)).to.emit(f.ft, 'TicketClaimed').withArgs(ev.eventId, 2, cheap, q[cheap].nullifier, winner.address);
+    expect(await f.ft.ownerOf(2)).to.equal(winner.address);
+    expect(await f.ft.credits(winner.address)).to.equal(PRICE);
+    expect(await f.ft.credits(f.outsider.address)).to.equal(0n);
+    expect(await f.ft.revenue(ev.eventId)).to.equal(PRICE);
+    await f.ft.connect(f.organizer).settleRevenue(ev.eventId);
+    expect(await f.ft.credits(f.organizer.address)).to.equal(PRICE * 3n);
+    await f.assertSolvent([ev.eventId]);
+  });
+  it('C4-c F-03 開始後未領中籤者不能放棄退款', async function () {
+    const f = await loadFixture(deployFixture); const { ev, winners } = await f.setupDrawn();
+    await time.increaseTo(ev.params.startTime);
+    await expect(f.ft.connect(winners[0].signer).leaveQueue(ev.eventId, 0, winners[0].position)).to.be.revertedWithCustomError(f.ft, 'WrongStatus');
+    expect(await f.ft.credits(winners[0].signer.address)).to.equal(0n);
+    await f.assertSolvent([ev.eventId]);
+  });
+  it('C4-d 開始後未中籤候補仍可全額退款', async function () {
+    const f = await loadFixture(deployFixture); const { ev, waitlist } = await f.setupDrawn();
+    await time.increaseTo(ev.params.startTime);
+    await f.ft.connect(waitlist[0].signer).leaveQueue(ev.eventId, 0, waitlist[0].position);
+    expect(await f.ft.credits(waitlist[0].signer.address)).to.equal(PRICE);
+    await f.assertSolvent([ev.eventId]);
+  });
+  it('C4-e 中籤者先受讓至上限，開始後不能領但可全額退款', async function () {
+    const f = await loadFixture(deployFixture); const { ev, winners } = await f.setupDrawn();
+    const tokenId = await f.claimTicket(ev, winners[0]); const w = winners[1];
+    await f.ft.connect(winners[0].signer).offerToFriend(tokenId, w.signer.address, 0);
+    const p = await f.makePass(w.signer, w.did, ev.eventId);
+    await f.ft.connect(w.signer).acceptFriendOffer(tokenId, p.nullifier, p.expiry, p.sig);
+    await time.increaseTo(ev.params.startTime);
+    await expect(f.ft.connect(f.outsider).claim(ev.eventId, w.position)).to.be.revertedWithCustomError(f.ft, 'LimitReached');
+    await f.ft.connect(w.signer).leaveQueue(ev.eventId, 0, w.position);
+    expect(await f.ft.credits(w.signer.address)).to.equal(PRICE);
+    await f.assertSolvent([ev.eventId]);
+  });
+  it('C4-f 開始前放棄中籤仍全額退款，名額進候補池', async function () {
+    const f = await loadFixture(deployFixture); const { ev, winners } = await f.setupDrawn({ supply: 1, nFans: 1 });
+    await f.ft.connect(winners[0].signer).leaveQueue(ev.eventId, 0, winners[0].position);
+    expect(await f.ft.credits(winners[0].signer.address)).to.equal(PRICE);
+    expect(await f.ft.poolPending(ev.eventId, 0)).to.equal(1n);
+    expect((await f.ft.tickets(1)).holder).to.equal(ethers.ZeroHash);
+    await f.assertSolvent([ev.eventId]);
+  });
+  it('C-5 F-04 開始前可取消，開始後即使尚未結算票款也禁止取消', async function () {
+    const f = await loadFixture(deployFixture); const { ev, winners } = await f.setupDrawn({ supply: 2, nFans: 2 });
+    const a = await f.claimTicket(ev, winners[0]); const b = await f.claimTicket(ev, winners[1]);
+    await expect(f.ft.connect(f.organizer).revokeTicket(a, 1)).to.emit(f.ft, 'TicketRevoked');
+    expect(await f.ft.credits(winners[0].signer.address)).to.equal(PRICE);
+    await time.increaseTo(ev.params.startTime);
+    await expect(f.ft.connect(f.organizer).revokeTicket(b, 1)).to.be.revertedWithCustomError(f.ft, 'WrongStatus');
+    await f.ft.connect(f.organizer).settleRevenue(ev.eventId);
+    await expect(f.ft.connect(f.organizer).revokeTicket(b, 1)).to.be.revertedWithCustomError(f.ft, 'WrongStatus');
+    await f.assertSolvent([ev.eventId]);
+  });
+  it('F-05 C-6 零元受讓被取消仍退原價給現任持有人', async function () {
+    const f = await loadFixture(deployFixture); const { ev, winners } = await f.setupDrawn();
+    const tokenId = await f.claimTicket(ev, winners[0]); const friend = f.fans[10];
+    await f.ft.connect(winners[0].signer).offerToFriend(tokenId, friend.address, 0);
+    const p = await f.makePass(friend, 'did:me:friend', ev.eventId);
+    await f.ft.connect(friend).acceptFriendOffer(tokenId, p.nullifier, p.expiry, p.sig);
+    await f.ft.connect(f.organizer).revokeTicket(tokenId, 2);
+    expect(await f.ft.credits(friend.address)).to.equal(PRICE);
+    expect(await f.ft.credits(winners[0].signer.address)).to.equal(0n);
+    await f.assertSolvent([ev.eventId]);
+  });
+});
