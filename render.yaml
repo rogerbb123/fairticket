@@ -1,6 +1,6 @@
 # Render Blueprint：身分驗證服務（pass-service）與 AI 服務，真實模式＋體驗模式各一份。
 # 用法：Render Dashboard → New → Blueprint → 選這個 repo。標記 sync: false 的值會在建立時詢問，
-#       請從身分驗證服務負責人電腦的 .env.metestnet 貼上（不要提交到 git）。步驟與注意事項見 docs/部署-後端服務.md。
+#       請從組長的 .env 貼上（2026-11-18 起全隊統一）（不要提交到 git）。步驟與注意事項見 docs/部署-後端服務.md。
 # 前提：區塊鏈組員已部署合約，deployments/metestnet.json（真實）與 metestnetdemo.json（體驗）已提交。
 
 services:
@@ -22,8 +22,8 @@ services:
       - { key: ME_EVM_RPC_URL, value: "http://118.175.0.249:8545" }
       - { key: ME_HUB_REST_URL, value: "http://118.175.0.249:1317" }
       - { key: ME_KYC_MIN_LEVEL, value: KYC_LEVEL_TWO } # 官方確認前的暫定門檻；改成 KYC_LEVEL_ONE 等於「有 ME ID 就好」
-      - { key: PASS_SIGNER_KEY, sync: false }      # .env.metestnet 的 PASS_SIGNER_KEY
-      - { key: SECRET_SALT, sync: false }          # .env.metestnet 的 SECRET_SALT（上線後不可更換）
+      - { key: PASS_SIGNER_KEY, sync: false }      # 組長 .env 的 PASS_SIGNER_KEY
+      - { key: SECRET_SALT, sync: false }          # 組長 .env 的 SECRET_SALT（上線後不可更換）
       - { key: KEEPER_KEY, sync: false }           # 手續費代付＋自動結算錢包（區塊鏈組員提供、需少量 MEC）
       - { key: CORS_ORIGINS, sync: false }         # 技術組員 B 的網頁網址，例如 https://fairticket.vercel.app
       - { key: SUPABASE_URL, sync: false }
@@ -67,8 +67,8 @@ services:
       - { key: PASS_SERVICE_PORT, value: "10000" }
       - { key: TRUST_PROXY, value: "1" }
       - { key: ME_EVM_RPC_URL, value: "http://118.175.0.249:8545" }
-      - { key: PASS_SIGNER_KEY, sync: false }      # .env.metestnet 的 DEMO_PASS_SIGNER_KEY（和真實模式不同把）
-      - { key: SECRET_SALT, sync: false }          # .env.metestnet 的 DEMO_SECRET_SALT
+      - { key: PASS_SIGNER_KEY, sync: false }      # 體驗模式的簽章私鑰（和真實模式不同把，由第 1 項負責人決定）
+      - { key: SECRET_SALT, sync: false }          # 體驗模式的鹽值
       - { key: KEEPER_KEY, sync: false }
       - { key: CORS_ORIGINS, sync: false }
       - { key: SUPABASE_URL, sync: false }

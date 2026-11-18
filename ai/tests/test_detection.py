@@ -119,3 +119,14 @@ def test_c16_reclaimed_release_is_not_counted(scored):
     feats, _ = build_features(data)
     again = score(feats)
     assert again[again["nullifier"] == normal["nullifier"]].iloc[0]["level"] == "low"
+
+
+def test_template_explanation_sub_second_and_sub_hour():
+    """測試網實測（2026-11-18）：同一區塊內登記、剛建立的錢包不寫成「0 秒」「0 小時」"""
+    from fairticket_ai.explain import template_explanation
+
+    row = pd.Series({"top_reasons": ["reg_delay_sec=0.4", "wallet_age_hr=0.2", "cluster_reg_spread_sec=0"]})
+    text = template_explanation(row)
+    assert text == "開放 1 秒內就登記，錢包建立不到 1 小時，群組成員幾乎同時登記。"
+    row = pd.Series({"top_reasons": ["wallet_age_hr=5", "cluster_reg_spread_sec=40"]})
+    assert template_explanation(row) == "錢包僅建立 5 小時，群組成員登記時間只相差約 40 秒。"
