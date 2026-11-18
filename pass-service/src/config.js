@@ -42,6 +42,8 @@ function loadConfig() {
     explorerUrl: process.env.EXPLORER_URL ?? (NETWORK.startsWith("metestnet") ? "https://www.explorer-testnet.me" : ""),
     // 體驗模式（模擬身分）專用工具：紅隊演練。真實模式（mehub）一律關閉
     demoTools: identityMode === "mock" && (NETWORK === "localhost" || process.env.DEMO_TOOLS === "on"),
+    // 紅隊演練的人頭名單（開獎後自動領票用；不含私鑰），服務重開後繼續處理
+    sybilCrewFile: path.join(DEPLOY_DIR, `sybil-crews.${NETWORK}.json`),
     // 體驗模式自動發測試幣給新的體驗錢包（MEC，例如 0.05）；未設定＝不發
     faucetMec: identityMode === "mock" && NETWORK !== "localhost" ? process.env.FAUCET_MEC || "" : "",
     // mock 模式下，不在名單上的地址是否視為已 KYC 的獨立真人（方便用 MetaMask 測試）

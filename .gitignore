@@ -21,6 +21,9 @@ contracts/coverage/
 deployments/localhost.json
 deployments/*.localhost.json
 deployments/mock-identities.json
+# 紅隊演練的人頭名單（體驗模式也會產生）
+deployments/sybil-crews.*.json
+deployments/*.tmp
 ai/data/risk-*.json
 ai/data/graph-*.json
 ai/data/chain-cache-*.json

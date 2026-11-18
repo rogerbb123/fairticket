@@ -36,7 +36,9 @@ export const getConfig = () => request(PASS_URL, "/v1/config");
 export const getHealth = () => request(PASS_URL, "/v1/health");
 export const getAiHealth = () => request(AI_URL, "/v1/health");
 export const requestFaucet = (address) => request(PASS_URL, "/v1/demo/faucet", { method: "POST", body: { address } });
-/** 紅隊演練：現場建立一個金主＋count 個人頭錢包並登記（只在體驗模式／本機開放） */
+/** 紅隊演練的進度：{ drill: null | { tactic, state, count, won, done, failed, … } } */
+export const getSybilDrill = (eventId) => request(PASS_URL, `/v1/demo/sybils/${eventId}`);
+/** 紅隊演練：依手法現場建立人頭錢包並登記（只在體驗模式／本機開放） */
 export async function runSybilDrill(signer, eventId, count, tactic) {
   const ts = Math.floor(Date.now() / 1000);
   const sig = await signer.signMessage(`FairTicket 紅隊演練

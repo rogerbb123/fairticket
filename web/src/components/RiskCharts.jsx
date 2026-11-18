@@ -139,7 +139,7 @@ export function ModelEval() {
           ))}
         </div>
       )}
-      <p className="hint">{evalData.note}（{evalData.generated} 以 <code>python -m fairticket_ai.evaluate --mode both --seeds 5 --json</code> 產生）。紅隊測試中，交易所入金、慢慢養帳號、真人人頭 0 元轉讓、賣入場金鑰仍抓不到。</p>
+      <p className="hint">{evalData.note}（{evalData.generated} 以 <code>python -m fairticket_ai.evaluate --mode both --seeds 5 --json</code> 產生）。紅隊測試（<code>python -m fairticket_ai.redteam</code>）中，多層注資、資金回收的集團只進中風險（審核名單、不判高風險）；交易所入金、找真人當人頭（0 元轉讓或賣入場金鑰）抓不到。</p>
     </div>
   );
 }
