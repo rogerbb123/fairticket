@@ -16,7 +16,7 @@
 | `/org/new` | O2 | `OrgCreate.jsx` | 主辦方 | 建立活動 |
 | `/org/:id` | O3 | `OrgManage.jsx` | 主辦方 | 結束登記、開獎、驗票人員、取消、退票期、結算、回覆申訴（指定申訴人的錢包）；活動開始後還有未領的中籤名額時顯示人數與「代為領票」 |
 | `/org/:id/risk` | O4 | `OrgRisk.jsx` | 主辦方 | 風險排行、關係圖、說明、貼文比對、取消票券（活動開始後停用並說明原因） |
-| `/gate` | G1–G2 | `GateScan.jsx` | 驗票人員 | 掃碼、全螢幕綠／紅、離線模式 |
+| `/gate` | G1–G2 | `GateScan.jsx` | 驗票人員 | 掃碼、全螢幕綠／紅、離線模式、入口分流（第幾號入口／共幾個，離線只放行分配到的票號） |
 | `/verify/:id` | P1 | `VerifyDraw.jsx` | 公開 | 重算抽選或批次配位、透明度報告 |
 | `/check`、`/check/:tokenId` | — | `CheckTicket.jsx` | 公開 | 查票真偽；轉讓連結的落地頁 |
 | `/live` | — | `Live.jsx` | 公開 | 幕後：服務狀態、最新區塊、即時鏈上事件；三個合約地址與部署代號；平台錢包餘額偏低時的提醒 |
@@ -44,7 +44,7 @@
 | `key`（匯入私鑰） | 測試網 | `sessionStorage`，關分頁即消失 |
 | `injected` | 有 `window.ethereum` | 錢包擴充功能 |
 
-入場金鑰存在 `sessionStorage`，依網路、合約、票號、持有人區分。驗票待補送清單與離線名單存在 `localStorage`，依網路、合約、活動區分。
+入場金鑰存在 `sessionStorage`，依網路、合約、票號、持有人區分。驗票待補送清單、離線名單與入口分流設定存在 `localStorage`，依網路、合約、活動區分。
 
 ## 4. 交易與資料
 

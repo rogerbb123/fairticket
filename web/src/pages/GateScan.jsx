@@ -1,6 +1,7 @@
 // G1 驗票掃描、G2 驗票結果（CK-2～CK-5）
 // 驗簽在手機本機完成、只讀鏈上狀態，2 秒內出結果；核銷交易在背景送出。
 // CK-5 離線模式：事先把這場的票券名單存在手機；離線時用名單驗證放行、排入「待補送」，恢復連線後用 checkInLate 補送。
+// 離線分流（E-11）：設定「第幾號入口／共幾個入口」後，離線時只放行分配給本入口的票號，避免同一張票在兩個入口各放行一次。
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Html5Qrcode } from "html5-qrcode";
 import { useApp, useLoad } from "../lib/app";
@@ -8,6 +9,7 @@ import { listEventMeta } from "../lib/api";
 import { loadAllEvents, loadTickets, queryLogs, seatLabel } from "../lib/chain";
 import { syncGateSession } from "../lib/api";
 import { decodeEntryCode, recoverEntryHolder, windowOf } from "../lib/signing";
+import { normalizeLanes, offlineLaneAllows, offlineLaneOf } from "../lib/gate";
 import { errorName } from "../lib/errors";
 import { ErrorBox, Loading, NeedAccount } from "../components/ui";
 
@@ -34,6 +36,7 @@ function Content() {
   const [snapshot, setSnapshot] = useState(null); // { at, tickets: { [tokenId]: { owner, used, inPool } } }
   const [pending, setPending] = useState([]);
   const [syncing, setSyncing] = useState(false);
+  const [lanes, setLanes] = useState({ lane: 1, lanes: 1 }); // 離線分流：第幾號入口／共幾個入口（1＝不分流）
   const seen = useRef(new Set());
   const seenHolders = useRef(new Set()); // 一人一張入場：已放行的持票人（匿名代號）
   const busy = useRef(false);
@@ -49,7 +52,14 @@ function Content() {
     setPending(store.get("pending") || []);
     seen.current = new Set(store.get("seen") || []);
     seenHolders.current = new Set(store.get("seenHolders") || []);
+    const l = store.get("lanes");
+    setLanes(l ? normalizeLanes(l.lane, l.lanes) : { lane: 1, lanes: 1 });
   }, [store]);
+  const saveLanes = (lane, total) => {
+    const v = normalizeLanes(lane, total);
+    setLanes(v);
+    store?.set("lanes", v);
+  };
 
   // 連線時每 60 秒更新票券名單
   const refreshSnapshot = useCallback(async () => {
@@ -130,6 +140,9 @@ function Content() {
         const snap = snapshot?.tickets?.[tokenId];
         if (!snapshot) return done(false, "離線且沒有票券名單，無法驗證", { tokenId });
         if (!snap) return done(false, "不是這場活動的票（離線名單）", { tokenId });
+        if (!offlineLaneAllows({ tokenId, companion: snap.companion }, lanes.lane, lanes.lanes)) {
+          return done(false, `離線中，這張票請到 ${offlineLaneOf(tokenId, lanes.lanes)} 號入口`, { tokenId });
+        }
         if (snap.used || seen.current.has(tokenId)) return done(false, "這張票已經使用過了", { tokenId });
         if (snap.inPool) return done(false, "這張票已被釋出，不能入場", { tokenId });
         if (holder.toLowerCase() !== snap.owner.toLowerCase()) return done(false, "出示者不是持票人", { tokenId });
@@ -166,7 +179,7 @@ function Content() {
       console.error(e);
       done(false, "讀取失敗，請再掃一次");
     }
-  }, [cfg, chainNow, contract, signer, eventId, offline, snapshot, store, savePending, evObj]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [cfg, chainNow, contract, signer, eventId, offline, snapshot, store, savePending, evObj, lanes]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function rememberHolder(h) {
     seenHolders.current.add(h);
@@ -255,6 +268,24 @@ function Content() {
             <input type="checkbox" checked={forceOffline} onChange={(e) => setForceOffline(e.target.checked)} />模擬離線
           </label>
         </div>
+        <div className="row between small" style={{ marginTop: 8 }}>
+          <span>
+            本機是第{" "}
+            <select aria-label="入口編號" style={LANE_SELECT} value={lanes.lane} onChange={(e) => saveLanes(e.target.value, lanes.lanes)}>
+              {Array.from({ length: lanes.lanes }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}
+            </select>{" "}
+            號入口，共{" "}
+            <select aria-label="入口總數" style={LANE_SELECT} value={lanes.lanes} onChange={(e) => saveLanes(lanes.lane, e.target.value)}>
+              {Array.from({ length: 20 }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}
+            </select>{" "}
+            個
+          </span>
+        </div>
+        <div className="muted small" style={{ marginTop: 4 }}>
+          {lanes.lanes <= 1
+            ? "只有一個入口：離線時所有票都可以從這裡進場。"
+            : `離線時本入口只放行${lanes.lanes === 2 ? (lanes.lane === 1 ? "單號" : "雙號") : `票號除以 ${lanes.lanes} 餘 ${lanes.lane % lanes.lanes} 的`}票（陪同票不限），避免同一張票從兩個入口各進一次。連線時不受限制。`}
+        </div>
         {!offline && pending.length > 0 && (
           <button className="btn ghost small block" style={{ marginTop: 8 }} disabled={syncing} onClick={flush}>
             {syncing ? "補送中…" : `立即補送 ${pending.length} 張`}
@@ -289,6 +320,9 @@ function Content() {
     </>
   );
 }
+
+// 入口設定的下拉選單要嵌在句子裡（全域樣式是整行寬）
+const LANE_SELECT = { width: "auto", display: "inline-block", minHeight: 36, padding: "4px 8px" };
 
 function Scanner({ active, onScan }) {
   const ref = useRef(null);
