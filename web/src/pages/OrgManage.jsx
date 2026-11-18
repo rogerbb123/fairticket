@@ -15,7 +15,7 @@ const HARDHAT_MNEMONIC = "test test test test test test test test test test test
 
 export default function OrgManage() {
   return (
-    <div className="page">
+    <div className="page wide">
       <NeedAccount text="請先在右上角選擇主辦方帳號">
         <Content />
       </NeedAccount>

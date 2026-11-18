@@ -12,7 +12,7 @@ import { ErrorBox, Loading, NeedAccount } from "../components/ui";
 
 export default function EntryCode() {
   return (
-    <div className="page">
+    <div className="page narrow">
       <NeedAccount>
         <Content />
       </NeedAccount>
@@ -111,10 +111,13 @@ function Content() {
   const r = 26;
   const c = 2 * Math.PI * r;
   return (
-    <div className={`card center ${bright ? "bright" : ""}`}>
+    <div className={`pass ${bright ? "bright" : ""}`}>
+      <div className="pass-head">
       <h2>{data.title || `活動 #${data.eventId}`}</h2>
       <div className="seat-big" style={bright ? { color: "#111" } : undefined}>{data.seat}{data.obstructed && <span className="badge warn" style={{ marginLeft: 8, verticalAlign: "middle" }}>視線部分受限</span>}</div>
-      <p className="small muted" style={bright ? { color: "#333" } : undefined}>票券 #{tokenId} · 出示給驗票人員掃描{data.onePerHolder && " · 本場一人限入場一張"}</p>
+      <p className="pass-meta" style={bright ? { color: "#333" } : undefined}><span>票券 #{tokenId}</span><span>出示給驗票人員掃描</span>{data.onePerHolder && <span>本場一人限入場一張</span>}</p>
+      </div>
+      <div className="pass-body">
       <div className="qr-wrap">
         {code ? <QRCodeSVG value={code} size={260} level="M" marginSize={2} /> : <div style={{ width: 260, height: 260, display: "grid", placeItems: "center" }}>產生中…</div>}
       </div>
@@ -134,6 +137,7 @@ function Content() {
         <summary>沒有相機時，可複製入場碼文字給驗票人員</summary>
         <code>{code}</code>
       </details>
+      </div>
     </div>
   );
 }

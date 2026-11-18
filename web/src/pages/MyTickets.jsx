@@ -10,8 +10,8 @@ import { ErrorBox, Loading, ModeBadge, NeedAccount, StatusBadge } from "../compo
 
 export default function MyTickets() {
   return (
-    <div className="page">
-      <h1>我的票券</h1>
+    <div className="page mid">
+      <h1 className="page-title">我的票券</h1>
       <NeedAccount>
         <Content />
       </NeedAccount>
@@ -70,13 +70,21 @@ function Content() {
 
   if (loading && !data) return <Loading />;
   if (error) return <ErrorBox error={error} />;
-  if (!data.length) return <div className="notice">你還沒有參加任何活動。<Link to="/">去看看活動 →</Link></div>;
+  if (!data.length) return <div className="notice">你還沒有參加任何活動。<Link to="/">去看看活動</Link></div>;
 
   return data.map(({ ev, meta, title, entries, orders, owned, offers, released, revoked }) => {
     const pending = orders.filter((o) => o.state === "pending");
     const refunded = orders.filter((o) => o.state === "refunded");
+    const d = new Date(ev.startTime * 1000);
     return (
-      <div className="card" key={ev.id}>
+      // 票券造型：左邊是日期票根，中間一道撕線
+      <article className="ticket" key={ev.id}>
+        <Link to={`/e/${ev.id}`} className="ticket-stub" aria-label={`${title} 活動頁`}>
+          <span className="date-d">{d.getDate()}</span>
+          <span className="date-m">{d.getMonth() + 1} 月 {d.toLocaleString("zh-TW", { weekday: "short" })}</span>
+          <span className="stub-time">{d.toLocaleString("zh-TW", { hour: "2-digit", minute: "2-digit", hour12: false })}</span>
+        </Link>
+        <div className="ticket-body">
         <div className="row between">
           <Link to={`/e/${ev.id}`}><h2 style={{ margin: 0 }}>{title}</h2></Link>
           <div className="row" style={{ gap: 6 }}><ModeBadge ev={ev} /><StatusBadge ev={ev} /></div>
@@ -146,7 +154,8 @@ function Content() {
         {ev.onePerHolder && owned.filter((t) => !t.used && !t.companion).length > 1 && (
           <p className="hint">本場一人只能入場一張：其他票請在活動前用「分票」轉給朋友。</p>
         )}
-      </div>
+        </div>
+      </article>
     );
   });
 }
@@ -181,7 +190,7 @@ function EntryRow({ ev, meta, en, queue, send }) {
     text = isWinnerSlot ? `已中籤並領票${wonZone}` : `${zoneName}候補已配到票`;
     badge = <span className="badge ok">完成</span>;
   } else if (isWinnerSlot) {
-    text = `🎉 恭喜中籤！${wonZone}`;
+    text = `恭喜中籤！${wonZone}`;
     badge = <span className="badge ok">中籤</span>;
     actions = (
       <div className="row">

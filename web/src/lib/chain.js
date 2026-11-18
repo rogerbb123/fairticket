@@ -117,7 +117,7 @@ export const refundOpen = (ev, now) => ev.status === "Drawn" && ev.refundUntil >
 
 // ── 顯示用 ──
 
-const ZONE_FALLBACK_COLORS = ["#ff3d8b", "#2d3bf0", "#f5c400", "#0f8a5f", "#7c3aed", "#ea580c"];
+const ZONE_FALLBACK_COLORS = ["#1a66e0", "#12305c", "#3bb4e6", "#0f8a5f", "#f08c2e", "#8aa0bd"];
 
 /** 票區名稱與顏色：活動資訊（鏈下）沒有時用「A 區、B 區…」 */
 export function zoneInfo(meta, ev, zone) {

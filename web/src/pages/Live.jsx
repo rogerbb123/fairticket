@@ -99,7 +99,7 @@ export default function Live() {
   const p = health.pass, ai = health.ai;
   const contractLink = cfg?.explorer ? `${cfg.explorer}/address/${cfg.contract}` : null;
   return (
-    <div className="page">
+    <div className="page wide">
       <h1>幕後直播</h1>
       <p className="muted small">這一頁直接讀區塊鏈：任何人在網站上的登記、開獎、轉讓、驗票，幾秒內都會出現在下面，每一筆都能點開到第三方區塊瀏覽器核對。畫面不是預錄的。</p>
 

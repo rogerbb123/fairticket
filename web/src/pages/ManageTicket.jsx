@@ -11,7 +11,7 @@ import { ErrorBox, Loading, NeedAccount } from "../components/ui";
 
 export default function ManageTicket() {
   return (
-    <div className="page">
+    <div className="page narrow">
       <NeedAccount>
         <Content />
       </NeedAccount>

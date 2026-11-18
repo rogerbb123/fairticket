@@ -7,8 +7,8 @@ import { ErrorBox, Loading, NeedAccount } from "../components/ui";
 
 export default function WalletPage() {
   return (
-    <div className="page">
-      <h1>錢包</h1>
+    <div className="page mid">
+      <h1 className="page-title">錢包</h1>
       <NeedAccount>
         <Content />
       </NeedAccount>
@@ -37,18 +37,22 @@ function Content() {
 
   return (
     <>
-      <div className="card">
-        <p className="muted small" style={{ margin: 0 }}>{short(address)} · {cfg.chainId === 31337 ? "本機測試鏈" : "ME Network 測試網"}</p>
-        <div className="grid2" style={{ marginTop: 10 }}>
-          <div className="stat"><div className="k">錢包餘額</div><div className="v">{mec(data.balance)}</div></div>
-          <div className="stat"><div className="k">待提領</div><div className="v">{mec(data.credits)}</div></div>
+      <div className="wallet-hero">
+        <div>
+          <div className="wallet-k">待提領</div>
+          <div className="wallet-v">{mec(data.credits)}</div>
         </div>
-        <button className="btn block" style={{ marginTop: 12 }} disabled={data.credits === 0n}
+        <dl className="wallet-side">
+          <div><dt>錢包餘額</dt><dd>{mec(data.balance)}</dd></div>
+          <div><dt>{cfg.chainId === 31337 ? "本機測試鏈" : "ME Network 測試網"}</dt><dd><code>{short(address)}</code></dd></div>
+        </dl>
+        <button className="btn wallet-btn" disabled={data.credits === 0n}
           onClick={() => act(KIND.withdraw, {}, (c) => c.withdraw(), { pending: "提領中…", success: "已提領到你的錢包" })}>
           {data.credits === 0n ? "目前沒有可提領的款項" : `提領 ${mec(data.credits)}`}
         </button>
         <p className="hint">退款、轉讓收入都會先記在這裡，由你自己提領，確保款項安全。{cfg.relay && "提領、領票、釋出、轉讓、退票都只需要簽名，手續費由平台代付。"}</p>
       </div>
+      <div className="wallet-cols">
       <div className="card">
         <h2>收票地址</h2>
         <div className="share-link">
@@ -71,6 +75,7 @@ function Content() {
             </li>
           ))}
         </ul>
+      </div>
       </div>
     </>
   );

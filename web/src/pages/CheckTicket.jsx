@@ -17,15 +17,16 @@ export default function CheckTicket() {
   const nav = useNavigate();
   const [input, setInput] = useState(tokenId || "");
   return (
-    <div className="page">
-      <h1>票券查詢</h1>
-      <p className="muted">不用登入。輸入票號，查這張票是不是真的、屬於哪一場、原價多少、現在能不能入場。</p>
-      <form className="row" style={{ marginBottom: 14 }} onSubmit={(e) => { e.preventDefault(); if (/^\d+$/.test(input.trim())) nav(`/check/${input.trim()}`); }}>
-        <input style={{ flex: 1, minWidth: 0 }} inputMode="numeric" value={input} onChange={(e) => setInput(e.target.value)} placeholder="票號，例如 12" aria-label="票號" />
+    <div className="page mid">
+      <h1 className="page-title">票券查詢</h1>
+      <p className="muted page-lead">不用登入。輸入票號，查這張票是不是真的、屬於哪一場、原價多少、現在能不能入場。</p>
+      <form className="check-form" onSubmit={(e) => { e.preventDefault(); if (/^\d+$/.test(input.trim())) nav(`/check/${input.trim()}`); }}>
+        <input inputMode="numeric" value={input} onChange={(e) => setInput(e.target.value)} placeholder="票號，例如 12" aria-label="票號" />
         <button className="btn">查詢</button>
       </form>
-      {tokenId && <Result key={tokenId} tokenId={tokenId} />}
-      <div className="card flat">
+      <div className={tokenId ? "check-cols" : ""}>
+      {tokenId && <div><Result key={tokenId} tokenId={tokenId} /></div>}
+      <div className="rules-block">
         <h2>買賣票券前請注意</h2>
         <ul className="small rules">
           <li>FairTicket 的票<b>只能以原價以下轉讓</b>，而且只能在平台上完成：賣家送出轉讓，你在這頁確認付款，<b>付款和過戶在同一筆交易完成</b>，不會付了錢拿不到票。</li>
@@ -33,6 +34,7 @@ export default function CheckTicket() {
           <li>入場碼每 30 秒更新，截圖或轉傳的入場碼無法入場。</li>
           <li>以超過票面金額轉售藝文票券，依《文化創意產業發展法》可處票面金額 10～50 倍罰鍰。</li>
         </ul>
+      </div>
       </div>
     </div>
   );
@@ -104,7 +106,7 @@ function Result({ tokenId }) {
       </div>
       <div className="card">
         <h2 style={{ marginBottom: 4 }}>{meta?.title || `活動 #${ev.id}`}</h2>
-        <p className="muted small">{meta?.venue} · {fmtTime(ev.startTime)} 開始</p>
+        <p className="event-meta">{meta?.venue && <span>{meta.venue}</span>}<span>{fmtTime(ev.startTime)} 開始</span></p>
         <ul className="list small">
           <li className="row between"><span>票號</span><b>#{tokenId}</b></li>
           <li className="row between"><span>票區／座位</span><b><span className="zone-swatch inline" style={{ background: zone.color }} aria-hidden /> {seatLabel(meta, ev, ticket)}</b></li>
@@ -130,7 +132,7 @@ function Result({ tokenId }) {
           )}
         </div>
       )}
-      {mine && !t.used && !t.inPool && <p className="center small"><Link to={`/ticket/${tokenId}/manage`}>這是你的票：釋出或轉讓 →</Link></p>}
+      {mine && !t.used && !t.inPool && <p className="center small"><Link to={`/ticket/${tokenId}/manage`}>這是你的票：釋出或轉讓</Link></p>}
     </>
   );
 }

@@ -7,7 +7,7 @@ import { ErrorBox, Loading, ModeBadge, NeedAccount, StatusBadge } from "../compo
 
 export default function OrgEvents() {
   return (
-    <div className="page">
+    <div className="page wide">
       <div className="row between">
         <h1 style={{ margin: 0 }}>主辦方後台</h1>
         <Link to="/org/new" className="btn small">＋ 建立活動</Link>

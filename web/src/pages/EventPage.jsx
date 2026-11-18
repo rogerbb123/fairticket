@@ -46,31 +46,44 @@ export default function EventPage() {
   if (error) return <div className="page"><ErrorBox error={error} /></div>;
   if (!data?.ev) return <div className="page notice">找不到此活動</div>;
   const { ev, meta } = data;
+  const start = new Date(ev.startTime * 1000);
 
   return (
-    <div className="page">
-      <div className={`poster tone-${ev.id % 3}${meta?.poster_url ? " has-image" : ""}`} style={meta?.poster_url ? { backgroundImage: `url(${meta.poster_url})` } : undefined}>
-        {!meta?.poster_url && <span className="poster-title">{meta?.title || `活動 #${ev.id}`}</span>}
+    <div className="page wide event">
+      {/* 活動主視覺：有海報用海報（加深色遮罩讓字清楚），沒有就用藍色漸層 */}
+      <header className={`event-hero${meta?.poster_url ? " has-image" : ""}`} style={meta?.poster_url ? { backgroundImage: `linear-gradient(180deg, rgb(8 20 40 / 0.15), rgb(8 20 40 / 0.82)), url(${meta.poster_url})` } : undefined}>
+        <div className="event-hero__date" aria-hidden>
+          <span className="date-d">{start.getDate()}</span>
+          <span className="date-m">{start.getMonth() + 1} 月<br />{start.toLocaleString("zh-TW", { weekday: "short" })}</span>
+        </div>
+        <div className="event-hero__main">
+          <div className="event-tags"><ModeBadge ev={ev} /><StatusBadge ev={ev} /></div>
+          <h1>{meta?.title || `活動 #${ev.id}`}</h1>
+          <p className="event-hero__meta">
+            {meta?.organizer_name && <span>{meta.organizer_name}</span>}
+            {meta?.venue && <span>{meta.venue}</span>}
+            <span>{fmtTime(ev.startTime)} 開始</span>
+          </p>
+        </div>
+      </header>
+
+      {/* 桌機：左邊說明、右邊購票面板（捲動時固定）；手機：購票在前 */}
+      <div className="event-cols">
+        <div className="event-buy">
+          {ev.mode === "batch" ? <BatchSale ev={ev} meta={meta} data={data} /> : <LotteryFlow ev={ev} meta={meta} mine={data.mine} />}
+        </div>
+        <div className="event-info">
+          <RefundBanner ev={ev} />
+          {meta?.description && <p className="event-desc">{meta.description}</p>}
+          <Rules ev={ev} meta={meta} />
+          {ev.mode === "lottery" && (ev.status === "Drawn" || ev.status === "Drawing") && (
+            <Link className="verify-link" to={`/verify/${ev.id}`}>自己驗證這場抽選結果、看透明度報告</Link>
+          )}
+          {ev.mode === "batch" && ev.orders > 0 && (
+            <Link className="verify-link" to={`/verify/${ev.id}`}>自己驗證每一批的配位結果、看透明度報告</Link>
+          )}
+        </div>
       </div>
-      <div className={`row ${meta?.poster_url ? "between" : ""}`} style={{ marginTop: -4 }}>
-        <h1 className={meta?.poster_url ? "" : "sr-only"} style={{ margin: 0 }}>{meta?.title || `活動 #${ev.id}`}</h1>
-        <ModeBadge ev={ev} />
-        <StatusBadge ev={ev} />
-      </div>
-      <p className="muted small" style={{ marginTop: 4 }}>{meta?.organizer_name} · {meta?.venue} · {fmtTime(ev.startTime)} 開始</p>
-      {meta?.description && <p>{meta.description}</p>}
-      <RefundBanner ev={ev} />
-
-      {ev.mode === "batch" ? <BatchSale ev={ev} meta={meta} data={data} /> : <LotteryFlow ev={ev} meta={meta} mine={data.mine} />}
-
-      <Rules ev={ev} meta={meta} />
-
-      {ev.mode === "lottery" && (ev.status === "Drawn" || ev.status === "Drawing") && (
-        <p className="small center" style={{ marginTop: 16 }}><Link to={`/verify/${ev.id}`}>自己驗證這場抽選結果、看透明度報告 →</Link></p>
-      )}
-      {ev.mode === "batch" && ev.orders > 0 && (
-        <p className="small center" style={{ marginTop: 16 }}><Link to={`/verify/${ev.id}`}>自己驗證每一批的配位結果、看透明度報告 →</Link></p>
-      )}
     </div>
   );
 }
@@ -221,7 +234,7 @@ function LotteryFlow({ ev, meta, mine }) {
       </div>
 
       {joined ? (
-        <div className="notice ok">你已經參加這場活動了。<Link to="/me">到「我的票券」查看狀態 →</Link></div>
+        <div className="notice ok">你已經參加這場活動了。<Link to="/me">到「我的票券」查看狀態</Link></div>
       ) : action && flow === "idle" && idn.status !== "missing" ? (
         <button className="btn block" disabled={idn.status === "checking"} onClick={start}>{idn.status === "checking" ? "正在確認你的 ME ID…" : action}</button>
       ) : null}
@@ -248,7 +261,7 @@ function LotteryFlow({ ev, meta, mine }) {
         </div>
       )}
 
-      {flow === "done" && <div className="notice ok">完成！<Link to="/me">到「我的票券」查看 →</Link></div>}
+      {flow === "done" && <div className="notice ok">完成！<Link to="/me">到「我的票券」查看</Link></div>}
     </>
   );
 }
@@ -514,7 +527,7 @@ function RefundBanner({ ev }) {
 function Rules({ ev, meta }) {
   const royalty = ev.royaltyBps / 100;
   return (
-    <div className="card flat">
+    <div className="rules-block">
       <h2>購票須知</h2>
       <ul className="small rules">
         {ev.mode === "batch" ? (

@@ -48,7 +48,7 @@ export default function VerifyDraw() {
   if (data.batch) return <BatchVerify ev={ev} meta={meta} result={data.batch} refresh={refresh} />;
 
   return (
-    <div className="page">
+    <div className="page mid">
       <h1>抽選驗證</h1>
       <p className="muted">{meta?.title || `活動 #${ev.id}`} · 這頁在你的瀏覽器裡重算抽選，不依賴 FairTicket 的伺服器說法。</p>
       {data.pending ? (
@@ -163,7 +163,7 @@ function BatchVerify({ ev, meta, result, refresh }) {
   const checked = result.filter((r) => r.settled);
   const allOk = checked.length > 0 && checked.every((r) => r.randOk && r.orderOk);
   return (
-    <div className="page">
+    <div className="page mid">
       <h1>配位驗證</h1>
       <p className="muted">{meta?.title || `活動 #${ev.id}`} · 這頁在你的瀏覽器裡重算每一批的配位順序，不依賴 FairTicket 的伺服器說法。</p>
       <div className={`notice ${checked.length === 0 ? "" : allOk ? "ok" : "bad"}`} style={{ marginBottom: 14 }}>

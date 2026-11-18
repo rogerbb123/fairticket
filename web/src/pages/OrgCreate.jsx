@@ -16,7 +16,7 @@ const toInput = (unix) => {
 };
 const fromInput = (s) => Math.floor(new Date(s).getTime() / 1000);
 
-const ZONE_COLORS = ["#ff3d8b", "#2d3bf0", "#f5c400", "#0f8a5f", "#7c3aed", "#ea580c"];
+const ZONE_COLORS = ["#1a66e0", "#12305c", "#3bb4e6", "#0f8a5f", "#f08c2e", "#8aa0bd"];
 const BATCH_OPTIONS = [5, 10, 15, 30, 60];
 const TIME_KEYS = ["regStart", "regEnd", "revealDeadline", "startTime", "saleStart", "saleEnd", "batchStartTime"];
 
@@ -38,7 +38,7 @@ export function downloadJson(name, obj) {
 
 export default function OrgCreate() {
   return (
-    <div className="page">
+    <div className="page create">
       <h1>建立活動</h1>
       <NeedAccount text="請先在右上角選擇主辦方帳號">
         <Form />
@@ -147,8 +147,17 @@ function Form() {
   }
 
   return (
+    <div className="create-cols">
+    {/* 側邊步驟：桌機固定在左邊，點了跳到該段 */}
+    <ol className="steps" aria-label="建立步驟">
+      <li><a href="#s-mode">售票方式</a></li>
+      <li><a href="#s-info">活動資訊</a></li>
+      <li><a href="#s-zones">票區與時間</a></li>
+      <li><a href="#s-rules">購買與轉讓規則</a></li>
+      {!isBatch && <li><a href="#s-seed">抽選種子</a></li>}
+    </ol>
     <form onSubmit={submit}>
-      <div className="card">
+      <div className="card" id="s-mode">
         <h2>售票方式</h2>
         <div className="mode-cards" role="radiogroup" aria-label="售票方式">
           <button type="button" role="radio" aria-checked={!isBatch} className={`mode-card${!isBatch ? " on" : ""}`} onClick={() => setMode("lottery")}>
@@ -162,7 +171,7 @@ function Form() {
         </div>
       </div>
 
-      <div className="card">
+      <div className="card" id="s-info">
         <h2>活動資訊</h2>
         <div className="field"><label>活動名稱</label><input value={f.title} onChange={set("title")} maxLength={80} required /></div>
         <div className="field"><label>介紹</label><textarea value={f.description} onChange={set("description")} maxLength={2000} /></div>
@@ -173,7 +182,7 @@ function Form() {
         <div className="field"><label>購票須知（選填）</label><textarea value={f.notice} onChange={set("notice")} maxLength={2000} placeholder="例如：入場需出示學生證；未滿 12 歲需家長陪同。" /></div>
       </div>
 
-      <div className="card">
+      <div className="card" id="s-zones">
         <h2>票區與價格（寫入合約）</h2>
           <div className="zone-editor">
             {zones.map((z, i) => (
@@ -249,7 +258,7 @@ function Form() {
           )}
         </div>
 
-      <div className="card">
+      <div className="card" id="s-rules">
         <h2>購買與轉讓規則（寫入合約）</h2>
         <div className="grid2">
           <div className="field"><label>每人限購（張）</label><input type="number" min="1" max="10" value={f.maxPerPerson} onChange={set("maxPerPerson")} />
@@ -269,7 +278,7 @@ function Form() {
       </div>
 
       {!isBatch && (
-        <div className="card">
+        <div className="card" id="s-seed">
           <h2>抽選種子</h2>
           <p className="small">瀏覽器已產生一組隨機種子，建立活動時只會把它的承諾值寫上鏈。截止後由你上傳種子開獎，任何人都能驗證你沒有事後更換。</p>
           <p className="small muted">承諾值：<code>{commit}</code></p>
@@ -282,5 +291,6 @@ function Form() {
       )}
       <button className="btn block" disabled={(!isBatch && (!downloaded || !saved)) || busy}>{isBatch ? "建立活動" : "③ 建立活動"}</button>
     </form>
+    </div>
   );
 }

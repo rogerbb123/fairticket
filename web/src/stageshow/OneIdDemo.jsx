@@ -76,8 +76,8 @@ function Scene() {
       script={script}
       play="once"
       theme={dark ? "dark" : "light"}
-      accent={dark ? "#7c86ff" : "#2d3bf0"}
-      tokens={{ ...(dark ? {} : { "--ss-well": "#eceefa" }), "--ss-font": '"Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif' }}
+      accent={dark ? "#6aa5ff" : "#1a66e0"}
+      tokens={{ ...(dark ? {} : { "--ss-well": "rgb(255 255 255 / 0.5)" }), "--ss-font": '"Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif' }}
       cursor={{ at: { wide: { x: 600, y: 300 }, compact: { x: 320, y: 350 } } }}
       className="oi"
     >

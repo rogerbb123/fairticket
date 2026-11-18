@@ -13,7 +13,7 @@ import { ErrorBox, Loading, NeedAccount } from "../components/ui";
 
 export default function GateScan() {
   return (
-    <div className="page">
+    <div className="page narrow">
       <h1>驗票</h1>
       <NeedAccount text="請先在右上角選擇驗票人員帳號">
         <Content />

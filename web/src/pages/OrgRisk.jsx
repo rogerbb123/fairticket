@@ -15,7 +15,7 @@ const LEVEL = { high: "高風險", medium: "中風險", low: "低風險" };
 
 export default function OrgRisk() {
   return (
-    <div className="page">
+    <div className="page wide">
       <NeedAccount text="請先在右上角選擇主辦方帳號">
         <Content />
       </NeedAccount>
