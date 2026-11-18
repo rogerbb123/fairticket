@@ -190,6 +190,7 @@ ME 測試網實測（2026-11）：約 4.9 秒一個區塊、`eth_getLogs` 一次
 
 - pass-service 與 ai 各部署兩份（真實、體驗），雲端平台上設 `PASS_HOST=0.0.0.0`；前端設 `VITE_PASS_SERVICE_URL`／`VITE_AI_SERVICE_URL`（真實）與 `VITE_DEMO_PASS_SERVICE_URL`／`VITE_DEMO_AI_SERVICE_URL`（體驗），用 `npm --prefix web run build` 產生靜態檔上傳。
 - 體驗模式的 keeper 錢包（`KEEPER_KEY`）負責發測試幣、代付手續費、紅隊演練，需要定期到水龍頭補 MEC。
+- **測試網部署紀錄不會被覆寫**：`deployments/metestnet.json`／`metestnetdemo.json` 是正式合約，部署腳本發現已存在就停止；確定要換新合約才加 `FORCE_DEPLOY=1`。
 - **體驗模式的示範活動**：`npm --prefix contracts run seed:testnet-demo` 照真實時間建立一場抽選與一場分批搶購（登記到 2026-12-26），活動資訊寫進 `deployments/events-meta.metestnetdemo.json`（服務啟動時載入）；抽選種子存在 `deployments/seed-event-<編號>.metestnetdemo.json`，不可提交或分享。已經建立過就不會重複建立。
 - **證明後台真的在跑**：上方「幕後」頁即時列出合約事件與服務狀態，每筆交易都連到區塊瀏覽器；AI 頁的「紅隊演練」可選六種黃牛手法，現場用真交易建立人頭錢包並登記，重新分析後看關係圖（本機各 10 個人頭實測：共同金主、資金回收 10/10 高風險，分層注資 10/10 中風險，交易所入金與賣入場金鑰抓不到，0 元轉票只到中風險；其他帳號 0 誤判）。
 

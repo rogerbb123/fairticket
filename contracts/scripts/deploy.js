@@ -12,6 +12,12 @@ async function main() {
   if (!signerKey) throw new Error("請在 .env 設定 PASS_SIGNER_KEY");
   const passSigner = new ethers.Wallet(signerKey).address;
 
+  // 測試網的部署紀錄是大家共用的正式版：已經存在就不覆寫，避免誤跑部署讓網頁與服務改連新合約
+  const record = path.join(__dirname, "..", "..", "deployments", `${network.name}.json`);
+  if (network.config.chainId !== 31337 && fs.existsSync(record) && process.env.FORCE_DEPLOY !== "1") {
+    throw new Error(`deployments/${network.name}.json 已存在（正式合約）。確定要換一份新合約，請加 FORCE_DEPLOY=1`);
+  }
+
   console.log(`網路：${network.name}（chainId ${network.config.chainId}）`);
   console.log(`部署者：${deployer.address}`);
   console.log(`通行證簽章者：${passSigner}`);
