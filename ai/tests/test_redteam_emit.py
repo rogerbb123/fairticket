@@ -64,4 +64,4 @@ def test_normal_cli(tmp_path, monkeypatch):
     target = tmp_path / "small.json"
     monkeypatch.setattr(sys, "argv", ["redteam", "--emit", "baseline", "--normal", "24", "--out", str(target)])
     main()
-    assert len(json.loads(target.read_text())["actors"]) == 44
+    assert len(json.loads(target.read_text(encoding="utf-8"))["actors"]) == 44
