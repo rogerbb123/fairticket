@@ -1,0 +1,94 @@
+# Render Blueprint：身分驗證服務（pass-service）與 AI 服務，真實模式＋體驗模式各一份。
+# 用法：Render Dashboard → New → Blueprint → 選這個 repo。標記 sync: false 的值會在建立時詢問，
+#       請從身分驗證服務負責人電腦的 .env.metestnet 貼上（不要提交到 git）。步驟與注意事項見 docs/部署-後端服務.md。
+# 前提：區塊鏈組員已部署合約，deployments/metestnet.json（真實）與 metestnetdemo.json（體驗）已提交。
+
+services:
+  # ── 真實模式：身分驗證服務（查真的 ME Hub）──
+  - type: web
+    name: fairticket-pass
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci --prefix pass-service
+    startCommand: node pass-service/src/server.js
+    envVars:
+      - { key: NODE_VERSION, value: "20" }
+      - { key: FT_NETWORK, value: metestnet }
+      - { key: IDENTITY_MODE, value: mehub }
+      - { key: PASS_HOST, value: 0.0.0.0 }
+      - { key: PASS_SERVICE_PORT, value: "10000" } # Render 預設把流量導到 10000
+      - { key: TRUST_PROXY, value: "1" }           # 在 Render 的反向代理後面，限流才看得到真實 IP
+      - { key: ME_EVM_RPC_URL, value: "http://118.175.0.249:8545" }
+      - { key: ME_HUB_REST_URL, value: "http://118.175.0.249:1317" }
+      - { key: ME_KYC_MIN_LEVEL, value: KYC_LEVEL_TWO } # 官方確認前的暫定門檻；改成 KYC_LEVEL_ONE 等於「有 ME ID 就好」
+      - { key: PASS_SIGNER_KEY, sync: false }      # .env.metestnet 的 PASS_SIGNER_KEY
+      - { key: SECRET_SALT, sync: false }          # .env.metestnet 的 SECRET_SALT（上線後不可更換）
+      - { key: KEEPER_KEY, sync: false }           # 手續費代付＋自動結算錢包（區塊鏈組員提供、需少量 MEC）
+      - { key: CORS_ORIGINS, sync: false }         # 技術組員 B 的網頁網址，例如 https://fairticket.vercel.app
+      - { key: SUPABASE_URL, sync: false }
+      - { key: SUPABASE_SECRET_KEY, sync: false }
+
+  # ── 真實模式：AI 風險分數服務 ──
+  - type: web
+    name: fairticket-ai
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: pip install -r ai/requirements.txt
+    startCommand: cd ai && uvicorn fairticket_ai.api:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - { key: PYTHON_VERSION, value: "3.11.11" }
+      - { key: PYTHONIOENCODING, value: utf-8 }
+      - { key: FT_NETWORK, value: metestnet }
+      - { key: ME_EVM_RPC_URL, value: "http://118.175.0.249:8545" }
+      - { key: LLM_BACKEND, value: template }      # 有 Anthropic API 額度時改成 api 並填 ANTHROPIC_API_KEY
+      - { key: ANTHROPIC_API_KEY, sync: false }
+      - { key: CORS_ORIGINS, sync: false }
+      - { key: SUPABASE_URL, sync: false }
+      - { key: SUPABASE_SECRET_KEY, sync: false }
+
+  # ── 體驗模式：身分驗證服務（模擬身分、自動發測試幣、紅隊演練）──
+  - type: web
+    name: fairticket-pass-demo
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci --prefix pass-service
+    startCommand: node pass-service/src/server.js
+    envVars:
+      - { key: NODE_VERSION, value: "20" }
+      - { key: FT_NETWORK, value: metestnetdemo }
+      - { key: IDENTITY_MODE, value: mock }
+      - { key: DEMO_TOOLS, value: "on" }
+      - { key: FAUCET_MEC, value: "0.01" }         # 每個體驗錢包第一次使用時發的測試幣；票價請設 0.001～0.003 MEC
+      - { key: PLATFORM_RESERVE_MEC, value: "0.2" } # 餘額低於此值時停發測試幣與紅隊演練，保留給自動結算
+      - { key: PASS_HOST, value: 0.0.0.0 }
+      - { key: PASS_SERVICE_PORT, value: "10000" }
+      - { key: TRUST_PROXY, value: "1" }
+      - { key: ME_EVM_RPC_URL, value: "http://118.175.0.249:8545" }
+      - { key: PASS_SIGNER_KEY, sync: false }      # .env.metestnet 的 DEMO_PASS_SIGNER_KEY（和真實模式不同把）
+      - { key: SECRET_SALT, sync: false }          # .env.metestnet 的 DEMO_SECRET_SALT
+      - { key: KEEPER_KEY, sync: false }
+      - { key: CORS_ORIGINS, sync: false }
+      - { key: SUPABASE_URL, sync: false }
+      - { key: SUPABASE_SECRET_KEY, sync: false }
+
+  # ── 體驗模式：AI 風險分數服務 ──
+  - type: web
+    name: fairticket-ai-demo
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: pip install -r ai/requirements.txt
+    startCommand: cd ai && uvicorn fairticket_ai.api:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - { key: PYTHON_VERSION, value: "3.11.11" }
+      - { key: PYTHONIOENCODING, value: utf-8 }
+      - { key: FT_NETWORK, value: metestnetdemo }
+      - { key: ME_EVM_RPC_URL, value: "http://118.175.0.249:8545" }
+      - { key: LLM_BACKEND, value: template }
+      - { key: ANTHROPIC_API_KEY, sync: false }
+      - { key: CORS_ORIGINS, sync: false }
+      - { key: SUPABASE_URL, sync: false }
+      - { key: SUPABASE_SECRET_KEY, sync: false }
