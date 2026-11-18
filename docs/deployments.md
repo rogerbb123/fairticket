@@ -11,27 +11,30 @@
 | ME Hub REST | `http://118.175.0.249:1317` |
 | 區塊瀏覽器 | <https://www.explorer-testnet.me> |
 
-## 通行證簽章地址（部署合約時填這個）
+## 合約（2026-11-15 重新部署，C-1～C-5 修補後版本）
 
-合約只接受這個地址簽的通行證。私鑰在身分驗證服務負責人的電腦（`.env.metestnet`），上線後放在 Render，不交給任何人。
+部署紀錄目前在 `redteam-testnet` 分支的 `deployments/metestnet.json`、`metestnetdemo.json`，該分支合併進 `integration` 後以那兩個檔案為準。
 
-| 用途 | 簽章地址 | 對應的合約 |
+| 項目 | 真實模式（查真的 ME ID） | 體驗模式（模擬身分，給評審試玩） |
 | --- | --- | --- |
-| **真實模式**（查真的 ME ID） | `0x0079F4EfE9BD6d819400287607aE8AEEDCa6A59a` | `deployments/metestnet.json` |
-| 體驗模式（模擬身分，給評審試玩） | `0x8EbfA0eB9A147355456DbE3296e92F4CBe39d4dD` | `deployments/metestnetdemo.json` |
+| 主合約 | `0xE1928373e2592cb68309a1cBCa125E2ABb9381a1` | `0x2ed16710584638158149904BA4d720471De8b814` |
+| 售票模組 | `0x3A657A246F1b081D2A99E8b4774C62d7bFE8CBD1` | `0xb3225BD3fE03661b8eF6E0cEff8Fd48Df3a83aE7` |
+| 代付與查詢模組 | `0x622d86f58c4fB964dDf25A67Ed8690E92B32b080` | `0xc2dA20bcdA5101D885f6e42a1E8F407699a7ddE0` |
+| 部署區塊 | 5332932 | 5332926 |
+| 管理者 | `0x299e535F57A32DcE679e8C3F190F3187a894BF57` | 同左 |
 
-部署方式見 [部署-後端服務.md](部署-後端服務.md) 第 1 節：部署腳本目前要求 `PASS_SIGNER_KEY`（私鑰），可以先用任意金鑰部署，再由管理者呼叫 `setPassSigner(上面的地址)`；或把腳本改成接受 `PASS_SIGNER_ADDRESS`。
+舊合約 `0xC9A5B0F5dC22563629eCA11E931F0f82ee72673A`（2026-11-12 以前）已停用，不要再用。
 
-## 合約
+## 通行證簽章地址
 
-| 項目 | 地址 | 狀態 |
+合約只接受這個地址簽的通行證。管理者可以用 `setPassSigner` 更換，每次更換都會在鏈上留下 `PassSignerUpdated` 事件。
+
+| 用途 | 鏈上目前的簽章者（2026-11-18 查詢） | 身分驗證服務上線要用的簽章者 |
 | --- | --- | --- |
-| 主合約 | `0xC9A5B0F5dC22563629eCA11E931F0f82ee72673A` | **舊版，待重新部署**（沒有代付模組，簽章者也不是上面的地址） |
-| 售票模組 | `0xB5794585faf665e0FAee4d0D6449925e7caFEe9E` | 同上 |
-| 代付與查詢模組 | — | 舊版沒有 |
-| 管理者（部署錢包） | `0x219920cefB4E3f39c0a784847F926dDB59756Cc6` | 有 ME ID（KYC_LEVEL_TWO） |
+| 真實模式 | `0xe1BE9b5a0A8aB195c3ab1eB5DCA407E847dB19b9`（部署時產生） | `0x0079F4EfE9BD6d819400287607aE8AEEDCa6A59a` |
+| 體驗模式 | `0x1fa1A2e83275e4206BE26AAbB9a02f315F5f0ec5`（部署時產生） | `0x8EbfA0eB9A147355456DbE3296e92F4CBe39d4dD` |
 
-重新部署後請更新上表，並提交 `deployments/metestnet.json`、`metestnetdemo.json`。
+**待辦**：由管理者呼叫 `setPassSigner` 改成右欄的地址，或改用左欄地址的私鑰上線，兩者擇一，尚未定案。右欄的私鑰在身分驗證服務負責人的電腦，上線後放在 Render，不交給任何人。
 
 ## 後端服務網址
 

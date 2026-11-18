@@ -66,9 +66,10 @@ def template_explanation(row: pd.Series) -> str:
         if k == "funder_fanin":
             parts.append(f"與其他 {int(float(v)) - 1} 個帳號由同一錢包注資")
         elif k == "reg_delay_sec":
-            parts.append(f"開放 {_duration(float(v))}內就登記")
+            # 不到 1 秒時不寫「0 秒」（測試網實測：同一區塊內登記）
+            parts.append(f"開放 {_duration(max(float(v), 1))}內就登記")
         elif k == "wallet_age_hr":
-            parts.append(f"錢包僅建立 {float(v):.0f} 小時")
+            parts.append("錢包建立不到 1 小時" if float(v) < 1 else f"錢包僅建立 {float(v):.0f} 小時")
         elif k == "funded_exact_price":
             parts.append("收到的金額剛好是票價加手續費")
         elif k == "gave_away_all":
@@ -80,7 +81,7 @@ def template_explanation(row: pd.Series) -> str:
         elif k == "cluster_size":
             parts.append(f"所屬群組共 {int(float(v))} 人")
         elif k == "cluster_reg_spread_sec":
-            parts.append(f"群組成員登記時間只相差約 {_duration(float(v))}")
+            parts.append("群組成員幾乎同時登記" if float(v) < 1 else f"群組成員登記時間只相差約 {_duration(float(v))}")
     text = ""
     for p in parts[:3]:
         candidate = f"{text}，{p}" if text else p
