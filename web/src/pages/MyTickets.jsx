@@ -1,8 +1,10 @@
 // F4 我的票券：每場活動的狀態與可做的事（抽選登記、搶購訂單、各票區候補、持有的票與座位）
 import { Link } from "react-router-dom";
-import { useApp, useLoad } from "../lib/app";
+import { loadBurners, useApp, useLoad } from "../lib/app";
 import { listEventMeta, requestPass } from "../lib/api";
-import { fmtTime, loadAllEvents, loadMyOrders, loadQueue, loadTickets, mec, queryLogs, refundOpen, seatLabel, waitlistRank, zoneInfo } from "../lib/chain";
+import { fmtTime, loadAllEvents, loadMyOrders, loadQueue, loadTickets, mec, queryLogs, refundOpen, seatLabel, short, waitlistRank, zoneInfo } from "../lib/chain";
+import Ticket from "../components/Ticket";
+import { posterSrc } from "../data/photos";
 import { AppealBox, reasonLabel } from "../components/Transparency";
 import { KIND } from "../lib/relay";
 import { explainError } from "../lib/errors";
@@ -20,8 +22,11 @@ export default function MyTickets() {
 }
 
 function Content() {
-  const { contract, address, signer, send, act, notify, cfg, chainNow } = useApp();
+  const { contract, address, signer, send, act, notify, cfg, chainNow, account } = useApp();
   const me = address.toLowerCase();
+  // 票面上的持票人名稱：和右上角帳號選單顯示的一樣
+  const holder = (account?.kind === "demo" && cfg?.demoAccounts?.find((d) => d.index === account.index)?.label)
+    || (account?.kind === "burner" && loadBurners().find((b) => b.id === account.id)?.name) || short(address);
   const { data, error, loading } = useLoad(async () => {
     const [events, metas, tickets, revokedLogs] = await Promise.all([
       loadAllEvents(contract), listEventMeta().catch(() => []), loadTickets(contract),
@@ -87,18 +92,53 @@ function Content() {
     const refunded = orders.filter((o) => o.state === "refunded");
     const d = new Date(ev.startTime * 1000);
     return (
-      // 票券造型：左邊是日期票根，中間一道撕線
-      <article className="ticket" key={ev.id}>
+      // 每場活動一段：日期票根＋名稱，下面是持有的實體票（點了翻面看查票碼），再下面是其他狀態
+      <article className="my-event" key={ev.id}>
+        <header className="my-event-head">
         <Link to={`/e/${ev.id}`} className="ticket-stub" aria-label={`${title} 活動頁`}>
           <span className="date-d">{d.getDate()}</span>
           <span className="date-m">{d.getMonth() + 1} 月 {d.toLocaleString("zh-TW", { weekday: "short" })}</span>
           <span className="stub-time">{d.toLocaleString("zh-TW", { hour: "2-digit", minute: "2-digit", hour12: false })}</span>
         </Link>
-        <div className="ticket-body">
-        <div className="row between">
-          <Link to={`/e/${ev.id}`}><h2 style={{ margin: 0 }}>{title}</h2></Link>
+        <div className="my-event-title">
+          <Link to={`/e/${ev.id}`}><h2>{title}</h2></Link>
           <div className="row" style={{ gap: 6 }}><ModeBadge ev={ev} /><StatusBadge ev={ev} /></div>
         </div>
+        </header>
+        {owned.length > 0 && (
+          <div className="my-tickets">
+            {owned.map((t) => {
+              const zone = ev.zones[t.zone || 0];
+              const top = ev.zones.length > 1 && ev.zones.every((z) => z.price <= zone.price);
+              const info = zoneInfo(meta, ev, t.zone || 0);
+              return (
+                <div key={t.tokenId} className="my-ticket">
+                  <Ticket flip title={title} start={ev.startTime} venue={meta?.venue} zone={info.name} color={info.color} poster={posterSrc(meta?.poster_url)}
+                    seat={t.seat ? String(t.seat).padStart(3, "0") : null} tokenId={t.tokenId} holder={holder}
+                    ribbon={t.companion ? "陪同" : zone?.accessible ? "無障礙" : top ? "VIP" : null}
+                    back={<>
+                      <b>{seatLabel(meta, ev, t)}</b>
+                      <span>票券 #{t.tokenId}，{t.used ? "已使用" : "持票中"}</span>
+                      {!t.used && ev.status === "Drawn"
+                        ? <Link className="btn press tk-entry" to={`/ticket/${t.tokenId}`}>出示入場碼</Link>
+                        : <span className="small">入場時請出示「入場碼」，會自動更新，截圖無效。</span>}
+                    </>} />
+                  <div className="my-ticket-actions">
+                    {t.used ? <span className="badge">已使用</span> : <span className="badge ok">持票中</span>}
+                    {ev.status === "Cancelled" && !t.refunded ? (
+                      <button className="btn small press" onClick={() => send((c) => c.refundCancelledTicket(t.tokenId), { success: "退款已記入錢包，可到「錢包」提領" })}>申請退款</button>
+                    ) : !t.used && ev.status === "Drawn" ? (
+                      <>
+                        <Link className="btn small press" to={`/ticket/${t.tokenId}`}>入場碼</Link>
+                        <Link className="btn small ghost press" to={`/ticket/${t.tokenId}/manage`}>{owned.length > 1 ? "分票／釋出" : "釋出／轉讓"}</Link>
+                      </>
+                    ) : null}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
         <ul className="list">
           {pending.length > 0 && (
             <li className="stack">
@@ -119,22 +159,6 @@ function Content() {
           )}
           {entries.map(({ en, queue }) => (
             <EntryRow key={`${en.zone}-${en.position}`} ev={ev} meta={meta} en={en} queue={queue} send={send} atLimit={owned.length >= ev.maxPerPerson} />
-          ))}
-          {owned.map((t) => (
-            <li key={t.tokenId} className="row between">
-              <div>
-                <b>{seatLabel(meta, ev, t)}</b> <span className="muted small">#{t.tokenId}</span>{" "}
-                {t.used ? <span className="badge">已使用</span> : <span className="badge ok">持票中</span>}
-              </div>
-              {ev.status === "Cancelled" && !t.refunded ? (
-                <button className="btn small" onClick={() => send((c) => c.refundCancelledTicket(t.tokenId), { success: "退款已記入錢包，可到「錢包」提領" })}>申請退款</button>
-              ) : !t.used && ev.status === "Drawn" ? (
-                <div className="row">
-                  <Link className="btn small" to={`/ticket/${t.tokenId}`}>入場碼</Link>
-                  <Link className="btn small ghost" to={`/ticket/${t.tokenId}/manage`}>{owned.length > 1 ? "分票／釋出" : "釋出／轉讓"}</Link>
-                </div>
-              ) : null}
-            </li>
           ))}
           {released.map((t) => (
             <li key={t.tokenId} className="row between">
@@ -174,7 +198,6 @@ function Content() {
         {ev.onePerHolder && owned.filter((t) => !t.used && !t.companion).length > 1 && (
           <p className="hint">本場一人只能入場一張：其他票請在活動前用「分票」轉給朋友。</p>
         )}
-        </div>
       </article>
     );
   });

@@ -103,7 +103,7 @@ async function main() {
     regStart: regOpen, regEnd, revealDeadline: regEnd + 3600, startTime,
   });
   await send(base + 1, () => ft.connect(organizer).setGate(ev1.eventId, gate.address, true));
-  meta[ev1.eventId] = { title: sc.title, description: sc.description, venue: sc.venue, organizer_name: "資管系學會", poster_url: "" };
+  meta[ev1.eventId] = { title: sc.title, description: sc.description, venue: sc.venue, organizer_name: "資管系學會", poster_url: "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e9/Don_Quijote_in_Teatro_Teresa_Carre%C3%B1o.jpg/1280px-Don_Quijote_in_Teatro_Teresa_Carre%C3%B1o.jpg" };
   seeds[ev1.eventId] = ev1.seed;
 
   const wallet = (id) => new ethers.Wallet(ethers.id(`fairticket-sim:${id}`), provider);
@@ -193,7 +193,7 @@ async function main() {
   }
   meta[ev2.eventId] = {
     title: "校園演唱會", description: "年度校園演唱會，只有 3 張票。登記期間結束後在鏈上公平抽選，未中籤自動進入候補，可隨時全額退款。",
-    venue: "操場主舞台", organizer_name: "學生會", poster_url: "",
+    venue: "操場主舞台", organizer_name: "學生會", poster_url: "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d1/Lights_%282011-04-24_by_Ian_T._McFarland%29.jpg/1280px-Lights_%282011-04-24_by_Ian_T._McFarland%29.jpg",
   };
   seeds[ev2.eventId] = ev2.seed;
 
@@ -220,7 +220,11 @@ async function main() {
   }
   meta[ev3.eventId] = {
     title: "社團成果發表會", description: "吉他社、熱舞社、街舞社期末聯合成果展。demo 帳號已持有票券，可直接展示入場碼與驗票。",
-    venue: "學生活動中心 B1 展演廳", organizer_name: "課外活動指導組", poster_url: "",
+    venue: "學生活動中心 B1 展演廳", organizer_name: "課外活動指導組", poster_url: "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4f/Kratzen_at_Puch_Open_Air_2024_02.jpg/1280px-Kratzen_at_Puch_Open_Air_2024_02.jpg",
+    sections: [
+      { title: "演出陣容", text: "吉他社：原創曲三首。熱舞社：期末大秀。街舞社：Battle 表演賽。", images: [] },
+      { title: "交通資訊", text: "學生活動中心 B1，從正門進入後左轉電梯下樓。", images: [] },
+    ],
   };
   seeds[ev3.eventId] = ev3.seed;
 
@@ -303,10 +307,14 @@ async function main() {
     title: "冬季星光演唱會",
     description: "三組獨立樂團聯合演出。分批搶購：開賣後每 5 秒一批，早一批一定優先，同一批公平隨機，搶票腳本快幾毫秒沒有用。搖滾區已售完，可加入原價候補。",
     venue: "體育館", organizer_name: "學生會",
-    poster_url: "",
+    poster_url: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/14/Rob_Bourdon_HQ.jpg/1280px-Rob_Bourdon_HQ.jpg",
+    sections: [
+      { title: "演出陣容", text: "三組獨立樂團依序演出，每組約 40 分鐘，中場休息 15 分鐘。", images: [] },
+      { title: "活動流程", text: "18:00 開放入場，18:30 第一組開唱，21:30 散場。入場請出示 FairTicket 入場碼。", images: [] },
+    ],
     zones: [
-      { name: "搖滾區", color: "#ff3d8b" },
-      { name: "一般區", color: "#2d3bf0" },
+      { name: "搖滾區", color: "#ff5a1f" },
+      { name: "一般區", color: "#ffb347" },
       { name: "看台區", color: "#f5c400", obstructed: true, note: "後排部分座位被音控台遮擋，可能看不到舞台右側" },
       { name: "無障礙席", color: "#0f8a5f" },
     ],
@@ -325,10 +333,10 @@ async function main() {
     title: "跨年晚會",
     description: "倒數迎接新年！約 5 分鐘後開賣。開賣後每 5 秒一批：準時按下的人一定比晚到的人先拿到票。",
     venue: "行政大樓前廣場", organizer_name: "學生會",
-    poster_url: "",
+    poster_url: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/17/Fireworks_lugano_2011-2.jpg/1280px-Fireworks_lugano_2011-2.jpg",
     zones: [
-      { name: "舞台前區", color: "#ff3d8b" },
-      { name: "廣場區", color: "#2d3bf0" },
+      { name: "舞台前區", color: "#ff5a1f" },
+      { name: "廣場區", color: "#ffb347" },
     ],
     notice: "每人限購 2 張，可分票給朋友。票只能以原價轉讓或釋出到候補池。",
   };
@@ -362,8 +370,8 @@ async function main() {
   }
   meta[ev6] = {
     title: "畢業舞會", description: "多票區抽選示範：舞池區 3 張、座位區 5 張。登記時填第一、第二志願，開獎時依抽選順序配位，配到較便宜的座位區會退差額。",
-    venue: "學生活動中心 2F 大禮堂", organizer_name: "畢聯會", poster_url: "",
-    zones: [{ name: "舞池區", color: "#ff3d8b" }, { name: "座位區", color: "#2d3bf0" }],
+    venue: "學生活動中心 2F 大禮堂", organizer_name: "畢聯會", poster_url: "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b5/783_3_%28%2B_3%29_dancers_performing_on_stage_V-P.jpg/1280px-783_3_%28%2B_3%29_dancers_performing_on_stage_V-P.jpg",
+    zones: [{ name: "舞池區", color: "#ff5a1f" }, { name: "座位區", color: "#ffb347" }],
     notice: "每人 1 張。舞池區為站位，座位區為對號座位。",
   };
   seeds[ev6] = seed6;

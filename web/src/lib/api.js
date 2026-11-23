@@ -104,6 +104,36 @@ export async function putEventMeta(signer, eventId, meta) {
   });
 }
 
+// ── 活動圖片（海報、座位圖、介紹用圖）：主辦方簽「活動＋時間＋檔案雜湊」，服務驗簽後存進 Supabase Storage ──
+export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+export const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+export const imageMessage = (eventId, ts, hash) => `FairTicket 上傳圖片\n活動:${eventId}\n時間:${ts}\n檔案:${hash}`;
+
+/** 上傳一張圖片，回傳網址（https，或記憶體模式的 /v1/images/…） */
+export async function uploadEventImage(signer, eventId, file) {
+  if (!IMAGE_TYPES.includes(file.type)) throw new ApiError("IMAGE_INVALID", "圖片格式不支援，請用 JPG、PNG 或 WebP", 400);
+  if (file.size > IMAGE_MAX_BYTES) throw new ApiError("IMAGE_TOO_LARGE", "圖片太大，請小於 5MB", 413);
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const ts = Math.floor(Date.now() / 1000);
+  const sig = await signer.signMessage(imageMessage(eventId, ts, keccak256(bytes)));
+  let res;
+  try {
+    res = await fetch(`${PASS_URL}/v1/events/${eventId}/images`, {
+      method: "POST",
+      headers: { "content-type": file.type, "x-ft-address": await signer.getAddress(), "x-ft-timestamp": String(ts), "x-ft-signature": sig },
+      body: bytes,
+    });
+  } catch {
+    throw new ApiError("NETWORK", "連不上服務，請確認網路後再試", 0);
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError(data.error?.code || "ERROR", data.error?.message || (res.status === 413 ? "圖片太大，請小於 5MB" : "圖片上傳失敗"), res.status);
+  return data.url;
+}
+
+/** 圖片網址要怎麼載入：記憶體模式的相對路徑接上服務網址 */
+export const imageUrl = (u) => (u && u.startsWith("/v1/images/") ? PASS_URL + u : u || "");
+
 // ── AI 服務（主辦方簽章） ──
 async function adminHeaders(signer, eventId) {
   const ts = Math.floor(Date.now() / 1000);

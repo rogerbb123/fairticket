@@ -1,13 +1,17 @@
 // F1 活動頁、F2 身分檢查、F3 登記確認／購票
 // 售票方式由主辦方決定：抽選（登記 → 截止後鏈上抽選）或分批搶購（開賣後每 N 秒一批，早一批優先、同批隨機）
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Minus, Plus } from "lucide-react";
 import { useApp, useLoad, useNow } from "../lib/app";
-import { getEventMeta, getIdentity, requestPass } from "../lib/api";
+import { getEventMeta, getIdentity, imageUrl, requestPass } from "../lib/api";
 import { fmtCountdown, fmtTime, loadEvent, loadMyOrders, loadQueue, loadTickets, mec, priceRange, refundOpen, saleState, seatLabel, waitlistRank, zoneInfo, zoneStock } from "../lib/chain";
 import { explainError } from "../lib/errors";
 import { ErrorBox, Loading, ModeBadge, StatusBadge } from "../components/ui";
+import Ticket from "../components/Ticket";
+import { DrawReveal, ZoneMap } from "../components/Motion";
+import { markFlip, useFlipIn } from "../lib/motion";
+import { posterSrc } from "../data/photos";
 
 export default function EventPage() {
   const { id } = useParams();
@@ -19,6 +23,10 @@ export default function EventPage() {
     const out = { ev, meta };
     if (ev.mode === "lottery") {
       out.mine = address ? (await contract.positionsOf(id, 0, address)).map(Number) : [];
+      if (ev.status === "Drawn" && out.mine.length) {
+        const q = await loadQueue(contract, id, 0);
+        out.drawn = out.mine.map((p) => ({ en: q[p], rank: waitlistRank(q, ev, p) }));
+      }
       return out;
     }
     // 分批搶購：我的訂單、我的座位、我在各票區候補名單的位置
@@ -44,6 +52,9 @@ export default function EventPage() {
     out.queueLens = await Promise.all(ev.zones.map((z) => contract.queueLength(id, z.index).then(Number)));
     return out;
   }, [id, address]);
+  // 卡片展開：從首頁那張卡片的位置放大成主視覺
+  const heroRef = useRef(null);
+  useFlipIn(id, heroRef, !!data?.ev);
 
   if (loading && !data) return <Loading />;
   if (error) return <div className="page"><ErrorBox error={error} /></div>;
@@ -54,7 +65,7 @@ export default function EventPage() {
   return (
     <div className="page wide event">
       {/* 活動主視覺：有海報用海報（加深色遮罩讓字清楚），沒有就用藍色漸層 */}
-      <header className={`event-hero${meta?.poster_url ? " has-image" : ""}`} style={meta?.poster_url ? { backgroundImage: `linear-gradient(180deg, rgb(8 20 40 / 0.15), rgb(8 20 40 / 0.82)), url(${meta.poster_url})` } : undefined}>
+      <header ref={heroRef} className={`event-hero${meta?.poster_url ? " has-image" : ""}`} style={meta?.poster_url ? { backgroundImage: `linear-gradient(180deg, var(--poster-shade-a), var(--poster-shade-b)), url("${posterSrc(meta.poster_url)}")` } : undefined}>
         <div className="event-hero__date" aria-hidden>
           <span className="date-d">{start.getDate()}</span>
           <span className="date-m">{start.getMonth() + 1} 月<br />{start.toLocaleString("zh-TW", { weekday: "short" })}</span>
@@ -68,16 +79,17 @@ export default function EventPage() {
             <span>{fmtTime(ev.startTime)} 開始</span>
           </p>
         </div>
+        <Link to="/#events" className="event-close press" onClick={() => markFlip(ev.id, heroRef.current)}>回活動列表</Link>
       </header>
 
       {/* 桌機：左邊說明、右邊購票面板（捲動時固定）；手機：購票在前 */}
       <div className="event-cols">
         <div className="event-buy">
-          {ev.mode === "batch" ? <BatchSale ev={ev} meta={meta} data={data} /> : <LotteryFlow ev={ev} meta={meta} mine={data.mine} />}
+          {ev.mode === "batch" ? <BatchSale ev={ev} meta={meta} data={data} /> : <LotteryFlow ev={ev} meta={meta} mine={data.mine} drawn={data.drawn} />}
         </div>
         <div className="event-info">
           <RefundBanner ev={ev} />
-          {meta?.description && <p className="event-desc">{meta.description}</p>}
+          <EventDetail ev={ev} meta={meta} />
           <Rules ev={ev} meta={meta} />
           {ev.mode === "lottery" && (ev.status === "Drawn" || ev.status === "Drawing") && (
             <Link className="verify-link" to={`/verify/${ev.id}`}>自己驗證這場抽選結果、看透明度報告</Link>
@@ -147,6 +159,8 @@ function IdentityCard({ identity, onRetry }) {
 function PrefPicker({ ev, meta, pref1, pref2, setPref1, setPref2, allowSecond }) {
   return (
     <div className="pref-picker">
+      <ZoneMap zones={ev.zones.map((z) => ({ index: z.index, price: z.price, ...zoneInfo(meta, ev, z.index) }))} value={pref1}
+        onPick={(i) => { setPref1(i); if (pref2 === i) setPref2(255); }} />
       <div className="field">
         <label>{allowSecond ? "第一志願" : "想要的票區"}</label>
         <div className="zone-list" role="radiogroup" aria-label="第一志願">
@@ -179,7 +193,7 @@ function PrefPicker({ ev, meta, pref1, pref2, setPref1, setPref2, allowSecond })
   );
 }
 
-function LotteryFlow({ ev, meta, mine }) {
+function LotteryFlow({ ev, meta, mine, drawn }) {
   const { address, signer, send, notify } = useApp();
   const now = useNow();
   const idn = useIdentity();
@@ -222,8 +236,17 @@ function LotteryFlow({ ev, meta, mine }) {
     }
   }
 
+  const won = drawn?.find((d) => d.en.assigned !== 255);
+  const first = won || drawn?.[0];
   return (
     <>
+      {first ? (
+        <DrawReveal storageKey={`reveal-l-${ev.id}-${address}`} won={!!won} number={first.en.position + 1}
+          title={won ? (won.en.settled ? "中籤，已領票" : "中籤！") : first.en.withdrawn ? "已退出候補，款項已退回" : `候補第 ${first.rank} 位`}
+          detail={won ? (won.en.settled ? "到「我的票券」看你的票" : "到「我的票券」領票") : "有人釋出票時，依候補順序以原價配給你"} />
+      ) : (
+        <PreviewTicket ev={ev} meta={meta} zone={pref1} seat="抽選" />
+      )}
       <div className="stats" style={{ marginBottom: 14 }}>
         <div className="stat"><div className="k">票價</div><div className="v">{multi ? priceRange(ev) : mec(ev.price)}</div></div>
         <div className="stat"><div className="k">總張數</div><div className="v">{ev.supply}</div></div>
@@ -340,9 +363,19 @@ function BatchSale({ ev, meta, data }) {
   }
 
   const inWaitlist = new Set(waiting.filter((w) => !w.entry.withdrawn && !w.entry.settled).map((w) => w.zone));
+  const filled = orders.filter((o) => o.state === "filled");
+  const lost = orders.filter((o) => o.state === "refunded");
+  const last = orders[orders.length - 1];
 
   return (
     <>
+      {last && !pendingOrders.length ? (
+        <DrawReveal storageKey={`reveal-b-${ev.id}-${address}-${filled.length}-${lost.length}`} won={filled.length > 0} number={last.batch + 1}
+          title={filled.length ? `搶到了：${tickets.map((t) => seatLabel(meta, ev, t)).join("、") || "已配位"}` : "這次沒搶到"}
+          detail={filled.length ? `第 ${last.batch + 1} 批配位完成` : "已全額退款到「錢包」，售完的票區可以排原價候補"} />
+      ) : (
+        <PreviewTicket ev={ev} meta={meta} zone={zone ?? 0} seat="電腦配位" />
+      )}
       {/* 開賣資訊 */}
       <div className={`sale-banner ${sale.key}`}>
         {sale.key === "upcoming" ? (
@@ -364,8 +397,9 @@ function BatchSale({ ev, meta, data }) {
           </>
         ) : sale.key === "ended" ? (
           <>
-            <div className="sale-banner__k">已停售</div>
-            {now < ev.startTime && <div className="small">可以加入原價候補，有人釋出票時依順序配給你。</div>}
+            <div className="sale-banner__k">{now < ev.startTime ? "已停售" : "活動已結束"}</div>
+            {now < ev.startTime ? <div className="small">可以加入原價候補，有人釋出票時依順序配給你。</div>
+              : <div className="small">有買到票的人，票都在「我的票券」。</div>}
           </>
         ) : (
           <div className="sale-banner__k">活動已取消，已付款的人都能全額退款</div>
@@ -389,11 +423,15 @@ function BatchSale({ ev, meta, data }) {
       {/* 選擇票區 */}
       <div className="card">
         <h2>選擇票區</h2>
+        <ZoneMap value={zone} onPick={setZone}
+          zones={ev.zones.map((zz) => ({ index: zz.index, price: zz.price, ...zoneInfo(meta, ev, zz.index), disabled: zoneStock(zz).key === "soldout" || sale.key === "cancelled" || sale.key === "ended" }))} />
         <div className="zone-list" role="radiogroup" aria-label="票區">
           {ev.zones.map((zz) => {
             const info = zoneInfo(meta, ev, zz.index);
             const stock = zoneStock(zz);
             const soldout = stock.key === "soldout";
+            // 標籤以整場狀態為準：還沒開賣、已停售、已取消時不顯示「熱賣中」
+            const tag = zoneTag(ev, sale, now, zz);
             const on = zone === zz.index;
             return (
               <div key={zz.index} className={`zone-row${on ? " on" : ""}${soldout ? " soldout" : ""}`}>
@@ -401,7 +439,7 @@ function BatchSale({ ev, meta, data }) {
                   <span className="zone-swatch" style={{ background: info.color }} aria-hidden />
                   <span className="zone-name">{info.name}</span>
                   <span className="zone-price">{mec(zz.price)}</span>
-                  <span className={`badge ${stock.tone}`}>{stock.label}</span>
+                  <span className={`badge ${tag.tone}`}>{tag.label}</span>
                   {info.obstructed && <span className="badge warn zone-obs-badge">視線部分受限</span>}
                   {zz.accessible && <span className="badge ok zone-obs-badge">無障礙席・可帶 1 位陪同</span>}
                 </button>
@@ -489,6 +527,111 @@ function BatchSale({ ev, meta, data }) {
   );
 }
 
+// ═════════════ 活動詳細（KKTIX 式）：資訊框、段落導覽、介紹、分段內容、票區與票價、座位圖 ═════════════
+
+function EventDetail({ ev, meta }) {
+  const now = useNow();
+  const sections = meta?.sections || [];
+  const seatmap = imageUrl(meta?.seatmap_url);
+  const showMap = !!seatmap || ev.zones.length > 1;
+  const sale = ev.mode === "batch" ? saleState(ev, now) : null;
+  const links = [
+    meta?.description && ["ev-intro", "活動介紹"],
+    ...sections.map((x, i) => [`ev-sec-${i}`, x.title]),
+    ["ev-zones", "票區與票價"],
+    showMap && ["ev-seatmap", "座位圖"],
+    ["ev-rules", "購票須知"],
+  ].filter(Boolean);
+  return (
+    <>
+      <dl className="event-facts-box">
+        <div><dt>時間</dt><dd>{fmtTime(ev.startTime)} 開始</dd></div>
+        {meta?.venue && <div><dt>地點</dt><dd>{meta.venue}</dd></div>}
+        {meta?.organizer_name && <div><dt>主辦</dt><dd>{meta.organizer_name}</dd></div>}
+        <div><dt>售票方式</dt><dd>{ev.mode === "batch" ? `分批搶購，每 ${ev.batchSecs} 秒一批` : "實名登記抽選"}</dd></div>
+      </dl>
+      <nav className="event-tabs" aria-label="活動內容">
+        {links.map(([id, label]) => <a key={id} href={`#${id}`}>{label}</a>)}
+      </nav>
+      {meta?.description && (
+        <section id="ev-intro" className="ev-sec">
+          <h2>活動介紹</h2>
+          <p className="event-desc prose">{meta.description}</p>
+        </section>
+      )}
+      {sections.map((x, i) => (
+        <section key={i} id={`ev-sec-${i}`} className="ev-sec">
+          <h2>{x.title}</h2>
+          {x.text && <p className="prose">{x.text}</p>}
+          {x.images?.length > 0 && (
+            <div className={`sec-gallery n${Math.min(x.images.length, 4)}`}>
+              {x.images.map((u, k) => <img key={k} src={imageUrl(u)} alt={`${x.title} 圖 ${k + 1}`} loading="lazy" decoding="async" />)}
+            </div>
+          )}
+        </section>
+      ))}
+      <section id="ev-zones" className="ev-sec">
+        <h2>票區與票價</h2>
+        <div className="scroll-x">
+          <table className="table price-table">
+            <thead><tr><th>票區</th><th>票價</th><th>張數</th>{sale && <th>狀態</th>}</tr></thead>
+            <tbody>
+              {ev.zones.map((z) => {
+                const info = zoneInfo(meta, ev, z.index);
+                const tag = sale ? zoneTag(ev, sale, now, z) : null;
+                return (
+                  <tr key={z.index}>
+                    <td><span className="zone-swatch inline" style={{ background: info.color }} aria-hidden /> {info.name}
+                      {info.obstructed && <span className="badge warn" style={{ marginLeft: 8 }}>視線部分受限</span>}
+                      {z.accessible && <span className="badge ok" style={{ marginLeft: 8 }}>無障礙席</span>}</td>
+                    <td className="num">{mec(z.price)}</td>
+                    <td className="num">{z.supply}</td>
+                    {tag && <td><span className={`badge ${tag.tone}`}>{tag.label}</span></td>}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <p className="hint">每人限購 {ev.maxPerPerson} 張。票只能原價轉讓，賣完可以排原價候補。</p>
+      </section>
+      {showMap && (
+        <section id="ev-seatmap" className="ev-sec">
+          <h2>座位圖</h2>
+          {seatmap ? <img className="seatmap-img" src={seatmap} alt={`${meta?.title || "活動"}座位圖`} loading="lazy" />
+            : <><ZoneMap zones={ev.zones.map((z) => ({ index: z.index, price: z.price, ...zoneInfo(meta, ev, z.index) }))} value={null} onPick={() => {}} />
+              <p className="hint">主辦方沒有提供座位圖，這是依票價畫的示意圖：越貴越靠近舞台。</p></>}
+          {ev.zones.map((z) => zoneInfo(meta, ev, z.index)).filter((z) => z.obstructed).map((z) => (
+            <p key={z.name} className="zone-obs-text small">{z.name}視線受限：{z.note || "部分座位視線受限"}</p>
+          ))}
+        </section>
+      )}
+    </>
+  );
+}
+
+/** 票區狀態標籤：以整場售票狀態為準，開賣中才看各區庫存 */
+function zoneTag(ev, sale, now, z) {
+  const stock = zoneStock(z);
+  if (stock.key === "soldout" || sale.key === "selling") return stock;
+  if (sale.key === "upcoming") return { tone: "brand", label: "即將開賣" };
+  if (sale.key === "cancelled") return { tone: "bad", label: "已取消" };
+  return { tone: "", label: now < ev.startTime ? "已停售" : "已結束" };
+}
+
+/** 購票欄上方的票券預覽：選哪個票區，票面就換成那個票區；跟著滑鼠傾斜 */
+function PreviewTicket({ ev, meta, zone, seat }) {
+  const info = zoneInfo(meta, ev, zone || 0);
+  const top = ev.zones.length > 1 && ev.zones.every((z) => z.price <= ev.zones[zone || 0].price);
+  const ribbon = ev.zones[zone || 0]?.accessible ? "無障礙" : top ? "VIP" : null;
+  return (
+    <div className="preview-ticket">
+      <Ticket title={meta?.title || `活動 #${ev.id}`} start={ev.startTime} venue={meta?.venue} zone={info.name} seat={seat}
+        holder="你的名字" color={info.color} ribbon={ribbon} poster={posterSrc(meta?.poster_url)} compact />
+    </div>
+  );
+}
+
 function OrderRow({ ev, meta, o, now }) {
   const { send } = useApp();
   const name = zoneInfo(meta, ev, o.zone).name;
@@ -533,7 +676,7 @@ function RefundBanner({ ev }) {
 function Rules({ ev, meta }) {
   const royalty = ev.royaltyBps / 100;
   return (
-    <div className="rules-block">
+    <div className="rules-block ev-sec" id="ev-rules">
       <h2>購票須知</h2>
       <ul className="small rules">
         {ev.mode === "batch" ? (

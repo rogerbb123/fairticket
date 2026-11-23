@@ -2,7 +2,8 @@
 import { Link } from "react-router-dom";
 import { useApp, useLoad } from "../lib/app";
 import { listEventMeta } from "../lib/api";
-import { fmtTime, loadAllEvents, priceRange } from "../lib/chain";
+import { fmtTime, loadAllEvents, mec, priceRange } from "../lib/chain";
+import { posterSrc } from "../data/photos";
 import { ErrorBox, Loading, ModeBadge, NeedAccount, StatusBadge } from "../components/ui";
 
 export default function OrgEvents() {
@@ -10,7 +11,7 @@ export default function OrgEvents() {
     <div className="page wide">
       <div className="row between">
         <h1 style={{ margin: 0 }}>主辦方後台</h1>
-        <Link to="/org/new" className="btn small">＋ 建立活動</Link>
+        <Link to="/org/new" className="btn press">建立活動</Link>
       </div>
       <p className="muted">規則寫在合約裡：限購、原價轉讓、核銷都由程式自動執行，已發行的規則連主辦方也改不了。</p>
       <NeedAccount text="請先在右上角選擇主辦方帳號">
@@ -24,25 +25,47 @@ function List() {
   const { contract, address } = useApp();
   const { data, error, loading } = useLoad(async () => {
     const [events, metas] = await Promise.all([loadAllEvents(contract), listEventMeta().catch(() => [])]);
-    const title = Object.fromEntries(metas.map((m) => [Number(m.event_id), m.title]));
-    return events.filter((e) => e.organizer.toLowerCase() === address.toLowerCase()).map((e) => ({ ...e, title: title[e.id] })).reverse();
+    const metaOf = Object.fromEntries(metas.map((m) => [Number(m.event_id), m]));
+    const mine = events.filter((e) => e.organizer.toLowerCase() === address.toLowerCase()).reverse();
+    const escrows = await Promise.all(mine.map((e) => contract.escrow(e.id).catch(() => 0n)));
+    return mine.map((e, i) => ({ ...e, meta: metaOf[e.id], title: metaOf[e.id]?.title, escrow: escrows[i] }));
   }, [address]);
 
   if (loading && !data) return <Loading />;
   if (error) return <ErrorBox error={error} />;
   if (!data.length) return <div className="notice">這個帳號還沒有建立活動。</div>;
-  return data.map((e) => (
-    <Link key={e.id} to={`/org/${e.id}`} className="card" style={{ display: "block", color: "inherit" }}>
-      <div className="row between">
-        <h2 style={{ margin: 0 }}>{e.title || `活動 #${e.id}`}</h2>
-        <div className="row" style={{ gap: 6 }}><ModeBadge ev={e} /><StatusBadge ev={e} /></div>
+  const paid = data.reduce((n, e) => n + Number(e.mode === "batch" ? e.orders : e.entrants), 0);
+  const escrow = data.reduce((n, e) => n + e.escrow, 0n);
+  return (
+    <>
+      <dl className="org-summary">
+        <div><dt>場次</dt><dd>{data.length}</dd></div>
+        <div><dt>登記與訂單</dt><dd>{paid}</dd></div>
+        <div><dt>總張數</dt><dd>{data.reduce((n, e) => n + Number(e.supply), 0)}</dd></div>
+        <div><dt>代管中</dt><dd className="small-v">{mec(escrow)}</dd></div>
+      </dl>
+      <div className="org-rows">
+        {data.map((e) => {
+          const poster = posterSrc(e.meta?.poster_url);
+          const sold = e.mode === "batch" ? Number(e.sold) : Math.min(Number(e.entrants), Number(e.supply));
+          const pct = e.supply ? Math.round((sold / Number(e.supply)) * 100) : 0;
+          return (
+            <Link key={e.id} to={`/org/${e.id}`} className="org-row">
+              <span className="org-row-art">{poster ? <img src={poster} alt="" loading="lazy" /> : <span className="org-row-no">#{e.id}</span>}</span>
+              <span className="org-row-main">
+                <b>{e.title || `活動 #${e.id}`}</b>
+                <span className="org-row-tags"><ModeBadge ev={e} /><StatusBadge ev={e} /></span>
+              </span>
+              <span className="org-row-when">{fmtTime(e.startTime)}</span>
+              <span className="org-row-sale">
+                <span className="org-row-num">{e.mode === "batch" ? `${sold}／${e.supply} 張` : `${e.entrants} 人登記／${e.supply} 張`}</span>
+                <span className="org-meter" aria-hidden><i style={{ transform: `scaleX(${Math.min(1, pct / 100)})` }} /></span>
+              </span>
+              <span className="org-row-price">{priceRange(e)}</span>
+            </Link>
+          );
+        })}
       </div>
-      <div className="row small" style={{ marginTop: 8 }}>
-        <span className="badge">#{e.id}</span>
-        <span className="badge">{priceRange(e)}</span>
-        {e.mode === "batch" ? <span className="badge">已售 {e.sold}/{e.supply} 張</span> : <><span className="badge">{e.supply} 張</span><span className="badge">{e.entrants} 人登記</span></>}
-        <span className="badge">{fmtTime(e.startTime)} 開始</span>
-      </div>
-    </Link>
-  ));
+    </>
+  );
 }

@@ -23,18 +23,22 @@ export default function App() {
   const { cfg, bootError, isLocal, chainNow } = useApp();
   const loc = useLocation();
   const area = loc.pathname.startsWith("/org") ? "org" : loc.pathname.startsWith("/gate") ? "gate" : loc.pathname.startsWith("/live") ? "live" : "fan";
+  // 粉絲端與幕後是暗場（舞台燈），主辦方後台與驗票是淺色：色彩變數掛在 <html data-area>
+  useEffect(() => { document.documentElement.dataset.area = area; }, [area]);
+  // 換頁回到頂端（活動卡片展開成活動頁時要從頂端開始）
+  useEffect(() => { if (!loc.hash) window.scrollTo(0, 0); }, [loc.pathname, loc.hash]);
 
   return (
     <>
       <header className="topbar">
         <NavLink to="/" className="brand">
-          <span className="brand-mark" aria-hidden>F</span>FairTicket
+          <img className="brand-mark" src="/mascot.webp" alt="" width="34" height="34" />FairTicket
         </NavLink>
         <nav className="rolelinks" aria-label="角色">
           <NavLink to="/" className={area === "fan" ? "active" : ""}>粉絲</NavLink>
           <NavLink to="/org" className={area === "org" ? "active" : ""}>主辦方</NavLink>
           <NavLink to="/gate" className={area === "gate" ? "active" : ""}>驗票</NavLink>
-          <NavLink to="/live" className={area === "live" ? "active" : ""}><i className="live-dot ok" />幕後</NavLink>
+          <NavLink to="/live" className={area === "live" ? "active" : ""}>幕後</NavLink>
         </nav>
         <AccountPicker />
       </header>
