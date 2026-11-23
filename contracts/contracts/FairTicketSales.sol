@@ -329,14 +329,8 @@ contract FairTicketSales is FairTicketActions {
                 held[eventId][n] += 1;
                 _update(od.wallet, tokenId, address(0));
                 address seller = poolSeller[tokenId];
-                if (seller == address(0)) {
-                    revenue[eventId] += price;
-                } else {
-                    uint256 royalty = (price * e.royaltyBps) / 10_000;
-                    escrow[eventId] -= price;
-                    _credit(e.organizer, royalty);
-                    _credit(seller, price - royalty);
-                }
+                if (seller == address(0)) revenue[eventId] += price;
+                else _paySeller(eventId, seller, price);
             } else {
                 tokenId = _newTicket(eventId, zone, n, od.wallet);
                 revenue[eventId] += price;

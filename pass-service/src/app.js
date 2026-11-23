@@ -24,6 +24,9 @@ const ERR = {
   RELAY_DISABLED: [503, "目前沒有開放手續費代付，請改用自己的錢包送出"],
   RELAY_REJECTED: [400, "這個操作無法完成"],
   RATE_LIMITED: [429, "請稍後再試"],
+  IMAGE_INVALID: [400, "圖片格式不支援，請用 JPG、PNG 或 WebP"],
+  IMAGE_STORE_FAILED: [502, "圖片儲存失敗，請稍後再試"],
+  NOT_FOUND: [404, "找不到"],
   METHOD_NOT_ALLOWED: [403, "不允許的操作"],
   CHAIN_UNAVAILABLE: [502, "網路忙碌，請稍後再試"],
 };
@@ -52,6 +55,14 @@ function createApp({ cfg, identity, store, chain, chainNow, relayer = null, spon
   if (cfg.trustProxy) app.set("trust proxy", cfg.trustProxy);
   app.use(cors({ origin: cfg.corsOrigins }));
   app.use(express.json({ limit: "256kb" }));
+  // Express 4 接不住 async 路由丟出的錯誤（會變成未處理的 Promise 拒絕，整個服務直接結束），
+  // 例如資料庫暫時連不上時的 /v1/appeals/mine。所有路由一律把錯誤轉給最後的錯誤處理。
+  for (const m of ["get", "post", "put", "delete"]) {
+    const orig = app[m].bind(app);
+    app[m] = (path, ...handlers) => (handlers.length
+      ? orig(path, ...handlers.map((h) => (typeof h === "function" ? (req, res, next) => Promise.resolve(h(req, res, next)).catch(next) : h)))
+      : orig(path));
+  }
 
   const signer = new Wallet(cfg.passSignerKey);
   const salt = saltToBytes32(cfg.secretSalt);
@@ -300,6 +311,48 @@ function createApp({ cfg, identity, store, chain, chainNow, relayer = null, spon
     } catch {
       fail(res, "CHAIN_UNAVAILABLE");
     }
+  });
+
+  // ── POST /v1/events/:eventId/images ── 主辦方上傳活動圖片（海報、座位圖、介紹用圖）
+  // 請求內容就是圖片本身（image/jpeg、png、webp，5MB 以內）；簽章內容含檔案雜湊，換檔案就要重簽
+  app.post("/v1/events/:eventId/images", express.raw({ type: IMAGE_TYPES, limit: IMAGE_MAX_BYTES }), async (req, res) => {
+    const eventId = parseEventId(req.params.eventId);
+    const address = req.get("x-ft-address");
+    const ts = Number(req.get("x-ft-timestamp"));
+    const sig = req.get("x-ft-signature");
+    const buf = Buffer.isBuffer(req.body) ? req.body : null;
+    if (!eventId || !buf || !buf.length || !isAddress(address || "") || !sig || !ts) return fail(res, "BAD_REQUEST");
+    const type = imageType(buf);
+    if (!type || type !== req.get("content-type")) return fail(res, "IMAGE_INVALID");
+    if (Math.abs(now() - ts) > ADMIN_SIG_TTL) return fail(res, "AUTH_INVALID");
+    let recovered;
+    try {
+      recovered = verifyMessage(imageMessage(eventId, ts, keccak256(buf)), sig);
+    } catch {
+      return fail(res, "AUTH_INVALID");
+    }
+    if (recovered.toLowerCase() !== address.toLowerCase()) return fail(res, "AUTH_INVALID");
+    if (over(`img:${recovered.toLowerCase()}`, 600_000, 40)) return fail(res, "RATE_LIMITED");
+    try {
+      const organizer = await eventExists(eventId);
+      if (!organizer) return fail(res, "EVENT_NOT_FOUND");
+      if (organizer.toLowerCase() !== recovered.toLowerCase()) return fail(res, "NOT_ORGANIZER");
+    } catch {
+      return fail(res, "CHAIN_UNAVAILABLE");
+    }
+    try {
+      res.json({ url: await store.uploadImage(eventId, buf, type, keccak256(buf).slice(2, 26)) });
+    } catch (e) {
+      console.warn("[images] 上傳失敗：", e.message);
+      fail(res, "IMAGE_STORE_FAILED");
+    }
+  });
+
+  // ── GET /v1/images/:name ── 沒有 Supabase 時（記憶體模式）由服務自己提供上傳的圖片
+  app.get("/v1/images/:name", async (req, res) => {
+    const img = store.getImage ? await store.getImage(req.params.name) : null;
+    if (!img) return fail(res, "NOT_FOUND");
+    res.set({ "Content-Type": img.type, "Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" }).send(img.buf);
   });
 
   // ── POST /v1/relay ── 手續費代付：粉絲簽好的操作由平台錢包送出（只限合約允許的 7 種、不涉及付款的操作）
@@ -594,6 +647,14 @@ function createApp({ cfg, identity, store, chain, chainNow, relayer = null, spon
     }
   });
 
+  // 錯誤處理：請求格式錯誤回 400，其餘（資料庫、節點）回「網路忙碌」，不讓服務因單一請求結束
+  app.use((err, req, res, next) => {
+    if (res.headersSent) return next(err);
+    if (err.status >= 400 && err.status < 500) return fail(res, "BAD_REQUEST");
+    log.warn?.(`[api] ${req.method} ${req.path} 失敗：${err.message}`);
+    fail(res, "CHAIN_UNAVAILABLE");
+  });
+
   return app;
 }
 
@@ -605,11 +666,25 @@ const replyMessage = (eventId, tokenId, ts, reply) => `FairTicket 申訴回覆\n
 const organizerAppealsMessage = (eventId, ts) => `FairTicket 申訴管理\n活動:${eventId}\n時間:${ts}`;
 const myAppealsMessage = (ts) => `FairTicket 我的申訴\n時間:${ts}`;
 
+const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+const imageMessage = (eventId, ts, hash) => `FairTicket 上傳圖片\n活動:${eventId}\n時間:${ts}\n檔案:${hash}`;
+/** 用檔頭判斷圖片格式，不相信瀏覽器給的類型 */
+function imageType(b) {
+  if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image/jpeg";
+  if (b.length > 8 && b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return "image/png";
+  if (b.length > 12 && b.toString("latin1", 0, 4) === "RIFF" && b.toString("latin1", 8, 12) === "WEBP") return "image/webp";
+  return null;
+}
+/** 圖片網址：https，或本服務記憶體模式提供的 /v1/images/… */
+const okImageUrl = (u) => u === "" || /^https:\/\/\S+$/.test(u) || /^\/v1\/images\/[0-9a-f]{24}\.(jpg|png|webp)$/.test(u);
+
 function metaMessage(eventId, ts, meta) {
   return `FairTicket 活動資訊\n活動:${eventId}\n時間:${ts}\n內容:${keccak256(toUtf8Bytes(JSON.stringify(meta)))}`;
 }
 
-const META_LIMITS = { title: 80, description: 2000, venue: 120, organizer_name: 60, poster_url: 500, notice: 2000 };
+const META_LIMITS = { title: 80, description: 2000, venue: 120, organizer_name: 60, poster_url: 500, notice: 2000, seatmap_url: 500 };
+const MAX_SECTIONS = 6, MAX_SECTION_IMAGES = 4;
 const MAX_ZONES = 16;
 function sanitizeMeta(meta) {
   const out = {};
@@ -619,7 +694,19 @@ function sanitizeMeta(meta) {
     out[k] = v.trim();
   }
   if (!out.title) return null;
-  if (out.poster_url && !/^https:\/\//.test(out.poster_url)) return null;
+  if (!okImageUrl(out.poster_url) || !okImageUrl(out.seatmap_url)) return null;
+  // 分段文案（KKTIX 式：演出陣容、交通資訊…）：純文字＋最多 4 張圖，不接受 HTML
+  const sections = meta.sections ?? [];
+  if (!Array.isArray(sections) || sections.length > MAX_SECTIONS) return null;
+  out.sections = [];
+  for (const s of sections) {
+    const title = typeof s?.title === "string" ? s.title.trim() : "";
+    const text = typeof s?.text === "string" ? s.text.trim() : "";
+    const images = Array.isArray(s?.images) ? s.images : [];
+    if (!title || title.length > 20 || text.length > 3000 || images.length > MAX_SECTION_IMAGES) return null;
+    if (images.some((u) => typeof u !== "string" || !u || u.length > 500 || !okImageUrl(u))) return null;
+    out.sections.push({ title, text, images });
+  }
   // 票區名稱與顏色（價格與張數以鏈上為準，這裡只存顯示用資訊）
   const zones = meta.zones ?? [];
   if (!Array.isArray(zones) || zones.length > MAX_ZONES) return null;
@@ -637,4 +724,4 @@ function sanitizeMeta(meta) {
   return out;
 }
 
-module.exports = { createApp, metaMessage, gateMessage, appealMessage, replyMessage, organizerAppealsMessage, myAppealsMessage, rpcAllowed, PASS_TTL_SEC };
+module.exports = { createApp, imageMessage, metaMessage, gateMessage, appealMessage, replyMessage, organizerAppealsMessage, myAppealsMessage, rpcAllowed, PASS_TTL_SEC };

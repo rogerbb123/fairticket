@@ -3,6 +3,16 @@ import { useEffect, useRef, useState } from "react";
 import { useApp } from "../lib/app";
 import { getAiHealth, getHealth } from "../lib/api";
 import { short } from "../lib/chain";
+import { MoneyFlow } from "../components/Motion";
+import { CountUp } from "../lib/motion";
+
+// 資金流向：付款進合約（in）、退款回粉絲（back）、提領出合約（out）
+const FLOW = {
+  Registered: "in", Ordered: "in", QueueJoined: "in", TicketTransferred: "in",
+  Refunded: "back", OrderRefunded: "back", QueueLeft: "back", TicketReturned: "back",
+  Withdrawn: "out",
+};
+const SOLD = new Set(["TicketClaimed", "OrderFilled", "TicketMatched"]);
 
 const LABEL = {
   EventCreated: ["建立活動", "brand"],
@@ -45,6 +55,8 @@ export default function Live() {
   const [rows, setRows] = useState([]);
   const [health, setHealth] = useState({});
   const [paused, setPaused] = useState(false);
+  const [tally, setTally] = useState({ in: 0, sold: 0, back: 0, out: 0 });
+  const [pulses, setPulses] = useState([]);
   const last = useRef(null);
   const seen = useRef(new Set());
 
@@ -79,6 +91,14 @@ export default function Live() {
           // 這一輪已被取消（React 開發模式會把 effect 跑兩次）就不要標記已讀，否則下一輪會把事件當成看過而漏掉
           if (!alive) return;
           for (const l of logs) seen.current.add(`${l.transactionHash}:${l.index}`);
+          const add = { in: 0, sold: 0, back: 0, out: 0 };
+          const flows = [];
+          for (const f of fresh) {
+            if (FLOW[f.name]) { add[FLOW[f.name]] += 1; if (f.isNew) flows.push({ id: f.id, kind: FLOW[f.name] }); }
+            if (SOLD.has(f.name)) add.sold += 1;
+          }
+          if (fresh.length) setTally((t) => ({ in: t.in + add.in, sold: t.sold + add.sold, back: t.back + add.back, out: t.out + add.out }));
+          if (flows.length) setPulses((p) => [...p, ...flows].slice(-40));
           const newestFirst = fresh.reverse(); // 在更新函式外反轉：開發模式下更新函式會被呼叫兩次
           if (newestFirst.length) setRows((r) => [...newestFirst, ...r].slice(0, MAX_ROWS));
           last.current = latest;
@@ -104,26 +124,37 @@ export default function Live() {
       <h1>幕後直播</h1>
       <p className="muted small">這一頁直接讀區塊鏈：任何人在網站上的登記、開獎、轉讓、驗票，幾秒內都會出現在下面，每一筆都能點開到第三方區塊瀏覽器核對。畫面不是預錄的。</p>
 
+      <section className="live-board" aria-label={`最近 ${WINDOW} 個區塊起的即時數字`}>
+        <dl className="live-nums">
+          <div><dt>付款進合約</dt><dd><CountUp value={tally.in} /></dd></div>
+          <div><dt>售出與領票</dt><dd><CountUp value={tally.sold} /></dd></div>
+          <div><dt>退款</dt><dd><CountUp value={tally.back} /></dd></div>
+          <div><dt>最新區塊</dt><dd>{p ? <CountUp value={Number(p.latestBlock)} format={(n) => `#${n}`} /> : "連線中"}</dd></div>
+        </dl>
+        <MoneyFlow pulses={pulses} labels={{ contract: "代管", org: "結算與提領" }} />
+        <p className="hint">從最近 {WINDOW} 個區塊開始算；光點是新發生的付款、退款與提領，每一顆對應下面一筆鏈上事件。</p>
+      </section>
+
       <div className="stats" style={{ marginBottom: 12 }}>
         <div className="stat">
           <div className="k"><i className={`live-dot ${p ? "ok" : "bad"}`} />區塊鏈</div>
-          <div className="v">{p ? `#${p.latestBlock}` : "—"}</div>
+          <div className="v">{p ? `#${p.latestBlock}` : "連線中"}</div>
           <div className="small muted">{p ? (p.chainId === 31337 ? "本機鏈" : `ME 測試網（${p.chainId}）`) : "連線中"}</div>
         </div>
         <div className="stat">
           <div className="k"><i className={`live-dot ${p ? "ok" : "bad"}`} />身分驗證服務</div>
-          <div className="v small-v">{p ? (p.identityMode === "mock" ? "模擬身分" : "ME ID") : "—"}</div>
+          <div className="v small-v">{p ? (p.identityMode === "mock" ? "模擬身分" : "ME ID") : "連線中"}</div>
           <div className="small muted">{p ? `資料庫：${p.store}` : ""}</div>
         </div>
         <div className="stat">
           <div className="k"><i className={`live-dot ${ai ? "ok" : "bad"}`} />AI 服務</div>
-          <div className="v small-v">{ai ? (ai.llm ? "Claude 說明" : "模板說明") : "—"}</div>
+          <div className="v small-v">{ai ? (ai.llm ? "Claude 說明" : "模板說明") : "連線中"}</div>
           <div className="small muted">{ai?.chainSync ? `已索引 ${ai.chainSync.events} 個事件、${ai.chainSync.fundings} 筆轉帳` : ai ? "運作中" : ""}</div>
         </div>
         <div className="stat">
           <div className="k">合約</div>
           <div className="v small-v"><code>{short(cfg?.contract)}</code></div>
-          <div className="small">{contractLink ? <a href={contractLink} target="_blank" rel="noreferrer">在瀏覽器查看 ↗</a> : <span className="muted">本機鏈沒有瀏覽器</span>}</div>
+          <div className="small">{contractLink ? <a href={contractLink} target="_blank" rel="noreferrer">在區塊瀏覽器查看</a> : <span className="muted">本機鏈沒有瀏覽器</span>}</div>
         </div>
       </div>
 
@@ -134,12 +165,12 @@ export default function Live() {
           {[["主合約", cfg?.contract], ["售票模組", cfg?.modules?.sales], ["代付與查詢模組", cfg?.modules?.relay]].map(([name, addr]) => (
             <li key={name} className="row between">
               <span>{name}</span>
-              {!addr ? <span className="muted">—</span>
-                : cfg?.explorer ? <a href={`${cfg.explorer}/address/${addr}`} target="_blank" rel="noreferrer"><code>{addr}</code> ↗</a>
+              {!addr ? <span className="muted">未部署</span>
+                : cfg?.explorer ? <a href={`${cfg.explorer}/address/${addr}`} target="_blank" rel="noreferrer"><code>{addr}</code></a>
                 : <code>{addr}</code>}
             </li>
           ))}
-          <li className="row between"><span>部署代號</span><code>{cfg?.deploymentId || "—"}</code></li>
+          <li className="row between"><span>部署代號</span><code>{cfg?.deploymentId || "無"}</code></li>
         </ul>
         <p className="hint">三個合約共用主合約的資料；粉絲與主辦方只會和主合約互動。</p>
       </div>
@@ -160,12 +191,12 @@ export default function Live() {
                 <li key={r.id} className={r.isNew ? "new" : ""}>
                   <span className={`badge ${tone}`}>{label}</span>
                   <span className="live-what">
-                    {r.eventId != null && <>活動 #{r.eventId}</>}
-                    {r.tokenId != null && r.tokenId > 0 && <> · 票 #{r.tokenId}</>}
-                    {r.who && <span className="muted"> · {short(r.who)}</span>}
+                    {r.eventId != null && <span>活動 #{r.eventId}</span>}
+                    {r.tokenId != null && r.tokenId > 0 && <span>票 #{r.tokenId}</span>}
+                    {r.who && <span className="muted">{short(r.who)}</span>}
                   </span>
                   <span className="live-block muted">#{r.block}</span>
-                  {link ? <a href={link} target="_blank" rel="noreferrer" className="live-tx">{r.tx.slice(0, 10)}… ↗</a> : <code className="live-tx muted">{r.tx.slice(0, 10)}…</code>}
+                  {link ? <a href={link} target="_blank" rel="noreferrer" className="live-tx">{r.tx.slice(0, 10)}…</a> : <code className="live-tx muted">{r.tx.slice(0, 10)}…</code>}
                 </li>
               );
             })}

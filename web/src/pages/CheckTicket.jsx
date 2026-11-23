@@ -41,7 +41,7 @@ export default function CheckTicket() {
 }
 
 function Result({ tokenId }) {
-  const { contract, address, signer, send, notify } = useApp();
+  const { contract, address, signer, send, notify, chainNow } = useApp();
   const [busy, setBusy] = useState(false);
   const { data, error, loading } = useLoad(async () => {
     if (!/^\d+$/.test(tokenId)) return { notFound: true };
@@ -79,7 +79,8 @@ function Result({ tokenId }) {
   else if (t.inPool) state = { tone: "warn", label: "已釋出，等待配對", text: "持票人已把票釋出到候補池，系統會以原價配給候補的下一位。" };
   else state = { tone: "ok", label: "有效票券", text: "這張票目前有效，持票人可以入場。" };
 
-  const hasOffer = offer.to !== ZERO;
+  // 活動開始或取消後轉讓不能再接受（合約會拒絕），不顯示
+  const hasOffer = offer.to !== ZERO && ev.status === "Drawn" && chainNow() < ev.startTime;
   const offerToMe = hasOffer && address && offer.to.toLowerCase() === address.toLowerCase();
   const mine = address && owner.toLowerCase() === address.toLowerCase();
 

@@ -48,7 +48,7 @@ async function main() {
   // 分批搶購自動結算（KEEPER=off 可關閉；測試網需設定有 MEC 的 KEEPER_KEY）
   if (process.env.KEEPER !== "off" && sponsor) {
     createKeeper({ provider: chain.provider, contractAddress: cfg.contractAddress, abi: cfg.abi, wallet: sponsorWallet, signer: sponsor }).start();
-    console.log(`[keeper] 分批搶購自動結算已啟用（${sponsorWallet.address}）`);
+    console.log(`[keeper] 分批搶購自動結算與候補池配對已啟用（${sponsorWallet.address}）`);
   } else if (!sponsor) {
     console.log("[keeper] 未設定 KEEPER_KEY：分批搶購需由粉絲在網頁上按「立即配位」，也不提供手續費代付");
   }

@@ -8,6 +8,9 @@ import { hexlify, keccak256, parseEther, ZeroHash } from "ethers";
 import { useApp } from "../lib/app";
 import { putEventMeta } from "../lib/api";
 import { NeedAccount } from "../components/ui";
+import { ImagePicker, SectionsEditor, badImageUrl, resolveMedia } from "../components/MediaFields";
+import Ticket from "../components/Ticket";
+import { imageUrl } from "../lib/api";
 
 const toInput = (unix) => {
   const d = new Date(unix * 1000);
@@ -16,7 +19,7 @@ const toInput = (unix) => {
 };
 const fromInput = (s) => Math.floor(new Date(s).getTime() / 1000);
 
-const ZONE_COLORS = ["#1a66e0", "#12305c", "#3bb4e6", "#0f8a5f", "#f08c2e", "#8aa0bd"];
+const ZONE_COLORS = ["#ff5a1f", "#ffb347", "#f5c400", "#0f8a5f", "#c2410c", "#8c6a55"];
 const BATCH_OPTIONS = [5, 10, 15, 30, 60];
 const TIME_KEYS = ["regStart", "regEnd", "revealDeadline", "startTime", "saleStart", "saleEnd", "batchStartTime"];
 
@@ -56,6 +59,9 @@ function Form() {
     saleStart: toInput(t + 600), saleEnd: toInput(t + 3 * 86400), batchStartTime: toInput(t + 8 * 86400),
   });
   const [mode, setMode] = useState("lottery");
+  // 海報、座位圖、分段介紹：活動上鏈後才上傳（上傳要驗證主辦方就是這場活動的建立者）
+  const [media, setMedia] = useState({ poster: "", seatmap: "", sections: [{ title: "演出陣容", text: "", images: [] }, { title: "交通資訊", text: "", images: [] }] });
+  const setMediaVal = (k) => (v) => setMedia((m) => ({ ...m, [k]: v }));
   const [f, setF] = useState({
     title: "", description: "", venue: "", organizer_name: "", notice: "",
     price: "0.005", supply: "100", maxPerPerson: "1", royalty: "5", transferLimit: "1", onePerHolder: true, batchSecs: "10",
@@ -95,6 +101,7 @@ function Form() {
   async function submit(e) {
     e.preventDefault();
     if (!f.title.trim()) return notify("error", "請填寫活動名稱");
+    if (badImageUrl(media.poster) || badImageUrl(media.seatmap)) return notify("error", "圖片網址必須是 https:// 開頭");
     let p, chainZones;
     try {
       const common = {
@@ -135,8 +142,9 @@ function Form() {
       .find((l) => l?.name === "EventCreated");
     const eventId = Number(created.args.eventId);
     try {
+      const uploaded = await resolveMedia(signer, eventId, media);
       await putEventMeta(signer, eventId, {
-        title: f.title, description: f.description, venue: f.venue, organizer_name: f.organizer_name, poster_url: "", notice: f.notice,
+        title: f.title, description: f.description, venue: f.venue, organizer_name: f.organizer_name, notice: f.notice, ...uploaded,
         zones: zones.map(zoneMeta),
       });
     } catch (err) {
@@ -179,7 +187,13 @@ function Form() {
           <div className="field"><label>地點</label><input value={f.venue} onChange={set("venue")} maxLength={120} /></div>
           <div className="field"><label>主辦單位</label><input value={f.organizer_name} onChange={set("organizer_name")} maxLength={60} /></div>
         </div>
+        <div className="grid2">
+          <ImagePicker label="海報（選填）" value={media.poster} onChange={setMediaVal("poster")} notify={notify} hint="首頁卡片、票券主圖、活動頁橫幅都會用這張。建議橫式 16:9。" />
+          <ImagePicker label="座位圖（選填）" value={media.seatmap} onChange={setMediaVal("seatmap")} notify={notify} hint="場地的實際座位配置。沒有的話，活動頁會依票價自動畫示意圖。" />
+        </div>
+        <SectionsEditor value={media.sections} onChange={setMediaVal("sections")} notify={notify} />
         <div className="field"><label>購票須知（選填）</label><textarea value={f.notice} onChange={set("notice")} maxLength={2000} placeholder="例如：入場需出示學生證；未滿 12 歲需家長陪同。" /></div>
+        <p className="hint">圖片會在活動建立後上傳，每張需要一次錢包簽章。</p>
       </div>
 
       <div className="card" id="s-zones">
@@ -291,6 +305,28 @@ function Form() {
       )}
       <button className="btn block" disabled={(!isBatch && (!downloaded || !saved)) || busy}>{isBatch ? "建立活動" : "③ 建立活動"}</button>
     </form>
+    <CreatePreview f={f} zones={zones} poster={media.poster} isBatch={isBatch} />
     </div>
+  );
+}
+
+/** 即時預覽：主辦方一邊填，右邊就是粉絲會看到的票券 */
+function CreatePreview({ f, zones, poster, isBatch }) {
+  const posterUrl = useMemo(() => (poster instanceof File ? URL.createObjectURL(poster) : imageUrl(poster)), [poster]);
+  useEffect(() => () => { if (poster instanceof File) URL.revokeObjectURL(posterUrl); }, [poster, posterUrl]);
+  const start = fromInput(isBatch ? f.batchStartTime : f.startTime);
+  const z = zones[0] || {};
+  return (
+    <aside className="create-preview" aria-label="粉絲看到的票券預覽">
+      <p className="create-preview-k">粉絲會看到的票券</p>
+      <Ticket title={f.title.trim() || "活動名稱"} start={Number.isFinite(start) ? start : undefined} venue={f.venue.trim() || "地點"}
+        zone={z.name || "票區"} color={z.color} seat={isBatch ? "電腦配位" : "抽選"} holder="粉絲的名字" poster={posterUrl} compact
+        ribbon={zones.length > 1 ? "VIP" : null} />
+      <dl className="create-preview-facts">
+        <div><dt>售票方式</dt><dd>{isBatch ? `分批搶購，每 ${f.batchSecs || "?"} 秒一批` : "實名登記抽選"}</dd></div>
+        <div><dt>票區</dt><dd>{zones.map((x) => x.name || "未命名").join("、")}</dd></div>
+        <div><dt>每人限購</dt><dd>{f.maxPerPerson} 張</dd></div>
+      </dl>
+    </aside>
   );
 }

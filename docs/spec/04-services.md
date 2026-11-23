@@ -37,7 +37,8 @@
 | `POST /v1/pass` | 本人證明 | body `{address, eventId, access?, auth:{until, sig}}` → `{nullifier, expiry, pass}`。先驗本人再計限流（每地址每分鐘 5 次） |
 | `POST /v1/rpc` | — | 轉發 JSON-RPC（單筆或 ≤ 50 筆批次）。只放行 `net_version`、`web3_clientVersion`、`eth_*`（排除節點代簽與 `eth_accounts`）。讀取重試 3 次，`eth_sendRawTransaction` 不重試。依來源 IP 限流：固定 60 秒視窗、批次裡每筆算 1 次、上限 `RPC_RATE_PER_MIN`（預設 600，`0` 不限），超過時整個請求回 `429 RATE_LIMITED`、一筆都不轉發。實測一個人開首頁＋活動頁＋我的票券共 154 筆（2026-11-12） |
 | `GET /v1/events`、`GET /v1/events/:id` | — | 鏈下活動資訊 |
-| `PUT /v1/events/:id` | 主辦方簽章 | body `{meta}`；欄位長度：標題 80、介紹 2000、地點 120、主辦名稱 60、海報網址 500（須 https）、購票須知 2000；票區 ≤ 16（名稱 ≤ 20、顏色 `#RRGGBB`、`obstructed` 時附 ≤ 80 字說明） |
+| `PUT /v1/events/:id` | 主辦方簽章 | body `{meta}`；欄位長度：標題 80、介紹 2000、地點 120、主辦名稱 60、海報網址與座位圖網址各 500（https，或本服務的 `/v1/images/…`）、購票須知 2000；票區 ≤ 16（名稱 ≤ 20、顏色 `#RRGGBB`、`obstructed` 時附 ≤ 80 字說明）；分段介紹 `sections` ≤ 6 段（標題 ≤ 20、純文字 ≤ 3000、圖片網址 ≤ 4 張） |
+| `POST /v1/events/:id/images` | 主辦方簽章 | 請求內容是圖片本身（`image/jpeg`、`png`、`webp`，≤ 5MB）；簽章訊息 `FairTicket 上傳圖片\n活動:\n時間:\n檔案:<keccak256>`。以檔頭判斷格式，與 `content-type` 不符回 `400 IMAGE_INVALID`；每位主辦方 10 分鐘 40 張。有 Supabase 時存進公開的 `event-images` bucket，回傳 https 網址；記憶體模式存在服務裡，由 `GET /v1/images/:name` 提供（重啟消失） |
 | `POST /v1/relay` | EIP-712 | body `{action, sig}`；`kind` 1–8；期限須在鏈上時間之後 1 小時內；每簽章者每分鐘 10 次；先 `staticCall`。平台錢包低於保留額度時回 `503 RELAY_DISABLED`（前端自動改由自己送出） |
 | `POST /v1/appeals/:eventId/:tokenId` | 本人簽章 | 鏈上須有此票、錢包相符的 `TicketRevoked`（掃完所有區段，取本人最後一次）；申訴以 `(部署, 活動, 票號, 錢包)` 為單位；≤ 500 字；主辦方回覆前可修改 |
 | `POST /v1/appeals/mine` | 本人簽章 | 自己的申訴與回覆 |
@@ -60,7 +61,8 @@
 
 ### 2.3 背景工作
 
-- **keeper**（`keeper.js`）：每 3 秒，對每個分批搶購活動 `staticCall settleBatch`，會成功才送，每場每輪最多 5 步、每步 40 筆訂單。
+- **keeper**（`keeper.js`）：每 3 秒，對每個分批搶購活動 `staticCall settleBatch`，會成功才送，每場每輪最多 5 步、每步 40 筆訂單。每 10 輪（約 30 秒）檢查所有 `Drawn` 且未開始的活動：某票區池中有票（或抽選有未售出席次）而且 `queueHead < queueLength`，就呼叫 `matchPool(id, zone, 100)`（自動配對只看 20 位，前面有一長串已退出的人時票會卡在池中）。
+- **錯誤處理**：`createApp` 把所有 async 路由的錯誤轉給最後的錯誤處理（Express 4 接不住，會讓服務結束）；請求格式錯誤回 400，其餘回 502 `CHAIN_UNAVAILABLE`。
 - **relayer**（`relay.js`）：與 keeper 共用同一個 `NonceManager`。
 - 本機鏈每 5 秒出一塊，讓鏈上時間跟上真實時間。
 
@@ -123,7 +125,7 @@
 
 ## 4. 資料庫（Supabase）
 
-所有資料表開啟 RLS；只有 `events_meta` 有公開讀取 policy，其餘只有 secret key 能存取。
+所有資料表開啟 RLS；只有 `events_meta` 有公開讀取 policy，其餘只有 secret key 能存取。第七版（2026-11-23）加了 `events_meta.seatmap_url`、`events_meta.sections`（jsonb）與公開讀取的 Storage bucket `event-images`；只有身分驗證服務（secret key）能上傳。資料庫還沒跑第七版時，服務照常運作，只是不存座位圖與分段介紹（啟動時提醒一次）。
 
 | 資料表 | 主鍵 | 寫入者 | 依部署區分 |
 | --- | --- | --- | --- |

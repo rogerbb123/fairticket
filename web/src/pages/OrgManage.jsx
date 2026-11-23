@@ -1,6 +1,6 @@
 // O3 活動管理：統計、結束登記、上傳種子開獎、分批排序、驗票人員、取消活動（LT-3～LT-6、EV-3、EV-5、AD-3）
 // 分批搶購：各票區銷售、待配位訂單、手動結算
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { HDNodeWallet, isAddress, keccak256 } from "ethers";
 import { useApp, useLoad, useNow } from "../lib/app";
@@ -10,6 +10,10 @@ import { OrganizerAppeals } from "../components/Transparency";
 import { REFUND_REASONS } from "../lib/config";
 import { fmtCountdown, fmtTime, loadEvent, loadQueue, loadTickets, mec, priceRange, queryLogs, short, zoneInfo } from "../lib/chain";
 import { ErrorBox, Loading, ModeBadge, NeedAccount, StatusBadge } from "../components/ui";
+import { MoneyFlow } from "../components/Motion";
+import { posterSrc } from "../data/photos";
+import { ImagePicker, SectionsEditor, badImageUrl, resolveMedia } from "../components/MediaFields";
+import { CountUp } from "../lib/motion";
 
 const HARDHAT_MNEMONIC = "test test test test test test test test test test test junk";
 
@@ -130,19 +134,32 @@ function Content() {
 
   return (
     <>
-      <div className="row between">
-        <h1 style={{ margin: 0 }}>{meta?.title || `活動 #${ev.id}`}</h1>
-        <div className="row" style={{ gap: 6 }}><ModeBadge ev={ev} /><StatusBadge ev={ev} /></div>
-      </div>
-      <p className="muted small">
-        活動 #{ev.id} · {priceRange(ev)} · {ev.supply} 張 · 每人限購 {ev.maxPerPerson} · 轉讓 {ev.transferLimit} 次 · 抽成 {ev.royaltyBps / 100}%
-        {ev.onePerHolder && " · 一人一張入場"}{ev.mode === "batch" && ` · 每 ${ev.batchSecs} 秒一批`}
-      </p>
-      <div className="row" style={{ marginBottom: 12 }}>
-        <Link className="btn small" to={`/org/${ev.id}/risk`}>AI 風險儀表板</Link>
-        <Link className="btn small ghost" to={`/verify/${ev.id}`}>公開驗證頁</Link>
-        <Link className="btn small ghost" to={`/e/${ev.id}`}>粉絲看到的頁面</Link>
-      </div>
+      <header className="org-head" style={posterSrc(meta?.poster_url) ? { "--org-poster": `url("${posterSrc(meta.poster_url)}")` } : undefined}>
+        <div className="org-head-main">
+          <div className="row" style={{ gap: 6 }}><ModeBadge ev={ev} /><StatusBadge ev={ev} /></div>
+          <h1>{meta?.title || `活動 #${ev.id}`}</h1>
+          <p className="small meta-row">
+            <span>活動 #{ev.id}</span><span>{priceRange(ev)}</span><span>{ev.supply} 張</span><span>每人限購 {ev.maxPerPerson}</span>
+            <span>轉讓 {ev.transferLimit} 次</span><span>抽成 {ev.royaltyBps / 100}%</span>
+            {ev.onePerHolder && <span>一人一張入場</span>}{ev.mode === "batch" && <span>每 {ev.batchSecs} 秒一批</span>}
+          </p>
+        </div>
+        <div className="row org-head-links">
+          <Link className="btn small press" to={`/org/${ev.id}/risk`}>AI 風險儀表板</Link>
+          <Link className="btn small ghost on-photo press" to={`/verify/${ev.id}`}>公開驗證頁</Link>
+          <Link className="btn small ghost on-photo press" to={`/e/${ev.id}`}>粉絲看到的頁面</Link>
+        </div>
+      </header>
+
+      <EventTimeline ev={ev} now={now} revenue={revenue} sold={stats.sold} />
+      <NextStep ev={ev} now={now} block={block} revealExpired={revealExpired} revenue={revenue} unclaimed={unclaimed} gates={gates} pending={batch?.pending || 0} sold={stats.sold} />
+
+      <nav className="event-tabs org-tabs" aria-label="管理項目">
+        <a href="#org-live">即時售票</a><a href="#org-flow">{ev.mode === "batch" ? "銷售與配位" : "抽選流程"}</a>
+        <a href="#org-gates">驗票人員</a><a href="#org-money">款項</a><a href="#org-meta">活動資訊</a>
+      </nav>
+
+      <OrgLive id={ev.id} />
 
       <MetaEditor ev={ev} meta={meta} />
 
@@ -157,10 +174,10 @@ function Content() {
         <div className="stat"><div className="k">代管金額</div><div className="v" style={{ fontSize: "1rem" }}>{mec(escrow)}</div></div>
       </div>
 
-      <div className="card">
+      <div className="card" id="org-flow">
         <h2>抽選流程</h2>
         <ol className="list small">
-          <li>登記：{fmtTime(ev.regStart)} – {fmtTime(ev.regEnd)} {ev.status === "Registering" && (ev.regEnd > now ? <span className="badge brand">{fmtCountdown(ev.regEnd - now)} 後截止</span> : <span className="badge warn">已截止，可以結束登記</span>)}</li>
+          <li>登記：{fmtTime(ev.regStart)} 到 {fmtTime(ev.regEnd)} {ev.status === "Registering" && (ev.regEnd > now ? <span className="badge brand">{fmtCountdown(ev.regEnd - now)} 後截止</span> : <span className="badge warn">已截止，可以結束登記</span>)}</li>
           <li>結束登記：截止後任何人都可以按，合約會指定 5 個區塊後的區塊作為開獎區塊</li>
           <li>上傳種子開獎：期限 {fmtTime(ev.revealDeadline)}，逾期活動自動取消、全額退款</li>
           <li>分批排序：處理完所有登記者後，前 {ev.supply} 名中籤，其餘依序候補</li>
@@ -185,13 +202,13 @@ function Content() {
         {ev.status === "Drawing" && (
           <button className="btn block" disabled={drawing} onClick={drawAll}>{drawing ? "排序中…" : `執行排序（已處理 ${ev.drawCursor}/${stats.entrants}）`}</button>
         )}
-        {ev.status === "Drawn" && <div className="notice ok">抽選完成。<Link to={`/verify/${ev.id}`}>任何人都可以在公開驗證頁重算結果 →</Link></div>}
+        {ev.status === "Drawn" && <div className="notice ok">抽選完成。<Link to={`/verify/${ev.id}`}>到公開驗證頁重算結果</Link></div>}
       </div>
 
         </>
       )}
 
-      <div className="card">
+      <div className="card" id="org-gates">
         <h2>驗票人員</h2>
         <ul className="list small">
           {gates.length === 0 && <li className="muted">尚未指定</li>}
@@ -213,7 +230,7 @@ function Content() {
 
       <OrganizerAppeals eventId={ev.id} />
 
-      <div className="card">
+      <div className="card" id="org-money">
         <h2>款項</h2>
         <p className="small">已售票款 {mec(revenue)}，活動開始（{fmtTime(ev.startTime)}）後才能結算，確保取消時所有人都能全額退款。</p>
         {ev.status === "Drawn" && now >= ev.startTime && unclaimed.length > 0 && (
@@ -267,7 +284,7 @@ function BatchPanel({ ev, meta, batch, stats, escrow, checkinRate, now }) {
         <div className="stat"><div className="k">代管金額</div><div className="v" style={{ fontSize: "1rem" }}>{mec(escrow)}</div></div>
       </div>
 
-      <div className="card">
+      <div className="card" id="org-flow">
         <h2>各票區銷售</h2>
         <ul className="list">
           {ev.zones.map((z) => {
@@ -298,7 +315,7 @@ function BatchPanel({ ev, meta, batch, stats, escrow, checkinRate, now }) {
             <button className="btn ghost block" onClick={() => send((c) => c.settleBatch(ev.id, 40), { pending: "結算中…", success: "已處理一步，還有剩的話請再按一次" })}>手動結算下一步</button>
           </div>
         ) : (
-          <div className="notice ok">目前沒有待配位的訂單。<Link to={`/verify/${ev.id}`}>任何人都可以在公開驗證頁重算每一批 →</Link></div>
+          <div className="notice ok">目前沒有待配位的訂單。<Link to={`/verify/${ev.id}`}>到公開驗證頁重算每一批</Link></div>
         )}
       </div>
     </>
@@ -313,9 +330,12 @@ function MetaEditor({ ev, meta }) {
   const { signer, notify, refresh } = useApp();
   const init = () => ({
     title: meta?.title || "", description: meta?.description || "", venue: meta?.venue || "",
-    organizer_name: meta?.organizer_name || "", poster_url: meta?.poster_url || "", notice: meta?.notice || "",
+    organizer_name: meta?.organizer_name || "", notice: meta?.notice || "",
+    poster: meta?.poster_url || "", seatmap: meta?.seatmap_url || "",
+    sections: (meta?.sections || []).map((s) => ({ title: s.title, text: s.text || "", images: [...(s.images || [])] })),
     zones: ev.zones.map((z) => zoneInfo(meta, ev, z.index)).map((z) => ({ name: z.name, color: z.color, obstructed: z.obstructed, note: z.note })),
   });
+  const setVal = (k) => (v) => setF((s) => ({ ...s, [k]: v }));
   const [f, setF] = useState(init);
   const [open, setOpen] = useState(!meta?.title); // 還沒有活動資訊（例如建立時儲存失敗）就直接展開
   const [busy, setBusy] = useState(false);
@@ -326,14 +346,16 @@ function MetaEditor({ ev, meta }) {
   async function save(e) {
     e.preventDefault();
     if (!f.title.trim()) return notify("error", "請填寫活動名稱");
-    if (f.poster_url && !/^https:\/\//.test(f.poster_url)) return notify("error", "海報網址必須是 https:// 開頭");
+    if (badImageUrl(f.poster) || badImageUrl(f.seatmap)) return notify("error", "圖片網址必須是 https:// 開頭");
     if (f.zones.some((z) => !z.name.trim())) return notify("error", "請填寫每個票區的名稱");
     if (f.zones.some((z) => z.obstructed && !(z.note || "").trim())) return notify("error", "視線受限的票區請說明哪裡被擋");
     setBusy(true);
     try {
+      // 新選的圖片先上傳（每張一次錢包簽章），拿到網址後再存活動資訊
+      const media = await resolveMedia(signer, ev.id, f);
       await putEventMeta(signer, ev.id, {
         title: f.title.trim(), description: f.description, venue: f.venue, organizer_name: f.organizer_name,
-        poster_url: f.poster_url.trim(), notice: f.notice,
+        notice: f.notice, ...media,
         zones: f.zones.map(zoneMeta),
       });
       notify("success", "活動資訊已更新");
@@ -348,14 +370,14 @@ function MetaEditor({ ev, meta }) {
 
   if (!open) {
     return (
-      <div className="card flat row between">
-        <span className="small">活動名稱、介紹、海報、購票須知、票區名稱與視線說明可以隨時修改。</span>
+      <div className="card flat row between" id="org-meta">
+        <span className="small">活動名稱、介紹、海報、座位圖、分段介紹、購票須知、票區名稱與視線說明可以隨時修改。</span>
         <button className="btn small ghost" onClick={() => { setF(init()); setOpen(true); }}>編輯活動資訊</button>
       </div>
     );
   }
   return (
-    <form className="card" onSubmit={save}>
+    <form className="card" id="org-meta" onSubmit={save}>
       <h2>編輯活動資訊</h2>
       {!meta?.title && <div className="notice warn" style={{ marginBottom: 12 }}>這場活動還沒有活動資訊（可能是建立時儲存失敗），請補上。</div>}
       <div className="field"><label>活動名稱</label><input value={f.title} onChange={set("title")} maxLength={80} required /></div>
@@ -364,7 +386,11 @@ function MetaEditor({ ev, meta }) {
         <div className="field"><label>地點</label><input value={f.venue} onChange={set("venue")} maxLength={120} /></div>
         <div className="field"><label>主辦單位</label><input value={f.organizer_name} onChange={set("organizer_name")} maxLength={60} /></div>
       </div>
-      <div className="field"><label>海報圖片網址（選填）</label><input value={f.poster_url} onChange={set("poster_url")} maxLength={500} placeholder="https://…" /></div>
+      <div className="grid2">
+        <ImagePicker label="海報" value={f.poster} onChange={setVal("poster")} notify={notify} hint="首頁卡片、票券主圖、活動頁橫幅都會用這張。建議橫式 16:9。" />
+        <ImagePicker label="座位圖" value={f.seatmap} onChange={setVal("seatmap")} notify={notify} hint="場地的實際座位配置。沒有的話，活動頁會依票價自動畫示意圖。" />
+      </div>
+      <SectionsEditor value={f.sections} onChange={setVal("sections")} notify={notify} />
       <div className="field"><label>購票須知（選填）</label><textarea value={f.notice} onChange={set("notice")} maxLength={2000} /></div>
       {(
         <div className="field">
@@ -440,5 +466,113 @@ function RefundWindowCard({ ev, now }) {
       </div>
       <button className="btn ghost block" onClick={submit}>{open ? "更新退票期" : "開放退票"}</button>
     </div>
+  );
+}
+
+/**
+ * 即時售票數字與資金流：每 5 秒直接讀合約（不重新載入整頁，避免打斷正在編輯的表單）。
+ * 付款筆數變多 → 光點從粉絲流進合約；代管金額變少（結算給主辦方）→ 光點從合約流向主辦方。
+ */
+function OrgLive({ id }) {
+  const { contract } = useApp();
+  const [s, setS] = useState(null);
+  const [pulses, setPulses] = useState([]);
+  const prev = useRef(null);
+  const seq = useRef(0);
+  useEffect(() => {
+    let alive = true;
+    async function poll() {
+      if (document.hidden) return;
+      try {
+        const [ev, escrow] = await Promise.all([loadEvent(contract, id), contract.escrow(id)]);
+        if (!alive || !ev) return;
+        const next = { paid: ev.mode === "batch" ? Number(ev.orders) : Number(ev.entrants), sold: Number(ev.sold || 0), supply: Number(ev.supply), escrow, batch: ev.mode === "batch" };
+        const p = prev.current;
+        if (p) {
+          const add = [];
+          for (let i = 0; i < Math.min(12, next.paid - p.paid); i++) add.push({ id: ++seq.current, kind: "in" });
+          if (next.escrow < p.escrow) add.push({ id: ++seq.current, kind: "out" });
+          if (add.length) setPulses((x) => [...x, ...add].slice(-40));
+        }
+        prev.current = next;
+        setS(next);
+      } catch {
+        /* 下一輪再試 */
+      }
+    }
+    poll();
+    const t = setInterval(poll, 5000);
+    return () => { alive = false; clearInterval(t); };
+  }, [contract, id]);
+  if (!s) return null;
+  return (
+    <section className="org-live" id="org-live" aria-label="即時售票">
+      <dl className="live-nums">
+        <div><dt>{s.batch ? "訂單" : "登記"}</dt><dd><CountUp value={s.paid} /></dd></div>
+        {s.batch && <div><dt>已售</dt><dd><CountUp value={s.sold} />／{s.supply}</dd></div>}
+        <div><dt>代管金額</dt><dd className="small-v">{mec(s.escrow)}</dd></div>
+      </dl>
+      <MoneyFlow pulses={pulses} labels={{ contract: "代管", org: "活動後結算" }} />
+    </section>
+  );
+}
+
+/**
+ * 活動進度軸：依鏈上狀態標出這場活動走到哪一步。
+ * 抽選：建立 → 登記 → 截止 → 開獎 → 入場 → 結算；分批搶購：建立 → 開賣 → 停售 → 配位 → 入場 → 結算。
+ */
+function EventTimeline({ ev, now, revenue, sold }) {
+  const lottery = ev.mode === "lottery";
+  const steps = lottery ? ["建立", "登記", "截止", "開獎", "入場", "結算"] : ["建立", "開賣", "停售", "配位", "入場", "結算"];
+  const started = now >= ev.startTime;
+  const settled = started && revenue === 0n && sold > 0;
+  let at;
+  if (lottery) {
+    at = { Created: 0, Registering: 1, Closed: 2, Drawing: 3, Drawn: 3 }[ev.status] ?? 0;
+    if (ev.status === "Drawn" && started) at = settled ? 5 : 4;
+  } else {
+    at = now < ev.regStart ? 0 : now < ev.regEnd && ev.sold < ev.supply ? 1 : 3;
+    if (started) at = settled ? 5 : 4;
+  }
+  const cancelled = ev.status === "Cancelled";
+  return (
+    <ol className={`org-timeline${cancelled ? " is-cancelled" : ""}`} aria-label="活動進度">
+      {steps.map((label, i) => (
+        <li key={label} className={i < at ? "done" : i === at ? "now" : ""} aria-current={i === at && !cancelled ? "step" : undefined}>
+          <span className="org-step-no">{String(i + 1).padStart(2, "0")}</span>
+          <span>{label}</span>
+        </li>
+      ))}
+      {cancelled && <li className="cancel"><span className="org-step-no">×</span><span>已取消</span></li>}
+    </ol>
+  );
+}
+
+/** 現在該做的事：依狀態只說一件事，並連到有那顆按鈕的區塊（按鈕本身留在原處，不搬動邏輯） */
+function NextStep({ ev, now, block, revealExpired, revenue, unclaimed, gates, pending, sold }) {
+  let text, to = null, label = null, tone = "";
+  const started = now >= ev.startTime;
+  if (ev.status === "Cancelled") { text = "活動已取消，已付款的人都可以全額退款，不需要再做任何事。"; tone = "bad"; }
+  else if (ev.mode === "lottery" && (ev.status === "Created" || ev.status === "Registering")) {
+    if (now < ev.regEnd) text = `登記進行中，${fmtCountdown(ev.regEnd - now)} 後截止。截止後要按「結束登記」。`;
+    else { text = "登記已截止，請按「結束登記」，合約會指定開獎區塊。"; to = "#org-flow"; label = "去結束登記"; tone = "go"; }
+  } else if (ev.status === "Closed" && revealExpired) { text = "已超過開獎期限，必須取消活動並開放退款。"; to = "#org-flow"; label = "去處理"; tone = "bad"; }
+  else if (ev.status === "Closed") {
+    text = block <= ev.drawBlock ? `等開獎區塊：還要 ${ev.drawBlock - block + 1} 個區塊，之後上傳種子檔開獎。` : "可以上傳種子檔開獎了。";
+    if (block > ev.drawBlock) { to = "#org-flow"; label = "去開獎"; tone = "go"; }
+  } else if (ev.status === "Drawing") { text = "種子已公開，請執行排序，完成後就會公布中籤名單。"; to = "#org-flow"; label = "去排序"; tone = "go"; }
+  else if (ev.mode === "batch" && now < ev.regStart) text = `${fmtCountdown(ev.regStart - now)} 後開賣，開賣後系統每 ${ev.batchSecs} 秒自動配位。`;
+  else if (ev.mode === "batch" && now < ev.regEnd && ev.sold < ev.supply) text = `販售中，系統每 ${ev.batchSecs} 秒自動配位${pending ? `，目前 ${pending} 筆訂單等待配位` : ""}。`;
+  else if (!started && gates.length === 0) { text = "還沒有指定驗票人員，活動當天會無法入場驗票。"; to = "#org-gates"; label = "去指定"; tone = "go"; }
+  else if (!started) text = `等活動開始（${fmtCountdown(ev.startTime - now)} 後）。開始後才能結算票款。`;
+  else if (unclaimed.length > 0) { text = `還有 ${unclaimed.length} 位中籤者未領票，請代為領票，票款才會算進可結算金額。`; to = "#org-money"; label = "去代為領票"; tone = "go"; }
+  else if (revenue > 0n) { text = `活動已開始，可以結算票款 ${mec(revenue)}。`; to = "#org-money"; label = "去結算"; tone = "go"; }
+  else text = sold > 0 ? "票款都已結算，可以到「錢包」提領。" : "這場沒有賣出票，沒有票款需要結算。";
+  return (
+    <section className={`org-next ${tone}`} aria-label="現在該做的事">
+      <span className="org-next-k">現在該做的事</span>
+      <p>{text}</p>
+      {to && <a className="btn press" href={to}>{label}</a>}
+    </section>
   );
 }

@@ -250,7 +250,9 @@ describe("分批搶購（售票方式 Batch）", function () {
       await expect(f.ft.connect(f.fans[0]).releaseToPool(t.tokenId)).to.emit(f.ft, "TicketMatched");
       expect(await f.ft.ownerOf(t.tokenId)).to.equal(f.fans[1].address);
       expect(await f.ft.credits(f.fans[0].address)).to.equal((PRICE * 9500n) / 10000n);
-      expect(await f.ft.credits(f.organizer.address)).to.equal((PRICE * 500n) / 10000n);
+      // 抽成留在票款（活動開始後才結算給主辦方；取消時退回賣家）
+      expect(await f.ft.credits(f.organizer.address)).to.equal(0n);
+      expect(await f.ft.returnFees(ev.eventId, f.fans[0].address)).to.equal((PRICE * 500n) / 10000n);
       await f.assertSolvent([ev.eventId]);
     });
 

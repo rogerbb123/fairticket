@@ -10,6 +10,8 @@ import { syncGateSession } from "../lib/api";
 import { decodeEntryCode, recoverEntryHolder, windowOf } from "../lib/signing";
 import { errorName } from "../lib/errors";
 import { ErrorBox, Loading, NeedAccount } from "../components/ui";
+import Mascot from "../components/Mascot";
+import { CountUp } from "../lib/motion";
 
 export default function GateScan() {
   return (
@@ -231,6 +233,7 @@ function Content() {
       {result && (
         <div className={`gate-result ${result.ok ? "pass" : "fail"}`} onClick={() => { setResult(null); busy.current = false; }}>
           <div>
+            <Mascot mood={result.ok ? "jump" : "sad"} className="gate-mascot" />
             <div className="big">{result.ok ? "通過" : "不通過"}</div>
             <div className="why">{result.why}</div>
             <div style={{ opacity: 0.8, marginTop: 12 }}>{result.ms} 毫秒</div>
@@ -245,8 +248,11 @@ function Content() {
             {data.map((e) => <option key={e.id} value={e.id}>{e.title || `活動 #${e.id}`}</option>)}
           </select>
         </div>
-        <div className="row between small">
-          <span>今日已核銷 <b>{count ?? 0}</b> 張{pending.length > 0 && <>，待補送 <b>{pending.length}</b> 張</>}</span>
+        <div className="gate-board">
+          <div>
+            <span className="gate-count"><CountUp value={count ?? 0} /></span>
+            <span className="gate-count-k">今日已核銷（張）{pending.length > 0 && <>，待補送 <b>{pending.length}</b> 張</>}</span>
+          </div>
           <span className={`badge ${offline ? "bad" : "ok"}`}>{offline ? "離線" : "線上"}</span>
         </div>
         <div className="row between small" style={{ marginTop: 8 }}>
@@ -277,9 +283,9 @@ function Content() {
           <ul className="list small">
             {log.map((r, i) => (
               <li key={i} className="row between">
-                <span>{r.at} · {r.ok ? "通過" : "不通過"} · {r.why}</span>
-                <span className="muted">
-                  {r.ms}ms{r.ok && (r.chain === "done" ? " · 已核銷" : r.chain === "dup" ? " · 鏈上顯示重複" : r.chain === "failed" ? " · 核銷失敗" : r.chain === "queued" ? " · 待補送" : " · 核銷中")}
+                <span className="meta-row"><span>{r.at}</span><b className={r.ok ? "ok-t" : "bad-t"}>{r.ok ? "通過" : "不通過"}</b><span>{r.why}</span></span>
+                <span className="muted meta-row">
+                  <span>{r.ms}ms</span>{r.ok && <span>{r.chain === "done" ? "已核銷" : r.chain === "dup" ? "鏈上顯示重複" : r.chain === "failed" ? "核銷失敗" : r.chain === "queued" ? "待補送" : "核銷中"}</span>}
                 </span>
               </li>
             ))}
