@@ -3,11 +3,20 @@ const { createClient } = require("@supabase/supabase-js");
 
 function memoryStore(seedMeta = {}, deploymentId = "") {
   const meta = new Map(Object.entries(seedMeta).map(([id, m]) => [Number(id), { event_id: Number(id), ...m }]));
+  const images = new Map(); // 記憶體模式的上傳圖片（重啟就消失，只供本機 demo）
   const passRequests = [];
   const gateSessions = new Map();
   const appeals = new Map(); // C-8：申訴依票號與錢包區分
   return {
     kind: "memory",
+    async uploadImage(eventId, buf, type, hash) {
+      await ready;
+      const folder = (deploymentId || "dev").replace(/[^0-9A-Za-z_-]/g, "-");
+      const path = `${folder}/${Number(eventId)}/${hash}.${type.split("/")[1].replace("jpeg", "jpg")}`;
+      const { error } = await sb.storage.from(BUCKET).upload(path, buf, { contentType: type, upsert: true, cacheControl: "31536000" });
+      if (error) throw error;
+      return sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+    },
     async upsertAppeal(a) {
       a = { ...a, wallet: a.wallet.toLowerCase() };
       const key = `${a.event_id}:${a.token_id}:${a.wallet}`;
@@ -35,6 +44,14 @@ function memoryStore(seedMeta = {}, deploymentId = "") {
     async listEventMeta() {
       return [...meta.values()];
     },
+    async uploadImage(eventId, buf, type, hash) {
+      const name = `${hash}.${type.split("/")[1].replace("jpeg", "jpg")}`;
+      images.set(name, { buf, type });
+      return `/v1/images/${name}`;
+    },
+    async getImage(name) {
+      return images.get(name) || null;
+    },
     async logPassRequest(row) {
       passRequests.push({ ...row, deployment: deploymentId, requested_at: new Date().toISOString() });
     },
@@ -53,11 +70,14 @@ function memoryStore(seedMeta = {}, deploymentId = "") {
  */
 function supabaseStore({ url, key, seedMeta = {}, deploymentId = "", client }) {
   const sb = client || createClient(url, key, { auth: { persistSession: false } });
-  const schema = { scoped: true, zones: true, appeals: true, deployment: true };
+  const schema = { scoped: true, zones: true, appeals: true, deployment: true, media: true };
+  const BUCKET = "event-images";
   const fallback = memoryStore(); // appeals 資料表還沒建立時，申訴暫存在記憶體
   const strip = (m) => {
-    if (schema.zones) return m;
-    const { zones, notice, ...rest } = m;
+    let out = m;
+    if (!schema.media) { const { seatmap_url, sections, ...rest } = out; out = rest; }
+    if (schema.zones) return out;
+    const { zones, notice, ...rest } = out;
     return rest;
   };
   const row = (eventId, m) => ({ ...(schema.scoped ? { deployment: deploymentId } : {}), event_id: Number(eventId), ...strip(m) });
@@ -75,6 +95,17 @@ function supabaseStore({ url, key, seedMeta = {}, deploymentId = "", client }) {
     if (error) {
       schema.appeals = false;
       console.warn("[store] 還沒有 appeals 資料表：申訴暫存在記憶體（重啟會消失），請重新執行 supabase/schema.sql");
+    }
+    ({ error } = await sb.from("events_meta").select("seatmap_url,sections").limit(1));
+    if (error) {
+      schema.media = false;
+      console.warn("[store] events_meta 缺少 seatmap_url／sections 欄位（第七版），座位圖與分段介紹不會儲存，請重新執行 supabase/schema.sql");
+    }
+    // 圖片 bucket（第七版 schema 也會建立；這裡再補一次，已存在就略過）
+    try {
+      await sb.storage?.createBucket(BUCKET, { public: true, fileSizeLimit: 5 * 1024 * 1024, allowedMimeTypes: ["image/jpeg", "image/png", "image/webp"] });
+    } catch {
+      /* 已存在或沒有權限：上傳時再回報 */
     }
     ({ error } = await sb.from("events_meta").select("zones,notice").limit(1));
     if (error && /zones|notice/.test(error.message)) {
@@ -116,6 +147,14 @@ function supabaseStore({ url, key, seedMeta = {}, deploymentId = "", client }) {
       const { data, error } = await scope(sb.from("events_meta").select("*")).order("event_id");
       if (error) throw error;
       return data;
+    },
+    async uploadImage(eventId, buf, type, hash) {
+      await ready;
+      const folder = (deploymentId || "dev").replace(/[^0-9A-Za-z_-]/g, "-");
+      const path = `${folder}/${Number(eventId)}/${hash}.${type.split("/")[1].replace("jpeg", "jpg")}`;
+      const { error } = await sb.storage.from(BUCKET).upload(path, buf, { contentType: type, upsert: true, cacheControl: "31536000" });
+      if (error) throw error;
+      return sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
     },
     async upsertAppeal(a) {
       await ready;
