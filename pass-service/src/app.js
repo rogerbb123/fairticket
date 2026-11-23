@@ -52,6 +52,14 @@ function createApp({ cfg, identity, store, chain, chainNow, relayer = null, spon
   if (cfg.trustProxy) app.set("trust proxy", cfg.trustProxy);
   app.use(cors({ origin: cfg.corsOrigins }));
   app.use(express.json({ limit: "256kb" }));
+  // Express 4 接不住 async 路由丟出的錯誤（會變成未處理的 Promise 拒絕，整個服務直接結束），
+  // 例如資料庫暫時連不上時的 /v1/appeals/mine。所有路由一律把錯誤轉給最後的錯誤處理。
+  for (const m of ["get", "post", "put", "delete"]) {
+    const orig = app[m].bind(app);
+    app[m] = (path, ...handlers) => (handlers.length
+      ? orig(path, ...handlers.map((h) => (typeof h === "function" ? (req, res, next) => Promise.resolve(h(req, res, next)).catch(next) : h)))
+      : orig(path));
+  }
 
   const signer = new Wallet(cfg.passSignerKey);
   const salt = saltToBytes32(cfg.secretSalt);
@@ -592,6 +600,14 @@ function createApp({ cfg, identity, store, chain, chainNow, relayer = null, spon
       log.warn?.(`[gate] 備份失敗：${e.message}`);
       fail(res, "CHAIN_UNAVAILABLE");
     }
+  });
+
+  // 錯誤處理：請求格式錯誤回 400，其餘（資料庫、節點）回「網路忙碌」，不讓服務因單一請求結束
+  app.use((err, req, res, next) => {
+    if (res.headersSent) return next(err);
+    if (err.status >= 400 && err.status < 500) return fail(res, "BAD_REQUEST");
+    log.warn?.(`[api] ${req.method} ${req.path} 失敗：${err.message}`);
+    fail(res, "CHAIN_UNAVAILABLE");
   });
 
   return app;

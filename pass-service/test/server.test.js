@@ -467,3 +467,20 @@ test("C-15：/v1/config 附部署代號與模組地址；部署紀錄沒有時�
     assert.deepEqual(c.modules, { sales: null, relay: null });
   });
 });
+
+test("資料庫暫時失敗：回 502「網路忙碌」，服務不會因未處理的錯誤結束；壞掉的 JSON 回 400", async () => {
+  const { app, store } = setup();
+  store.listAppeals = async () => { throw new Error("資料庫連線中斷"); };
+  store.getEventMeta = async () => { throw new Error("資料庫連線中斷"); };
+  await withServer(app, async (base) => {
+    let r = await fetch(`${base}/v1/appeals/1/stats`);
+    assert.equal(r.status, 502);
+    r = await fetch(`${base}/v1/events/1`);
+    assert.equal(r.status, 502);
+    r = await fetch(base + "/v1/pass", { method: "POST", headers: { "content-type": "application/json" }, body: "{壞掉" });
+    assert.equal(r.status, 400);
+    // 服務仍然活著
+    r = await fetch(`${base}/v1/identity/${fan.address}`);
+    assert.ok(r.status < 500);
+  });
+});

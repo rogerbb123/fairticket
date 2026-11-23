@@ -88,10 +88,42 @@ contract FairTicketRelay is FairTicketActions {
         emit TicketReclaimed(eventId, tokenId, holder, actor);
     }
 
-    // ═════════════════════════════ 取消後退回退票手續費 ═════════════════════════════
+    /// @notice TR-4：處理池中待配對的票（任何人可呼叫；身分驗證服務的 keeper 會定時呼叫，
+    ///         避免候補名單前面有一長串已退出或志願不符的人時，自動配對的 20 步走不到下一位）
+    function matchPool(uint256 eventId, uint8 zone, uint256 maxSteps) external {
+        if (address(this) == _self) revert WrongStatus();
+        _requireEvent(eventId);
+        if (_statusOf(eventId) != Status.Drawn) revert WrongStatus();
+        if (maxSteps == 0) revert InvalidParams();
+        _matchPool(eventId, zone, maxSteps);
+    }
 
-    /// @notice 活動取消後，把當初退票時扣的手續費退回給本人（任何人可代為觸發，款項只會記給本人）
-    /// @dev 手續費一直留在票款（revenue）裡；取消後主辦方不能結算，不退回就會永遠卡在合約
+    // ═════════════════════════════ 申訴成功：恢復購票資格 ═════════════════════════════
+
+    /// @notice 主辦方確認誤判後，歸還被自己取消票券的人一張額度（每取消一張只能恢復一次），
+    ///         對方可以重新購買或加入候補。抽選活動另外清除候補登記，讓對方可以重新加入候補。
+    function restoreEligibility(uint256 eventId, bytes32 nullifier) external {
+        if (address(this) == _self) revert WrongStatus();
+        EventInfo storage e = _requireEvent(eventId);
+        if (e.organizer != msg.sender) revert NotOrganizer();
+        if (_revoked[eventId][nullifier] == 0) revert InvalidParams();
+        if (_statusOf(eventId) != Status.Drawn || block.timestamp >= e.startTime) revert WrongStatus();
+        _revoked[eventId][nullifier] -= 1;
+        _restoreQuota(eventId, nullifier);
+        // 抽選：每個匿名代號只能登記或候補一次；被取消的人原本的登記已結算（或票是受讓來的），清掉才能重新候補
+        if (e.mode == Mode.Lottery) joined[_lane(eventId, 0)][nullifier] = false;
+        emit EligibilityRestored(eventId, nullifier, msg.sender);
+    }
+
+    /// @notice 這個匿名代號在這場被取消、尚未恢復資格的票數
+    function revocations(uint256 eventId, bytes32 nullifier) external view returns (uint256) {
+        return _revoked[eventId][nullifier];
+    }
+
+    // ═════════════════════════════ 取消後退回退票手續費與轉讓抽成 ═════════════════════════════
+
+    /// @notice 活動取消後，把當初退票時扣的手續費、轉讓時扣的抽成退回給本人（任何人可代為觸發，款項只會記給本人）
+    /// @dev 兩者一直留在票款（revenue）裡；取消後主辦方不能結算，不退回就會永遠卡在合約
     function refundReturnFee(uint256 eventId, address wallet) external {
         if (address(this) == _self) revert WrongStatus(); // 只能經由主合約呼叫
         _requireEvent(eventId);

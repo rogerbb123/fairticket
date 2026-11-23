@@ -168,13 +168,7 @@ contract FairTicket is FairTicketActions {
         _releaseToPool(msg.sender, tokenId);
     }
 
-    /// @notice TR-4：處理池中待配對的票（任何人可呼叫）
-    function matchPool(uint256 eventId, uint8 zone, uint256 maxSteps) external {
-        _requireEvent(eventId);
-        if (_statusOf(eventId) != Status.Drawn) revert WrongStatus();
-        if (maxSteps == 0) revert InvalidParams();
-        _matchPool(eventId, zone, maxSteps);
-    }
+    // TR-4 matchPool（任何人可呼叫的手動配對）在 FairTicketRelay，主合約放不下
 
     /// @notice TR-6（第 1 步）：持票人提出指定轉讓（分票），價格不得高於該票區原價
     /// @dev 次數上限 = 主辦方設定的轉讓次數 + 自己買到的張數 − 1（分票）
@@ -210,9 +204,8 @@ contract FairTicket is FairTicketActions {
         t.holder = nullifier;
         _update(msg.sender, tokenId, address(0));
 
-        uint256 royalty = (uint256(o.price) * e.royaltyBps) / 10_000;
-        _credit(e.organizer, royalty);
-        _credit(from, o.price - royalty);
+        escrow[eventId] += msg.value; // 抽成留在票款，活動取消時退回原持有人
+        _paySeller(eventId, from, o.price);
         emit TicketTransferred(eventId, tokenId, fromNullifier, nullifier, from, msg.sender, o.price);
     }
 
@@ -324,6 +317,7 @@ contract FairTicket is FairTicketActions {
         bytes32 holder = t.holder;
         _clearOffer(tokenId);
         held[eventId][holder] -= 1;
+        _revoked[eventId][holder] += 1; // 申訴成功時主辦方可恢復資格
         revenue[eventId] -= price;
         _refundFromEscrow(eventId, holderWallet, price);
         emit TicketRevoked(eventId, tokenId, holder, holderWallet, reasonCode);

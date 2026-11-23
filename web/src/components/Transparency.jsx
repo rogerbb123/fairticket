@@ -61,16 +61,30 @@ export function AppealBox({ eventId, tokenId }) {
 }
 
 export function OrganizerAppeals({ eventId }) {
-  const { signer, notify } = useApp();
+  const { signer, notify, contract, cfg, send } = useApp();
   const [list, setList] = useState(null);
   const [drafts, setDrafts] = useState({});
 
   async function load() {
     try {
-      setList(await eventAppeals(signer, eventId));
+      const appeals = await eventAppeals(signer, eventId);
+      // 每件申訴對應的匿名代號（從取消事件找）與還能恢復幾次購票資格
+      const revoked = await queryLogs(contract, contract.filters.TicketRevoked(eventId), cfg.deployBlock);
+      setList(await Promise.all(appeals.map(async (a) => {
+        const log = [...revoked].reverse().find((l) => Number(l.args.tokenId) === Number(a.token_id) && l.args.wallet.toLowerCase() === a.wallet.toLowerCase());
+        const nullifier = log?.args.nullifier;
+        const restorable = nullifier ? Number(await contract.revocations(eventId, nullifier)) : 0;
+        return { ...a, nullifier, restorable };
+      })));
     } catch (e) {
       notify("error", explainError(e));
     }
+  }
+
+  async function restore(a) {
+    if (!window.confirm("確認是誤判？會歸還這位持票人一張購票額度，對方可以重新購買或加入候補。被取消的那張票不會回到對方手上。")) return;
+    const rc = await send((c) => c.restoreEligibility(eventId, a.nullifier), { pending: "恢復資格中…", success: "已恢復購票資格，記得回覆申訴告訴對方" });
+    if (rc) await load();
   }
   // C-12：同一張票可能有不同錢包各自申訴
   const draftKey = (a) => `${a.token_id}:${a.wallet}`;
@@ -103,12 +117,17 @@ export function OrganizerAppeals({ eventId }) {
                 <span className={`badge ${a.status === "replied" ? "ok" : "warn"}`}>{a.status === "replied" ? "已回覆" : "待回覆"}</span>
               </div>
               <div className="small">{a.message}</div>
+              {a.restorable > 0 ? (
+                <button className="btn small ghost" onClick={() => restore(a)}>確認誤判：恢復購票資格</button>
+              ) : a.nullifier ? (
+                <span className="small muted">已恢復購票資格</span>
+              ) : null}
               {a.status === "replied" ? (
                 <div className="small appeal-reply"><b>你的回覆：</b>{a.reply}</div>
               ) : (
                 <div className="stack">
                   <textarea value={drafts[draftKey(a)] || ""} onChange={(e) => setDrafts((d) => ({ ...d, [draftKey(a)]: e.target.value }))} maxLength={500}
-                    placeholder="例如：已重新審查。取消的票款已全額退回；若確認誤判，將以指定轉讓補發。" aria-label={`回覆票號 ${a.token_id}`} />
+                    placeholder="例如：已重新審查，確認誤判，已恢復你的購票資格，可以重新購買或加入候補。票款已全額退回。" aria-label={`回覆票號 ${a.token_id}`} />
                   <button className="btn small" onClick={() => reply(a)}>送出回覆</button>
                 </div>
               )}

@@ -50,9 +50,11 @@ function Content() {
       const offers = tickets.filter((t) => t.eventId === ev.id && t.offerTo.toLowerCase() === me);
       const released = tickets.filter((t) => t.eventId === ev.id && myPooled.has(t.tokenId));
       const revoked = myRevoked.filter((r) => r.eventId === ev.id);
-      if (!entries.length && !orders.length && !owned.length && !offers.length && !released.length && !revoked.length) continue;
+      // 活動取消：當初退票扣的手續費、轉讓被扣的抽成都可以領回（票已不在手上的人也要看得到）
+      const fee = ev.status === "Cancelled" ? await contract.returnFees(ev.id, address) : 0n;
+      if (!entries.length && !orders.length && !owned.length && !offers.length && !released.length && !revoked.length && !fee) continue;
       const meta = metaOf[ev.id];
-      rows.push({ ev, meta, title: meta?.title || `活動 #${ev.id}`, entries, orders, owned, offers, released, revoked });
+      rows.push({ ev, meta, title: meta?.title || `活動 #${ev.id}`, entries, orders, owned, offers, released, revoked, fee });
     }
     return rows.reverse();
   }, [address]);
@@ -80,7 +82,7 @@ function Content() {
   if (error) return <ErrorBox error={error} />;
   if (!data.length) return <div className="notice">你還沒有參加任何活動。<Link to="/">去看看活動</Link></div>;
 
-  return data.map(({ ev, meta, title, entries, orders, owned, offers, released, revoked }) => {
+  return data.map(({ ev, meta, title, entries, orders, owned, offers, released, revoked, fee }) => {
     const pending = orders.filter((o) => o.state === "pending");
     const refunded = orders.filter((o) => o.state === "refunded");
     const d = new Date(ev.startTime * 1000);
@@ -155,7 +157,13 @@ function Content() {
               <AppealBox eventId={ev.id} tokenId={r.tokenId} />
             </li>
           ))}
-          {offers.map((t) => (
+          {fee > 0n && (
+            <li className="row between">
+              <span>退票手續費與轉讓抽成 {mec(fee)}<br /><span className="small muted">活動取消，當初被扣的金額全數退回。</span></span>
+              <button className="btn small" onClick={() => send((c) => c.refundReturnFee(ev.id, address), { success: "已退回，款項已記入錢包" })}>領回 {mec(fee)}</button>
+            </li>
+          )}
+          {ev.status === "Drawn" && chainNow() < ev.startTime && offers.map((t) => (
             <li key={`o${t.tokenId}`} className="stack">
               <div>朋友想把 <b>{seatLabel(meta, ev, t)}</b> 轉給你，價格 <b>{mec(t.offerPrice)}</b></div>
               <button className="btn small" onClick={() => acceptOffer(ev, t)}>確認並付款 {mec(t.offerPrice)}</button>

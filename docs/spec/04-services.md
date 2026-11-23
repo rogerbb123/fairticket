@@ -60,7 +60,8 @@
 
 ### 2.3 背景工作
 
-- **keeper**（`keeper.js`）：每 3 秒，對每個分批搶購活動 `staticCall settleBatch`，會成功才送，每場每輪最多 5 步、每步 40 筆訂單。
+- **keeper**（`keeper.js`）：每 3 秒，對每個分批搶購活動 `staticCall settleBatch`，會成功才送，每場每輪最多 5 步、每步 40 筆訂單。每 10 輪（約 30 秒）檢查所有 `Drawn` 且未開始的活動：某票區池中有票（或抽選有未售出席次）而且 `queueHead < queueLength`，就呼叫 `matchPool(id, zone, 100)`（自動配對只看 20 位，前面有一長串已退出的人時票會卡在池中）。
+- **錯誤處理**：`createApp` 把所有 async 路由的錯誤轉給最後的錯誤處理（Express 4 接不住，會讓服務結束）；請求格式錯誤回 400，其餘回 502 `CHAIN_UNAVAILABLE`。
 - **relayer**（`relay.js`）：與 keeper 共用同一個 `NonceManager`。
 - 本機鏈每 5 秒出一塊，讓鏈上時間跟上真實時間。
 

@@ -166,8 +166,10 @@ abstract contract FairTicketBase is ERC721, AccessControl, ReentrancyGuard {
     mapping(uint256 => mapping(bytes32 => uint16)) public pendingQty; // eventId => 匿名代號尚未結算的訂購張數
     // 代付（FairTicketRelay）
     mapping(address => uint256) public sigNonces;                     // 每個簽章者下一個可用的流水號
-    // 退票手續費：活動取消時退回給當初退票的人（手續費留在票款裡，取消後主辦方領不到）
-    mapping(uint256 => mapping(address => uint256)) public returnFees; // eventId => 錢包 => 已付的退票手續費
+    // 退票手續費與轉讓抽成：都留在票款裡，活動開始後才結算給主辦方；活動取消時退回給當初付的人
+    mapping(uint256 => mapping(address => uint256)) public returnFees; // eventId => 錢包 => 已付的退票手續費＋轉讓抽成
+    // 申訴：被主辦方取消票券的次數（主辦方可據此恢復購票資格，FairTicketRelay.restoreEligibility）
+    mapping(uint256 => mapping(bytes32 => uint16)) internal _revoked;  // eventId => 匿名代號 =>
 
     // ───────────────────────────── 事件 ─────────────────────────────
 
@@ -208,6 +210,8 @@ abstract contract FairTicketBase is ERC721, AccessControl, ReentrancyGuard {
     event RefundWindowOpened(uint256 indexed eventId, uint64 until, uint16 feeBps, uint8 reasonCode);
     event ActionRelayed(address indexed signer, uint8 kind, uint256 nonce, address relayer);
     event TicketReturned(uint256 indexed eventId, uint256 indexed tokenId, bytes32 indexed nullifier, address wallet, uint256 refund, uint256 fee);
+    /// @dev 申訴成功：主辦方歸還被取消者的一張額度
+    event EligibilityRestored(uint256 indexed eventId, bytes32 indexed nullifier, address indexed organizer);
 
     // ───────────────────────────── 錯誤（第 11.6 節＋補充） ─────────────────────────────
 
@@ -410,21 +414,24 @@ abstract contract FairTicketBase is ERC721, AccessControl, ReentrancyGuard {
             }
 
             if (paid > price) _refundFromEscrow(eventId, en.wallet, paid - price); // 配到較便宜的志願：退差額
-            if (seller == address(0)) {
-                // 原始票：候補者的預付款轉為票款
-                revenue[eventId] += price;
-            } else {
-                // 轉售：候補者的預付款以原價付給賣家，扣除主辦方抽成
-                uint256 royalty = (price * e.royaltyBps) / 10_000;
-                escrow[eventId] -= price;
-                _credit(e.organizer, royalty);
-                _credit(seller, price - royalty);
-            }
+            // 原始票：候補者的預付款轉為票款；轉售：以原價付給賣家（扣抽成）
+            if (seller == address(0)) revenue[eventId] += price;
+            else _paySeller(eventId, seller, price);
             emit TicketMatched(eventId, tokenId, qh, en.nullifier, en.wallet, seller);
             ++qh;
         }
         poolHead[lane] = ph;
         _queueHead[lane] = uint32(qh);
+    }
+
+    /// @dev 轉售款（已在 escrow 中）付給賣家：原價扣抽成。抽成不直接給主辦方，而是留在票款（revenue），
+    ///      活動開始後由 settleRevenue 結算；活動取消時由 refundReturnFee 退回賣家（與退票手續費相同）。
+    function _paySeller(uint256 eventId, address seller, uint256 amount) internal {
+        uint256 royalty = (amount * _events[eventId].royaltyBps) / 10_000;
+        revenue[eventId] += royalty;
+        returnFees[eventId][seller] += royalty;
+        escrow[eventId] -= amount - royalty;
+        _credit(seller, amount - royalty);
     }
 
     function _clearOffer(uint256 tokenId) internal {
