@@ -4,8 +4,9 @@ import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useApp, useLoad } from "../lib/app";
 import { getEventMeta } from "../lib/api";
-import { loadEvent, loadQueue, queryLogs, short, zoneInfo } from "../lib/chain";
-import { allocate, batchRandomness, computeRandomness, NONE, shuffle, shuffleBatch } from "../lib/signing";
+import { loadEvent, queryLogs, short, zoneInfo } from "../lib/chain";
+import { batchRandomness, NONE, shuffleBatch } from "../lib/signing";
+import { verifyDraw } from "../lib/drawVerification";
 import { ErrorBox, Loading } from "../components/ui";
 import { TransparencyReport } from "../components/Transparency";
 
@@ -19,26 +20,10 @@ export default function VerifyDraw() {
     if (!ev) return null;
     const meta = await getEventMeta(id);
     if (ev.mode === "batch") return { ev, meta, batch: await verifyBatches(contract, provider, cfg, ev) };
-    const [regs, joins, revealed] = await Promise.all([
-      queryLogs(contract, contract.filters.Registered(id), cfg.deployBlock),
-      queryLogs(contract, contract.filters.QueueJoined(id), cfg.deployBlock),
-      queryLogs(contract, contract.filters.SeedRevealed(id), cfg.deployBlock),
-    ]);
-    if (!revealed.length) return { ev, meta, pending: true };
-    const { seed, blockHash, randomness } = revealed[0].args;
-    const drawBlock = await provider.getBlock(ev.drawBlock);
-    // 登記順序（Registered 事件的 position 由小到大）
-    const original = regs.map((l) => ({ pos: Number(l.args.position), wallet: l.args.wallet, pref1: Number(l.args.pref1), pref2: Number(l.args.pref2) })).sort((a, b) => a.pos - b.pos);
-    const R = computeRandomness(seed, drawBlock.hash);
-    const order = shuffle(original, R);
-    const alloc = allocate(order, ev.zones.map((z) => z.supply));
-    const recomputed = order.map((o) => o.wallet);
-    const chainQ = (await loadQueue(contract, id, 0)).slice(0, original.length);
-    const match = recomputed.length === chainQ.length && recomputed.every((w, i) => w === chainQ[i].wallet) && alloc.every((a, i) => a === chainQ[i].assigned);
-    return {
-      ev, meta, seed, blockHash, chainBlockHash: drawBlock.hash, randomness, R, recomputed, match, order,
-      lateJoins: joins.length, original, alloc,
-    };
+    const verification = await verifyDraw({
+      contract, provider, eventId: id, fromBlock: cfg.deployBlock, chainId: cfg.chainId,
+    });
+    return { ev, meta, ...verification };
   }, [id]);
 
   if (loading && !data) return <Loading />;
@@ -51,34 +36,31 @@ export default function VerifyDraw() {
     <div className="page">
       <h1>抽選驗證</h1>
       <p className="muted">{meta?.title || `活動 #${ev.id}`} · 這頁在你的瀏覽器裡重算抽選，不依賴 FairTicket 的伺服器說法。</p>
-      {data.pending ? (
-        <div className="notice">主辦方還沒公開種子，開獎後再回來驗證。</div>
-      ) : (
+      <div className={`notice ${data.status === "verified" ? "ok" : ["failed", "unavailable"].includes(data.status) ? "bad" : ""}`} style={{ marginBottom: 14 }} role="status">
+        {data.message}
+      </div>
+      {data.status === "verified" && (
         <>
-          <div className={`notice ${data.match && data.R === data.randomness && data.blockHash === data.chainBlockHash ? "ok" : "bad"}`} style={{ marginBottom: 14 }}>
-            {data.match && data.R === data.randomness
-              ? `✓ 驗證通過：用公開的種子與開獎區塊重算出的 ${data.recomputed.length} 人順序${ev.zones.length > 1 ? "與志願配位" : ""}，和鏈上結果完全一致。`
-              : "✗ 驗證失敗：重算結果與鏈上不一致，請回報主辦方與 FairTicket。"}
-          </div>
           <div className="card">
             <h2>公開資料</h2>
             <ul className="list small">
-              <li>種子承諾（建立活動時寫入）<br /><code>{ev.seedCommit}</code></li>
+              <li>種子承諾（建立活動時寫入）<br /><code>{data.seedCommit}</code></li>
               <li>公開的種子<br /><code>{data.seed}</code></li>
-              <li>開獎區塊 #{ev.drawBlock} 的區塊雜湊<br /><code>{data.chainBlockHash}</code></li>
-              <li>亂數 R = keccak256(種子, 區塊雜湊)<br /><code>{data.R}</code></li>
+              <li>開獎區塊 #{data.drawBlock} 的區塊雜湊<br /><code>{data.chainBlockHash}</code></li>
+              <li>亂數 R = keccak256(種子, 區塊雜湊)<br /><code>{data.randomness}</code></li>
             </ul>
             <p className="hint">主辦方在看到登記名單前就承諾了種子；開獎區塊在登記截止後才產生，所以沒有人能事先算出結果。</p>
           </div>
           <div className="card">
-            <h2>中籤名單（共 {data.alloc.filter((a) => a !== NONE).length} 名）</h2>
+            <h2>中籤與候補名單</h2>
+            <p>{data.order.length} 位原始登記者、{data.winners} 位中籤、{data.waitlist} 位候補</p>
             <div className="scroll-x">
               <table className="table">
                 <thead><tr><th>順位</th><th>錢包</th>{ev.zones.length > 1 && <th>志願</th>}<th>結果</th></tr></thead>
                 <tbody>
-                  {(showAll ? data.recomputed : data.recomputed.slice(0, LIMIT)).map((w, i) => (
+                  {(showAll ? data.order : data.order.slice(0, LIMIT)).map(({ wallet }, i) => (
                     <tr key={i}>
-                      <td>{i + 1}</td><td><code>{short(w)}</code></td>
+                      <td>{i + 1}</td><td><code>{short(wallet)}</code></td>
                       {ev.zones.length > 1 && <td>{[data.order[i].pref1, data.order[i].pref2].filter((z) => z !== NONE).map((z) => zoneInfo(meta, ev, z).name).join(" → ")}</td>}
                       <td>{data.alloc[i] === NONE ? "候補" : ev.zones.length > 1 ? `中籤：${zoneInfo(meta, ev, data.alloc[i]).name}` : "中籤"}</td>
                     </tr>
@@ -86,17 +68,17 @@ export default function VerifyDraw() {
                 </tbody>
               </table>
             </div>
-            {data.recomputed.length > LIMIT && (
+            {data.order.length > LIMIT && (
               <button className="btn ghost small" style={{ marginTop: 8 }} onClick={() => setShowAll((v) => !v)}>
-                {showAll ? "只顯示前 20 名" : `顯示全部 ${data.recomputed.length} 名`}
+                {showAll ? "只顯示前 20 名" : `顯示全部 ${data.order.length} 名`}
               </button>
             )}
             {data.lateJoins > 0 && <p className="hint">另有 {data.lateJoins} 人在抽選後加入候補，排在名單尾端，不影響抽選。</p>}
           </div>
-          <button className="btn ghost block" onClick={refresh}>重新驗證</button>
-          <p className="hint center">也可以用命令列驗證：<code>node scripts/verify-draw.js {ev.id}</code></p>
         </>
       )}
+      <button className="btn ghost block" onClick={refresh}>重新驗證</button>
+      <p className="hint center">也可以用命令列驗證：<code>node scripts/verify-draw.js {ev.id} --network {cfg.network}</code></p>
       <TransparencyReport eventId={ev.id} />
       <p className="center small"><Link to={`/e/${ev.id}`}>← 回到活動頁</Link></p>
     </div>
