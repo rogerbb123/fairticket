@@ -15,6 +15,8 @@ function pythonPath() {
 module.exports = { pythonPath };
 
 if (require.main === module) {
-  const r = spawnSync(pythonPath(), process.argv.slice(2), { cwd: path.join(ROOT, "ai"), stdio: "inherit" });
+  // Windows 主控台預設 cp950，輸出 ✓ 等字元或導向檔案時會當掉或亂碼（同 dev.js）
+  const env = { ...process.env, PYTHONIOENCODING: "utf-8" };
+  const r = spawnSync(pythonPath(), process.argv.slice(2), { cwd: path.join(ROOT, "ai"), stdio: "inherit", env });
   process.exit(r.status ?? 1);
 }
