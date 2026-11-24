@@ -1,8 +1,10 @@
 // O4 AI 風險儀表板：分數排行、群組關係圖、中文說明；人工審查後才可取消票券（AI-2～AI-4、AD-1）
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { hexlify, keccak256 } from "ethers";
 import { useApp, useLoad, useNow } from "../lib/app";
-import { getEventMeta, getRisk, markReviewed, getSybilDrill, recomputeRisk, runSybilDrill } from "../lib/api";
+import { getEventMeta, getRisk, markReviewed, getSybilDrill, putEventMeta, recomputeRisk, runSybilDrill } from "../lib/api";
+import { downloadJson } from "./OrgCreate";
 import { loadEvent, loadTickets, short } from "../lib/chain";
 import { REVOKE_REASONS } from "../lib/config";
 import { explainError } from "../lib/errors";
@@ -14,10 +16,11 @@ import { ModelEval, ScoreBar, ScoreHistogram } from "../components/RiskCharts";
 const LEVEL = { high: "高風險", medium: "中風險", low: "低風險" };
 
 export default function OrgRisk() {
+  const { id } = useParams();
   return (
     <div className="page">
       <NeedAccount text="請先在右上角選擇主辦方帳號">
-        <Content />
+        <Content key={id} />
       </NeedAccount>
     </div>
   );
@@ -81,6 +84,7 @@ function Content() {
   if (loading && !data) return <Loading />;
   if (error) return <ErrorBox error={error} />;
   const { ev, meta, tickets } = data;
+  if (!ev) return <div className="notice bad">找不到活動 #{id}（本機鏈重開後，之前建立的活動都會消失）。</div>;
   if (ev.organizer.toLowerCase() !== address.toLowerCase()) return <div className="notice bad">只有這場活動的主辦方可以查看風險分數。</div>;
 
   const accounts = risk?.accounts || [];
@@ -138,7 +142,7 @@ function Content() {
       {risk && !risk.computed && <div className="notice">這場活動還沒分析過，請按「重新分析鏈上資料」。</div>}
 
       {cfg?.demoTools && (
-        <SybilDrill eventId={Number(id)} ev={ev} signer={signer} notify={notify} txLink={txLink} disabled={busy}
+        <SybilDrill eventId={Number(id)} ev={ev} meta={meta} signer={signer} notify={notify} txLink={txLink} disabled={busy}
           drill={drill} onDrill={(d) => { setDrill(d); setDrillKey((k) => k + 1); }} onDone={() => load(recomputeRisk)} />
       )}
 
@@ -334,6 +338,55 @@ const TACTICS = [
   { key: "entry_key_sale", label: "賣入場金鑰", desc: "同上，但不轉票，而是把手機的入場金鑰交給買家。鏈上看起來跟一般粉絲完全一樣，用來展示 AI 的盲點。" },
 ];
 
+// 換手法重測：用這場的票區與規則建一場新的抽選活動（登記立即開始），建好直接到新活動的演練頁。
+// 種子照建立活動頁的做法下載成檔案，開獎時在管理頁上傳。
+function NewDrillEvent({ ev, meta, disabled }) {
+  const { cfg, contract, signer, send, notify, chainNow } = useApp();
+  const nav = useNavigate();
+  const [busy, setBusy] = useState(false);
+  async function create() {
+    setBusy(true);
+    try {
+      const seed = hexlify(crypto.getRandomValues(new Uint8Array(32)));
+      const commit = keccak256(seed);
+      const t = chainNow();
+      const p = {
+        mode: 0, maxPerPerson: ev.maxPerPerson, royaltyBps: ev.royaltyBps,
+        transferLimit: Math.max(1, ev.transferLimit), // 「0 元轉票」要能指定轉讓
+        onePerHolder: ev.onePerHolder, batchSecs: 0,
+        regStart: t, regEnd: t + 86400, revealDeadline: t + 86400 + 3600, startTime: t + 8 * 86400,
+      };
+      const zones = ev.zones.map((z) => ({ price: z.price, supply: z.supply, accessible: false }));
+      const rc = await send((c) => c.createEvent(p, zones, commit), { pending: "建立演練活動中…", success: "演練活動已建立" });
+      if (!rc) return;
+      const created = rc.logs.map((l) => { try { return contract.interface.parseLog(l); } catch { return null; } }).find((l) => l?.name === "EventCreated");
+      const newId = Number(created.args.eventId);
+      const base = (meta?.title || `活動 #${ev.id}`).replace(/（紅隊演練）$/, "");
+      const title = `${base}（紅隊演練）`;
+      downloadJson(`fairticket-seed-event-${newId}.json`, { app: "FairTicket", eventId: newId, seed, seedCommit: commit, chainId: cfg.chainId, contract: cfg.contract, title });
+      try {
+        const m = meta || {};
+        await putEventMeta(signer, newId, {
+          title, description: m.description || "", venue: m.venue || "", organizer_name: m.organizer_name || "", poster_url: m.poster_url || "", notice: m.notice || "",
+          ...(m.zones ? { zones: m.zones } : {}),
+        });
+      } catch (err) {
+        notify("error", `活動已上鏈，但活動資訊儲存失敗：${err.message}`, 8000);
+      }
+      notify("success", `已建立活動 #${newId}，種子檔已下載（開獎時要上傳）`, 6000);
+      nav(`/org/${newId}/risk`);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="row" style={{ marginTop: 12 }}>
+      <button className="btn ghost" disabled={busy || disabled} onClick={create}>{busy ? "建立中…" : "用同樣設定建一場新的演練活動"}</button>
+      <span className="small muted">票區、票價、限購照抄，登記立即開始；會下載新的種子檔。</span>
+    </div>
+  );
+}
+
 // 紅隊演練：證明 AI 不是寫死的畫面——現場製造一個新的人頭集團，再重新分析，看 AI 能不能抓到。
 // 一場只演練一種手法（混在一起 AI 的分群會互相干擾）；進度存在身分驗證服務，換頁回來還看得到
 const AFTER_TEXT = { release: "領票後立刻釋出", gift: "領票後 0 元指定轉讓給買家", claim: "領票" };
@@ -360,7 +413,7 @@ function DrillProgress({ drill, ev, txLink }) {
   );
 }
 
-function SybilDrill({ eventId, ev, signer, notify, txLink, disabled, drill, onDrill, onDone }) {
+function SybilDrill({ eventId, ev, meta, signer, notify, txLink, disabled, drill, onDrill, onDone }) {
   const [n, setN] = useState(10);
   const [pick, setPick] = useState("baseline");
   const [busy, setBusy] = useState(false);
@@ -401,13 +454,14 @@ function SybilDrill({ eventId, ev, signer, notify, txLink, disabled, drill, onDr
             </select>
             <button className="btn danger" disabled={busy || disabled} onClick={run}>{busy ? "演練中…（約 10–60 秒）" : drill ? "再加一批人頭" : "開始演練"}</button>
           </div>
-          {drill && <p className="small muted">同一場只演練一種手法，不同手法的人頭混在一起，AI 的分群會互相干擾。要試別的手法請<Link to="/org/new">另建一場抽選活動</Link>。</p>}
+          {drill && <p className="small muted">同一場只演練一種手法，不同手法的人頭混在一起，AI 的分群會互相干擾。要試別的手法請建一場新的演練活動。</p>}
         </>
       )}
       {!ready && !drill && (
-        <p className="notice small" style={{ margin: 0 }}>需要「登記中」的抽選活動（多票區時人頭都登記第一個票區）。本機 demo 可以用活動 #2；體驗模式可以自己建一場抽選活動。</p>
+        <p className="notice small" style={{ margin: 0 }}>需要「登記中」的抽選活動（多票區時人頭都登記第一個票區）。可以按下面的按鈕用這場的設定建一場新的演練活動。</p>
       )}
       {drill && <DrillProgress drill={drill} ev={ev} txLink={txLink} />}
+      <NewDrillEvent ev={ev} meta={meta} disabled={busy || disabled} />
     </div>
   );
 }
