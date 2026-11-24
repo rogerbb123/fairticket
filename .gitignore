@@ -1,6 +1,7 @@
 # 機密
 .env
 .env.*
+*.env
 !.env.example
 
 # 依賴與建置
