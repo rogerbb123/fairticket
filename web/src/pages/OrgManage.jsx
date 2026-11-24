@@ -14,6 +14,7 @@ import { MoneyFlow } from "../components/Motion";
 import { posterSrc } from "../data/photos";
 import { ImagePicker, SectionsEditor, badImageUrl, resolveMedia } from "../components/MediaFields";
 import { CountUp } from "../lib/motion";
+import { countLotteryWaiting } from "../lib/organizerStats";
 
 const HARDHAT_MNEMONIC = "test test test test test test test test test test test junk";
 
@@ -49,7 +50,7 @@ function Content() {
     for (const l of gateLogs) gates.set(l.args.gate, l.args.allowed);
     const evTickets = tickets.filter((t) => t.eventId === ev.id);
     const sold = evTickets.filter((t) => !t.inPool).length;
-    const waiting = queue.filter((e, i) => i >= ev.winners && !e.withdrawn && !e.settled).length;
+    const waiting = countLotteryWaiting(ev, queue);
     // C-4：中籤但還沒領票的名額（活動開始後任何人可代領，票仍發給中籤者）
     const unclaimed = ev.mode === "lottery" ? queue.filter((e) => e.assigned !== 255 && !e.withdrawn && !e.settled).map((e) => e.position) : [];
     let batch = null;
