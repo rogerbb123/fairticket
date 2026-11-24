@@ -55,11 +55,10 @@ function createKeeper({ provider, contractAddress, abi, wallet, signer: shared, 
     if (status !== STATUS_DRAWN || now >= Number(info.startTime)) return false;
     const lottery = info.mode !== MODE_BATCH;
     let did = false;
+    // 一次讀出全部票區（大型場館可能有兩百多區，不要一區問四次）；抽選的候補名單都在票區 0
+    const [lens, heads, pendings, unsolds] = await ft.zoneQueues(id);
     for (let z = 0; z < Number(info.zoneCount); z++) {
-      const lane = (BigInt(id) << 8n) | BigInt(z);
-      const [pending, unsold, head, len] = await Promise.all([
-        ft.poolPending(id, z), ft.unsold(lane), ft.queueHead(id, z), ft.queueLength(id, lottery ? 0 : z),
-      ]);
+      const pending = pendings[z], unsold = unsolds[z], head = heads[z], len = lens[lottery ? 0 : z];
       if ((pending === 0n && unsold === 0n) || head >= len) continue;
       const tx = await ft.matchPool(id, z, matchSteps);
       await tx.wait();

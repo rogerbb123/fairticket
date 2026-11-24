@@ -128,7 +128,10 @@ abstract contract FairTicketBase is ERC721, AccessControl, ReentrancyGuard {
     uint256 public constant OFFLINE_MAX_DELAY = 6 hours;  // 驗票離線模式：掃描後最晚多久要補送上鏈（CK-5）
     uint16  public constant MAX_ROYALTY_BPS = 1000;  // 10%
     uint256 public constant AUTO_MATCH_STEPS = 20;
-    uint256 public constant MAX_ZONES = 16;
+    // 分批搶購：粉絲自己挑區，大型體育場有兩百多區；票區編號是 uint8，255 保留給 NONE，所以最多 254 區
+    uint256 public constant MAX_ZONES = 254;
+    // 抽選：粉絲選價位、系統配位；開獎完成時要逐一處理每個票區，維持 16 個讓開獎交易的成本可控
+    uint256 internal constant MAX_LOTTERY_ZONES = 16;
     uint16  public constant MAX_PER_PERSON = 10;     // 限制單筆訂單鑄造張數，結算 gas 才可預期
     uint32  public constant MAX_BATCH_SECS = 3600;
     uint16  public constant MAX_REFUND_FEE_BPS = 1000; // 退票手續費上限 10%

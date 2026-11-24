@@ -1,4 +1,5 @@
 import { formatEther } from "ethers";
+import { areaOfSeat } from "./tiers";
 import { STATUS } from "./config";
 
 export const MODE = ["lottery", "batch"];
@@ -122,14 +123,27 @@ const ZONE_FALLBACK_COLORS = ["#ff5a1f", "#ffb347", "#f5c400", "#0f8a5f", "#c241
 /** 票區名稱與顏色：活動資訊（鏈下）沒有時用「A 區、B 區…」 */
 export function zoneInfo(meta, ev, zone) {
   const m = meta?.zones?.[zone];
-  const name = m?.name || (ev && ev.zoneCount <= 1 ? "全區" : `${String.fromCharCode(65 + zone)} 區`);
-  return { name, color: m?.color || ZONE_FALLBACK_COLORS[zone % ZONE_FALLBACK_COLORS.length], obstructed: !!m?.obstructed, note: m?.note || "" };
+  const name = m?.name || (ev && ev.zoneCount <= 1 ? "全區" : ev && ev.zoneCount > 26 ? `第 ${zone + 1} 區` : `${String.fromCharCode(65 + zone)} 區`);
+  return {
+    name, color: m?.color || ZONE_FALLBACK_COLORS[zone % ZONE_FALLBACK_COLORS.length], obstructed: !!m?.obstructed, note: m?.note || "",
+    tier: m?.tier || "", // 粉絲挑區：屬於哪個價位
+    areas: Array.isArray(m?.areas) ? m.areas : [], // 系統配區：依序配到的小區 [{ name, seats }]
+  };
 }
 
-/** 座位標籤，例如「搖滾區 012 號」 */
+/** 票區的完整名稱：粉絲挑區會帶價位名（搖滾 A 區） */
+export function zoneLabel(meta, ev, zone) {
+  const z = zoneInfo(meta, ev, zone);
+  return z.tier && z.tier !== z.name ? `${z.tier} ${z.name}` : z.name;
+}
+
+/** 座位標籤，例如「搖滾 A 區 012 號」；系統配區依座號算出小區，例如「看台 左區 012 號」 */
 export function seatLabel(meta, ev, t) {
-  if (!t?.seat) return zoneInfo(meta, ev, t?.zone || 0).name;
-  return `${zoneInfo(meta, ev, t.zone).name} ${String(t.seat).padStart(3, "0")} 號${t.companion ? "（陪同）" : ""}`;
+  const head = zoneLabel(meta, ev, t?.zone || 0);
+  if (!t?.seat) return head;
+  const at = areaOfSeat(zoneInfo(meta, ev, t.zone).areas, t.seat);
+  const seat = at ? at.seat : Number(t.seat);
+  return `${head}${at ? ` ${at.area}` : ""} ${String(seat).padStart(3, "0")} 號${t.companion ? "（陪同）" : ""}`;
 }
 
 /** 票價區間，例如「0.01 – 0.03 MEC」 */

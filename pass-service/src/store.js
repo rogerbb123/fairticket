@@ -70,12 +70,13 @@ function memoryStore(seedMeta = {}, deploymentId = "") {
  */
 function supabaseStore({ url, key, seedMeta = {}, deploymentId = "", client }) {
   const sb = client || createClient(url, key, { auth: { persistSession: false } });
-  const schema = { scoped: true, zones: true, appeals: true, deployment: true, media: true };
+  const schema = { scoped: true, zones: true, appeals: true, deployment: true, media: true, browse: true };
   const BUCKET = "event-images";
   const fallback = memoryStore(); // appeals 資料表還沒建立時，申訴暫存在記憶體
   const strip = (m) => {
     let out = m;
     if (!schema.media) { const { seatmap_url, sections, ...rest } = out; out = rest; }
+    if (!schema.browse) { const { category, gallery, ...rest } = out; out = rest; }
     if (schema.zones) return out;
     const { zones, notice, ...rest } = out;
     return rest;
@@ -101,6 +102,11 @@ function supabaseStore({ url, key, seedMeta = {}, deploymentId = "", client }) {
       schema.media = false;
       console.warn("[store] events_meta 缺少 seatmap_url／sections 欄位（第七版），座位圖與分段介紹不會儲存，請重新執行 supabase/schema.sql");
     }
+    ({ error } = await sb.from("events_meta").select("category,gallery").limit(1));
+    if (error) {
+      schema.browse = false;
+      console.warn("[store] events_meta 缺少 category／gallery 欄位（第九版），活動分類與相簿不會儲存，請重新執行 supabase/schema.sql");
+    }
     // 圖片 bucket（第七版 schema 也會建立；這裡再補一次，已存在就略過）
     try {
       await sb.storage?.createBucket(BUCKET, { public: true, fileSizeLimit: 5 * 1024 * 1024, allowedMimeTypes: ["image/jpeg", "image/png", "image/webp"] });
@@ -122,7 +128,12 @@ function supabaseStore({ url, key, seedMeta = {}, deploymentId = "", client }) {
     for (const [id, m] of Object.entries(seedMeta)) {
       const { data } = await scope(sb.from("events_meta").select("event_id").eq("event_id", Number(id))).maybeSingle();
       if (data) continue;
-      const { error: e } = await sb.from("events_meta").upsert(row(id, m), { onConflict: conflict() });
+      let { error: e } = await sb.from("events_meta").upsert(row(id, m), { onConflict: conflict() });
+      if (e && /seatmap_url_check/.test(e.message)) {
+        // 第八版之前的資料庫只接受 https 座位圖：先不存內建示範座位圖，活動頁會改畫自動示意圖
+        console.warn(`[store] 種子活動 #${id} 的示範座位圖需要第八版 schema，暫不儲存座位圖，請重新執行 supabase/schema.sql`);
+        ({ error: e } = await sb.from("events_meta").upsert(row(id, { ...m, seatmap_url: "" }), { onConflict: conflict() }));
+      }
       if (e) console.warn(`[store] 寫入種子活動 #${id} 資訊失敗：${e.message}`);
     }
   })().catch((e) => console.warn("[store] 寫入種子活動資訊失敗：", e.message));

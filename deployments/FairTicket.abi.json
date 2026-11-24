@@ -4250,6 +4250,35 @@
         "type": "uint256"
       },
       {
+        "internalType": "address",
+        "name": "wallet",
+        "type": "address"
+      }
+    ],
+    "name": "positionsAll",
+    "outputs": [
+      {
+        "internalType": "uint256[]",
+        "name": "zones",
+        "type": "uint256[]"
+      },
+      {
+        "internalType": "uint256[]",
+        "name": "positions",
+        "type": "uint256[]"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "eventId",
+        "type": "uint256"
+      },
+      {
         "internalType": "uint8",
         "name": "zone",
         "type": "uint8"
@@ -4416,6 +4445,40 @@
         "internalType": "uint256",
         "name": "",
         "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "eventId",
+        "type": "uint256"
+      }
+    ],
+    "name": "zoneQueues",
+    "outputs": [
+      {
+        "internalType": "uint256[]",
+        "name": "len",
+        "type": "uint256[]"
+      },
+      {
+        "internalType": "uint256[]",
+        "name": "head",
+        "type": "uint256[]"
+      },
+      {
+        "internalType": "uint256[]",
+        "name": "pending",
+        "type": "uint256[]"
+      },
+      {
+        "internalType": "uint256[]",
+        "name": "left",
+        "type": "uint256[]"
       }
     ],
     "stateMutability": "view",

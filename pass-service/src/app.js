@@ -676,8 +676,9 @@ function imageType(b) {
   if (b.length > 12 && b.toString("latin1", 0, 4) === "RIFF" && b.toString("latin1", 8, 12) === "WEBP") return "image/webp";
   return null;
 }
-/** 圖片網址：https，或本服務記憶體模式提供的 /v1/images/… */
-const okImageUrl = (u) => u === "" || /^https:\/\/\S+$/.test(u) || /^\/v1\/images\/[0-9a-f]{24}\.(jpg|png|webp)$/.test(u);
+/** 圖片網址：https、本服務記憶體模式提供的 /v1/images/…，或網站內建的示範座位圖 /seatmaps/… */
+const okImageUrl = (u) =>
+  u === "" || /^https:\/\/\S+$/.test(u) || /^\/v1\/images\/[0-9a-f]{24}\.(jpg|png|webp)$/.test(u) || /^\/seatmaps\/[a-z0-9-]{1,40}\.(svg|png|webp)$/.test(u);
 
 function metaMessage(eventId, ts, meta) {
   return `FairTicket 活動資訊\n活動:${eventId}\n時間:${ts}\n內容:${keccak256(toUtf8Bytes(JSON.stringify(meta)))}`;
@@ -685,7 +686,11 @@ function metaMessage(eventId, ts, meta) {
 
 const META_LIMITS = { title: 80, description: 2000, venue: 120, organizer_name: 60, poster_url: 500, notice: 2000, seatmap_url: 500 };
 const MAX_SECTIONS = 6, MAX_SECTION_IMAGES = 4;
-const MAX_ZONES = 16;
+const MAX_GALLERY = 12; // 活動相簿最多 12 張
+// 活動分類（與 web/src/lib/categories.js、supabase/schema.sql 第九版一致）；空字串＝未分類
+const CATEGORIES = ["", "concert", "theatre", "exhibition", "sports", "talk", "other"];
+const MAX_ZONES = 254; // 與合約一致：分批搶購最多 254 區（抽選 16 區由合約把關）
+const MAX_AREAS = 300, MAX_AREA_TOTAL = 2000; // 系統配區：一個票區最多 300 個小區，整場最多 2000 個
 function sanitizeMeta(meta) {
   const out = {};
   for (const [k, max] of Object.entries(META_LIMITS)) {
@@ -707,10 +712,19 @@ function sanitizeMeta(meta) {
     if (images.some((u) => typeof u !== "string" || !u || u.length > 500 || !okImageUrl(u))) return null;
     out.sections.push({ title, text, images });
   }
+  // 分類與活動相簿
+  const category = meta.category ?? "";
+  if (!CATEGORIES.includes(category)) return null;
+  out.category = category;
+  const gallery = meta.gallery ?? [];
+  if (!Array.isArray(gallery) || gallery.length > MAX_GALLERY) return null;
+  if (gallery.some((u) => typeof u !== "string" || !u || u.length > 500 || !okImageUrl(u))) return null;
+  out.gallery = gallery;
   // 票區名稱與顏色（價格與張數以鏈上為準，這裡只存顯示用資訊）
   const zones = meta.zones ?? [];
   if (!Array.isArray(zones) || zones.length > MAX_ZONES) return null;
   out.zones = [];
+  let areaTotal = 0;
   for (const z of zones) {
     const name = typeof z?.name === "string" ? z.name.trim() : "";
     const color = typeof z?.color === "string" ? z.color : "";
@@ -719,8 +733,26 @@ function sanitizeMeta(meta) {
     // 視線受限揭露（消基會建議）：購買前必須讓消費者知道
     const zone = { name, color };
     if (z?.obstructed === true) Object.assign(zone, { obstructed: true, note });
+    // 粉絲挑區：所屬價位名稱
+    if (z?.tier !== undefined && z?.tier !== "") {
+      if (typeof z.tier !== "string" || !z.tier.trim() || z.tier.trim().length > 20) return null;
+      zone.tier = z.tier.trim();
+    }
+    // 系統配區：依序配到的小區與張數（張數加總應等於鏈上張數，由前端建立時保證；對不上時票上只顯示票區名與座號）
+    if (z?.areas !== undefined) {
+      if (!Array.isArray(z.areas) || z.areas.length > MAX_AREAS) return null;
+      areaTotal += z.areas.length;
+      const areas = [];
+      for (const a of z.areas) {
+        const an = typeof a?.name === "string" ? a.name.trim() : "";
+        if (!an || an.length > 20 || !Number.isInteger(a?.seats) || a.seats < 1 || a.seats > 1_000_000) return null;
+        areas.push({ name: an, seats: a.seats });
+      }
+      if (areas.length) zone.areas = areas;
+    }
     out.zones.push(zone);
   }
+  if (areaTotal > MAX_AREA_TOTAL) return null;
   return out;
 }
 

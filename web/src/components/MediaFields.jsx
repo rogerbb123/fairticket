@@ -1,17 +1,24 @@
 // 主辦方後台：活動圖片（海報、座位圖）與 KKTIX 式分段文案。建立活動與「編輯活動資訊」共用。
 // 選好的檔案先留在瀏覽器（File），按儲存時才逐張上傳（每張一次錢包簽章），拿到網址後再存活動資訊。
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ImagePlus, Trash2, X } from "lucide-react";
 import { IMAGE_MAX_BYTES, IMAGE_TYPES, imageUrl, uploadEventImage } from "../lib/api";
 
 export const SECTION_PRESETS = ["演出陣容", "活動流程", "交通資訊", "場地說明"];
 const MAX_SECTIONS = 6, MAX_IMAGES = 4;
+export const MAX_GALLERY = 12; // 活動相簿（與 pass-service 一致）
 
 /** 檔案或網址 → 可以顯示的網址（檔案用暫時的 blob 網址） */
-function usePreview(value) {
-  const url = useMemo(() => (value instanceof File ? URL.createObjectURL(value) : imageUrl(value)), [value]);
-  useEffect(() => () => { if (value instanceof File) URL.revokeObjectURL(url); }, [url, value]);
-  return url;
+export function usePreview(value) {
+  // 暫時網址在 effect 裡建立、在清除時作廢（開發模式會掛載兩次，用 useMemo 建立的網址會先被作廢而顯示不出來）
+  const [blob, setBlob] = useState("");
+  useEffect(() => {
+    if (!(value instanceof File)) { setBlob(""); return undefined; }
+    const u = URL.createObjectURL(value);
+    setBlob(u);
+    return () => URL.revokeObjectURL(u);
+  }, [value]);
+  return value instanceof File ? blob : imageUrl(value);
 }
 
 function checkFile(file, notify) {
@@ -107,10 +114,40 @@ export function SectionsEditor({ value, onChange, notify }) {
   );
 }
 
+/** 活動相簿：場地、舞台、往年照片，最多 12 張；活動頁排成可左右滑的相簿 */
+export function GalleryEditor({ value, onChange, notify }) {
+  const files = useRef(null);
+  return (
+    <div className="field">
+      <label>活動相簿（選填）</label>
+      <div className="sec-images gallery-edit">
+        {value.map((img, k) => (
+          <Thumb key={typeof img === "string" ? img : `${img.name}-${k}`} value={img} label={`相簿圖片 ${k + 1}`} onRemove={() => onChange(value.filter((_, m) => m !== k))} />
+        ))}
+        {value.length < MAX_GALLERY && (
+          <button type="button" className="sec-add-img press" onClick={() => files.current?.click()}>
+            <ImagePlus size={20} strokeWidth={1.5} aria-hidden />加圖片
+          </button>
+        )}
+      </div>
+      <input ref={files} type="file" accept={IMAGE_TYPES.join(",")} multiple hidden onChange={(e) => {
+        const picked = [...(e.target.files || [])].filter((f) => checkFile(f, notify));
+        e.target.value = "";
+        if (picked.length) onChange([...value, ...picked].slice(0, MAX_GALLERY));
+      }} />
+      <div className="hint">場地、舞台、往年活動的照片，最多 {MAX_GALLERY} 張，每張 5MB 以內。粉絲在活動頁點了可以看大圖。</div>
+    </div>
+  );
+}
+
 /** 儲存前把還在瀏覽器裡的圖片上傳，換成網址；空白段落不送 */
-export async function resolveMedia(signer, eventId, { poster, seatmap, sections }) {
+export async function resolveMedia(signer, eventId, { poster, seatmap, sections, gallery }) {
   const up = async (v) => (v instanceof File ? uploadEventImage(signer, eventId, v) : (v || "").trim());
-  const out = { poster_url: await up(poster), seatmap_url: await up(seatmap), sections: [] };
+  const out = { poster_url: await up(poster), seatmap_url: await up(seatmap), sections: [], gallery: [] };
+  for (const img of gallery || []) {
+    const u = await up(img);
+    if (u) out.gallery.push(u);
+  }
   for (const s of sections || []) {
     const images = [];
     for (const img of s.images) images.push(await up(img));
@@ -120,4 +157,4 @@ export async function resolveMedia(signer, eventId, { poster, seatmap, sections 
 }
 
 /** 前端先檢查網址格式，避免簽完章才被服務拒絕 */
-export const badImageUrl = (v) => typeof v === "string" && v.trim() !== "" && !/^https:\/\/\S+$/.test(v.trim()) && !v.startsWith("/v1/images/");
+export const badImageUrl = (v) => typeof v === "string" && v.trim() !== "" && !/^https:\/\/\S+$/.test(v.trim()) && !v.startsWith("/v1/images/") && !/^\/seatmaps\/[a-z0-9-]+\.(svg|png|webp)$/.test(v.trim());

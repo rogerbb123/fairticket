@@ -12,7 +12,8 @@ import { fmtCountdown, fmtTime, loadEvent, loadQueue, loadTickets, mec, priceRan
 import { ErrorBox, Loading, ModeBadge, NeedAccount, StatusBadge } from "../components/ui";
 import { MoneyFlow } from "../components/Motion";
 import { posterSrc } from "../data/photos";
-import { ImagePicker, SectionsEditor, badImageUrl, resolveMedia } from "../components/MediaFields";
+import { GalleryEditor, ImagePicker, SectionsEditor, badImageUrl, resolveMedia } from "../components/MediaFields";
+import { CATEGORIES } from "../lib/categories";
 import { CountUp } from "../lib/motion";
 import { countLotteryWaiting } from "../lib/organizerStats";
 
@@ -331,10 +332,10 @@ function MetaEditor({ ev, meta }) {
   const { signer, notify, refresh } = useApp();
   const init = () => ({
     title: meta?.title || "", description: meta?.description || "", venue: meta?.venue || "",
-    organizer_name: meta?.organizer_name || "", notice: meta?.notice || "",
-    poster: meta?.poster_url || "", seatmap: meta?.seatmap_url || "",
+    organizer_name: meta?.organizer_name || "", notice: meta?.notice || "", category: meta?.category || "",
+    poster: meta?.poster_url || "", seatmap: meta?.seatmap_url || "", gallery: [...(meta?.gallery || [])],
     sections: (meta?.sections || []).map((s) => ({ title: s.title, text: s.text || "", images: [...(s.images || [])] })),
-    zones: ev.zones.map((z) => zoneInfo(meta, ev, z.index)).map((z) => ({ name: z.name, color: z.color, obstructed: z.obstructed, note: z.note })),
+    zones: ev.zones.map((z) => zoneInfo(meta, ev, z.index)).map((z) => ({ name: z.name, color: z.color, obstructed: z.obstructed, note: z.note, tier: z.tier, areas: z.areas })),
   });
   const setVal = (k) => (v) => setF((s) => ({ ...s, [k]: v }));
   const [f, setF] = useState(init);
@@ -356,7 +357,7 @@ function MetaEditor({ ev, meta }) {
       const media = await resolveMedia(signer, ev.id, f);
       await putEventMeta(signer, ev.id, {
         title: f.title.trim(), description: f.description, venue: f.venue, organizer_name: f.organizer_name,
-        notice: f.notice, ...media,
+        notice: f.notice, category: f.category, ...media,
         zones: f.zones.map(zoneMeta),
       });
       notify("success", "活動資訊已更新");
@@ -372,7 +373,7 @@ function MetaEditor({ ev, meta }) {
   if (!open) {
     return (
       <div className="card flat row between" id="org-meta">
-        <span className="small">活動名稱、介紹、海報、座位圖、分段介紹、購票須知、票區名稱與視線說明可以隨時修改。</span>
+        <span className="small">活動名稱、分類、介紹、海報、座位圖、相簿、分段介紹、購票須知、票區名稱與視線說明可以隨時修改。</span>
         <button className="btn small ghost" onClick={() => { setF(init()); setOpen(true); }}>編輯活動資訊</button>
       </div>
     );
@@ -381,7 +382,15 @@ function MetaEditor({ ev, meta }) {
     <form className="card" id="org-meta" onSubmit={save}>
       <h2>編輯活動資訊</h2>
       {!meta?.title && <div className="notice warn" style={{ marginBottom: 12 }}>這場活動還沒有活動資訊（可能是建立時儲存失敗），請補上。</div>}
-      <div className="field"><label>活動名稱</label><input value={f.title} onChange={set("title")} maxLength={80} required /></div>
+      <div className="grid2 grid-title">
+        <div className="field"><label>活動名稱</label><input value={f.title} onChange={set("title")} maxLength={80} required /></div>
+        <div className="field"><label htmlFor="ev-category">分類</label>
+          <select id="ev-category" value={f.category} onChange={set("category")}>
+            <option value="">未分類</option>
+            {CATEGORIES.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
+          </select>
+        </div>
+      </div>
       <div className="field"><label>介紹</label><textarea value={f.description} onChange={set("description")} maxLength={2000} /></div>
       <div className="grid2">
         <div className="field"><label>地點</label><input value={f.venue} onChange={set("venue")} maxLength={120} /></div>
@@ -389,8 +398,9 @@ function MetaEditor({ ev, meta }) {
       </div>
       <div className="grid2">
         <ImagePicker label="海報" value={f.poster} onChange={setVal("poster")} notify={notify} hint="首頁卡片、票券主圖、活動頁橫幅都會用這張。建議橫式 16:9。" />
-        <ImagePicker label="座位圖" value={f.seatmap} onChange={setVal("seatmap")} notify={notify} hint="場地的實際座位配置。沒有的話，活動頁會依票價自動畫示意圖。" />
+        <ImagePicker label="座位圖" value={f.seatmap} onChange={setVal("seatmap")} notify={notify} hint="場地的實際座位配置，活動頁會放在「請選擇區域」清單旁邊。沒有的話，會依票價自動畫示意圖。" />
       </div>
+      <GalleryEditor value={f.gallery} onChange={setVal("gallery")} notify={notify} />
       <SectionsEditor value={f.sections} onChange={setVal("sections")} notify={notify} />
       <div className="field"><label>購票須知（選填）</label><textarea value={f.notice} onChange={set("notice")} maxLength={2000} /></div>
       {(
