@@ -40,6 +40,7 @@
 | TR-1～TR-9 | T-11～T-14、TR-2、TR-3、TR-6、R-05、R-06、`BatchSale.test.js` 售完後的候補與釋出 | — | TR-2～TR-4 |
 | RF-1～RF-3 | `RefundWindow.test.js` | — | 退票期 |
 | CK-1～CK-3 | T-15、T-16、R-07～R-09 | 入場碼格式 `signing-web.test.js` | CK-1～CK-3、R-07、R-09 |
+| CK-4 | — | — | e2e CK-1～CK-3 斷言判斷 < 2 秒；真手機 10 次見紅隊總表「驗票速度」 |
 | CK-5 | `OfflineGate.test.js` | CK-5 `server.test.js`、E-11 `gate-web.test.js`（入口分流） | CK-5 |
 | CK-6 | `EntryKey.test.js` | FT2 `signing-web.test.js` | CK-1 改良 |
 | CK-7 | `BatchSale.test.js` 一人一張入場 | — | — |
