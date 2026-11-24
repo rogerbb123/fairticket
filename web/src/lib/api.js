@@ -137,31 +137,38 @@ export async function uploadEventImage(signer, eventId, file) {
 export const imageUrl = (u) => (u && u.startsWith("/v1/images/") ? PASS_URL + u : u || "");
 
 // ── AI 服務（主辦方簽章） ──
-async function adminHeaders(signer, eventId) {
+// G-9：簽章綁定 AI 服務的部署代號與操作，體驗模式或別的操作的簽章不能拿來看真實模式的分數。
+// 部署代號向要連的那個 AI 服務查（/v1/health），簽的就是它，與 ai/fairticket_ai/api.py 的 admin_message 一致。
+export const adminMessage = (eventId, ts, operation, deployment) =>
+  `FairTicket 風險儀表板\n部署:${deployment}\n操作:${operation}\n活動:${eventId}\n時間:${ts}`;
+let aiDeployment = null;
+async function adminHeaders(signer, eventId, operation) {
+  if (!aiDeployment) aiDeployment = getAiHealth().then((h) => h.deployment).catch((e) => { aiDeployment = null; throw e; });
+  const deployment = await aiDeployment;
   const ts = Math.floor(Date.now() / 1000);
-  const sig = await signer.signMessage(`FairTicket 風險儀表板\n活動:${eventId}\n時間:${ts}`);
+  const sig = await signer.signMessage(adminMessage(eventId, ts, operation, deployment));
   return { "x-ft-address": await signer.getAddress(), "x-ft-timestamp": String(ts), "x-ft-signature": sig };
 }
 
 export async function getRisk(signer, eventId) {
-  return request(AI_URL, `/v1/risk/${eventId}`, { headers: await adminHeaders(signer, eventId) });
+  return request(AI_URL, `/v1/risk/${eventId}`, { headers: await adminHeaders(signer, eventId, "view") });
 }
 export async function recomputeRisk(signer, eventId) {
-  return request(AI_URL, `/v1/risk/${eventId}/recompute`, { method: "POST", headers: await adminHeaders(signer, eventId) });
+  return request(AI_URL, `/v1/risk/${eventId}/recompute`, { method: "POST", headers: await adminHeaders(signer, eventId, "recompute") });
 }
 export async function markReviewed(signer, eventId, nullifier, reviewed = true) {
-  return request(AI_URL, `/v1/risk/${eventId}/review`, { method: "POST", body: { nullifier, reviewed }, headers: await adminHeaders(signer, eventId) });
+  return request(AI_URL, `/v1/risk/${eventId}/review`, { method: "POST", body: { nullifier, reviewed }, headers: await adminHeaders(signer, eventId, "review") });
 }
 
 // ── 社群巡檢（AI-6） ──
 export async function checkPost(signer, eventId, text) {
-  return request(AI_URL, `/v1/posts/${eventId}`, { method: "POST", body: { text }, headers: await adminHeaders(signer, eventId) });
+  return request(AI_URL, `/v1/posts/${eventId}`, { method: "POST", body: { text }, headers: await adminHeaders(signer, eventId, "post-check") });
 }
 export async function listPosts(signer, eventId) {
-  return request(AI_URL, `/v1/posts/${eventId}`, { headers: await adminHeaders(signer, eventId) });
+  return request(AI_URL, `/v1/posts/${eventId}`, { headers: await adminHeaders(signer, eventId, "post-list") });
 }
 export async function postSamples(signer, eventId) {
-  return request(AI_URL, `/v1/posts/${eventId}/samples`, { headers: await adminHeaders(signer, eventId) });
+  return request(AI_URL, `/v1/posts/${eventId}/samples`, { headers: await adminHeaders(signer, eventId, "post-samples") });
 }
 
 // ── 驗票離線模式（CK-5）：備份待補送清單（只有票號與掃描時間），驗票人員錢包簽章 ──

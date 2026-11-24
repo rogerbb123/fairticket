@@ -348,31 +348,34 @@ async function main() {
     return `${original.length} 人：舞池區 ${n0}、座位區 ${n1}、候補 ${original.length - n0 - n1}`;
   });
 
-  await check("AI-1～AI-4：主辦方簽章後分析活動 #1，找出人頭集團", async () => {
+  // G-9：風險儀表板的簽章綁定 AI 服務的部署代號與操作（與 ai/fairticket_ai/api.py 的 admin_message 一致）
+  const aiHeaders = async (wallet, operation) => {
+    const { deployment } = (await http(AI, "/v1/health")).body;
     const ts = Math.floor(Date.now() / 1000);
-    const sig = await organizer.signMessage(`FairTicket 風險儀表板\n活動:1\n時間:${ts}`);
-    const headers = { "x-ft-address": organizer.address, "x-ft-timestamp": String(ts), "x-ft-signature": sig };
-    const r = await http(AI, "/v1/risk/1/recompute", { method: "POST", headers });
+    const sig = await wallet.signMessage(`FairTicket 風險儀表板\n部署:${deployment}\n操作:${operation}\n活動:1\n時間:${ts}`);
+    return { "x-ft-address": wallet.address, "x-ft-timestamp": String(ts), "x-ft-signature": sig };
+  };
+
+  await check("AI-1～AI-4：主辦方簽章後分析活動 #1，找出人頭集團", async () => {
+    const r = await http(AI, "/v1/risk/1/recompute", { method: "POST", headers: await aiHeaders(organizer, "recompute") });
     assert(r.status === 200, JSON.stringify(r.body));
     const high = r.body.accounts.filter((a) => a.level === "high");
     const truth = JSON.parse(fs.readFileSync(path.join(ROOT, "deployments", "sim-truth.localhost.json"), "utf8")).wallets;
     const tp = high.filter((a) => truth[a.wallet]?.isScalper).length;
     assert(high.every((a) => a.explanation && a.explanation.length <= 60), "缺少說明");
     // 非主辦方不能看
-    const fsig = await fanA.signMessage(`FairTicket 風險儀表板\n活動:1\n時間:${ts}`);
-    const denied = await http(AI, "/v1/risk/1", { headers: { "x-ft-address": fanA.address, "x-ft-timestamp": String(ts), "x-ft-signature": fsig } });
+    const denied = await http(AI, "/v1/risk/1", { headers: await aiHeaders(fanA, "view") });
     assert(denied.status === 403, "非主辦方應被拒");
+    const wrongOp = await http(AI, "/v1/risk/1", { headers: await aiHeaders(organizer, "review") });
+    assert(wrongOp.status === 401, "別的操作的簽章應被拒（G-9）");
     return `高風險 ${high.length} 人，其中 ${tp} 人確實是人頭；範例說明：「${high[0]?.explanation}」`;
   });
 
   await check("AI-6：轉賣貼文比對鏈上票券與持有人風險分數", async () => {
-    const ts = Math.floor(Date.now() / 1000);
-    const sig = await organizer.signMessage(`FairTicket 風險儀表板\n活動:1\n時間:${ts}`);
-    const headers = { "x-ft-address": organizer.address, "x-ft-timestamp": String(ts), "x-ft-signature": sig };
-    const samples = await http(AI, "/v1/posts/1/samples", { headers });
+    const samples = await http(AI, "/v1/posts/1/samples", { headers: await aiHeaders(organizer, "post-samples") });
     assert(samples.status === 200 && samples.body.samples.length === 10, "沒有範例貼文");
     const text = samples.body.samples[0];
-    const r = await http(AI, "/v1/posts/1", { method: "POST", headers, body: JSON.stringify({ text }) });
+    const r = await http(AI, "/v1/posts/1", { method: "POST", headers: await aiHeaders(organizer, "post-check"), body: JSON.stringify({ text }) });
     assert(r.status === 200, JSON.stringify(r.body));
     const t = r.body.match.tickets.find((x) => x.tokenId === r.body.match.tokenId);
     assert(t && t.sameEvent, "沒有比對到票券");

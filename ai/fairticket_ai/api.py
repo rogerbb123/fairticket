@@ -53,11 +53,18 @@ def _start_sync():
             logging.getLogger(__name__).warning("背景同步未啟動：%s", e)
 
 
-def admin_message(event_id: int, ts: int) -> str:
-    return f"FairTicket 風險儀表板\n活動:{event_id}\n時間:{ts}"
+# 操作名稱：每個路由一種，簽章只能用在那一個操作（G-9）
+OPERATIONS = {"view", "recompute", "review", "post-check", "post-list", "post-samples"}
 
 
-def require_organizer(event_id: int, address: str | None, ts: str | None, sig: str | None) -> None:
+def admin_message(event_id: int, ts: int, operation: str, deployment: str) -> str:
+    """主辦方簽章的內容。綁定部署代號與操作（G-9）：體驗模式或別的操作的簽章，不能拿來看真實模式同編號活動的分數"""
+    return f"FairTicket 風險儀表板\n部署:{deployment}\n操作:{operation}\n活動:{event_id}\n時間:{ts}"
+
+
+def require_organizer(event_id: int, address: str | None, ts: str | None, sig: str | None, operation: str) -> None:
+    if operation not in OPERATIONS:
+        raise ValueError(f"未知的操作：{operation}")
     if not (address and ts and sig):
         raise HTTPException(401, {"code": "AUTH_REQUIRED", "message": "請用主辦方錢包簽章登入"})
     try:
@@ -67,7 +74,7 @@ def require_organizer(event_id: int, address: str | None, ts: str | None, sig: s
     if abs(time.time() - t) > SIG_TTL:
         raise HTTPException(401, {"code": "AUTH_EXPIRED", "message": "登入已過期，請重新簽章"})
     try:
-        signer = Account.recover_message(encode_defunct(text=admin_message(event_id, t)), signature=sig)
+        signer = Account.recover_message(encode_defunct(text=admin_message(event_id, t, operation, store.deployment_id)), signature=sig)
     except Exception:
         raise HTTPException(401, {"code": "AUTH_INVALID", "message": "簽章無效"})
     if signer.lower() != address.lower():
@@ -86,13 +93,14 @@ def health():
     sync = indexer.status()
     return {"ok": True, "llm": mode != "template", "llmBackend": mode, "supabase": store.sb is not None, "chainSync": sync,
             # 公開地址：讓部署檢查與攻擊重播確認發幣／資金來源錢包有被當成交易所，不會把所有人連成一群
-            "knownExchanges": sorted(config.known_exchanges() - {config.SIM_EXCHANGE})}
+            "knownExchanges": sorted(config.known_exchanges() - {config.SIM_EXCHANGE}),
+            "deployment": store.deployment_id}  # 主辦方簽章要寫進這個部署代號（G-9）
 
 
 @app.get("/v1/risk/{event_id}")
 def get_risk(event_id: int, x_ft_address: str | None = Header(None), x_ft_timestamp: str | None = Header(None),
              x_ft_signature: str | None = Header(None)):
-    require_organizer(event_id, x_ft_address, x_ft_timestamp, x_ft_signature)
+    require_organizer(event_id, x_ft_address, x_ft_timestamp, x_ft_signature, "view")
     rows = store.load(event_id)
     return {"eventId": event_id, "computed": bool(rows), "accounts": rows, "graph": store.load_graph(event_id)}
 
@@ -100,7 +108,7 @@ def get_risk(event_id: int, x_ft_address: str | None = Header(None), x_ft_timest
 @app.post("/v1/risk/{event_id}/recompute")
 def recompute(event_id: int, x_ft_address: str | None = Header(None), x_ft_timestamp: str | None = Header(None),
               x_ft_signature: str | None = Header(None)):
-    require_organizer(event_id, x_ft_address, x_ft_timestamp, x_ft_signature)
+    require_organizer(event_id, x_ft_address, x_ft_timestamp, x_ft_signature, "recompute")
     with _recompute_guard:
         lock = _recompute_locks.setdefault(event_id, threading.Lock())
     with lock:
@@ -131,7 +139,7 @@ class Review(BaseModel):
 @app.post("/v1/risk/{event_id}/review")
 def review(event_id: int, body: Review, x_ft_address: str | None = Header(None), x_ft_timestamp: str | None = Header(None),
            x_ft_signature: str | None = Header(None)):
-    require_organizer(event_id, x_ft_address, x_ft_timestamp, x_ft_signature)
+    require_organizer(event_id, x_ft_address, x_ft_timestamp, x_ft_signature, "review")
     if not store.mark_reviewed(event_id, body.nullifier, body.reviewed):
         raise HTTPException(404, {"code": "NOT_FOUND", "message": "找不到此帳號"})
     return {"ok": True}
@@ -145,7 +153,7 @@ class PostIn(BaseModel):
 @app.post("/v1/posts/{event_id}")
 def check_post(event_id: int, body: PostIn, x_ft_address: str | None = Header(None), x_ft_timestamp: str | None = Header(None),
                x_ft_signature: str | None = Header(None)):
-    require_organizer(event_id, x_ft_address, x_ft_timestamp, x_ft_signature)
+    require_organizer(event_id, x_ft_address, x_ft_timestamp, x_ft_signature, "post-check")
     text = body.text.strip()
     if not text or len(text) > 2000:
         raise HTTPException(400, {"code": "BAD_REQUEST", "message": "請貼上 1～2000 字的貼文"})
@@ -162,7 +170,7 @@ def check_post(event_id: int, body: PostIn, x_ft_address: str | None = Header(No
 @app.get("/v1/posts/{event_id}")
 def list_posts(event_id: int, x_ft_address: str | None = Header(None), x_ft_timestamp: str | None = Header(None),
                x_ft_signature: str | None = Header(None)):
-    require_organizer(event_id, x_ft_address, x_ft_timestamp, x_ft_signature)
+    require_organizer(event_id, x_ft_address, x_ft_timestamp, x_ft_signature, "post-list")
     return {"posts": store.list_posts(event_id)}
 
 
@@ -170,5 +178,5 @@ def list_posts(event_id: int, x_ft_address: str | None = Header(None), x_ft_time
 def post_samples(event_id: int, x_ft_address: str | None = Header(None), x_ft_timestamp: str | None = Header(None),
                  x_ft_signature: str | None = Header(None)):
     """demo 用的自製假貼文（依鏈上票券產生），不爬真實平台"""
-    require_organizer(event_id, x_ft_address, x_ft_timestamp, x_ft_signature)
+    require_organizer(event_id, x_ft_address, x_ft_timestamp, x_ft_signature, "post-samples")
     return {"samples": [p["text"] for p in posts.sample_posts(event_id, risk_rows=store.load(event_id))]}

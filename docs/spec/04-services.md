@@ -19,7 +19,7 @@
 | 主辦方看申訴 | `FairTicket 申訴管理\n活動:{id}\n時間:{ts}` |
 | 我的申訴 | `FairTicket 我的申訴\n時間:{ts}` |
 | 紅隊演練 | `FairTicket 紅隊演練\n活動:{id}\n時間:{ts}` |
-| 風險儀表板（AI） | `FairTicket 風險儀表板\n活動:{id}\n時間:{ts}` |
+| 風險儀表板（AI） | `FairTicket 風險儀表板\n部署:{deploymentId}\n操作:{operation}\n活動:{id}\n時間:{ts}`；部署代號取自 AI 服務 `/v1/health` 的 `deployment`，操作是 `view`／`recompute`／`review`／`post-check`／`post-list`／`post-samples` 之一（G-9） |
 
 已知限制：這些訊息沒有綁定鏈 ID 與合約地址，同一把主辦方錢包在兩個部署有相同活動編號時，簽章 5 分鐘內可跨部署重放。
 
