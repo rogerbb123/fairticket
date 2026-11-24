@@ -11,7 +11,7 @@ import { ErrorBox, Loading, NeedAccount } from "../components/ui";
 
 export default function ManageTicket() {
   return (
-    <div className="page">
+    <div className="page narrow">
       <NeedAccount>
         <Content />
       </NeedAccount>
@@ -45,6 +45,16 @@ function Content() {
   if (error) return <ErrorBox error={error} />;
   const { ev, owner, offer, meta, title, ticket, transfersLeft, bought, waiting } = data;
   if (owner.toLowerCase() !== address.toLowerCase()) return <div className="notice bad">這張票不在你的錢包裡。</div>;
+  // 活動開始後（或取消後）合約一律拒絕釋出、轉讓、退票，不要讓人按了才失敗
+  if (ev.status !== "Drawn" || now >= ev.startTime) {
+    return (
+      <>
+        <h1>釋出或轉讓</h1>
+        <div className="notice">{ev.status === "Cancelled" ? "活動已取消，請到「我的票券」申請退款。" : "活動已開始，票券不能再釋出、轉讓或退票。"}</div>
+        <p className="center small"><Link to="/me">← 回到我的票券</Link></p>
+      </>
+    );
+  }
 
   const face = ev.zones[ticket.zone]?.price ?? ev.price; // 這張票所屬票區的原價
   const royalty = (face * BigInt(ev.royaltyBps)) / 10000n;
@@ -52,6 +62,9 @@ function Content() {
   const splits = Math.max(0, bought - 1);
   const canReturn = refundOpen(ev, now);
   const returnFee = (face * BigInt(ev.refundFeeBps)) / 10000n;
+  // 搶購還在開賣、這個票區也還沒售完：釋出的票會給下一筆成交的訂單，不需要候補
+  const zone = ev.zones[ticket.zone];
+  const selling = ev.mode === "batch" && now < ev.regEnd && zone && zone.issued < zone.supply;
 
   async function returnTicket() {
     if (!window.confirm(`確定退票？會退回 ${mec(face - returnFee)} 到你的錢包，這張票會配給下一位候補者，無法復原。`)) return;
@@ -66,6 +79,7 @@ function Content() {
 
   async function offerFriend() {
     if (!isAddress(friend)) return notify("error", "請輸入正確的錢包地址");
+    if (friend.toLowerCase() === address.toLowerCase()) return notify("error", "不能轉給自己，請輸入朋友的錢包地址");
     let wei;
     try {
       wei = price === "" ? face : parseEther(price);
@@ -98,12 +112,13 @@ function Content() {
           <div className="stat"><div className="k">主辦方抽成 {ev.royaltyBps / 100}%</div><div className="v">{mec(royalty)}</div></div>
           <div className="stat"><div className="k">你可拿回</div><div className="v">{mec(back)}</div></div>
         </div>
-        {waiting === 0 && <div className="notice" style={{ marginBottom: 10 }}>目前沒有人候補。釋出後要等到有人接手才會收到款項，等待期間可以隨時取回。</div>}
+        {waiting === 0 && !selling && <div className="notice" style={{ marginBottom: 10 }}>目前沒有人候補。釋出後要等到有人接手才會收到款項，等待期間可以隨時取回。</div>}
         <button className="btn block" onClick={release}>釋出到候補池，拿回 {mec(back)}</button>
         <p className="hint">
           {ev.mode === "batch"
             ? "還在販售中時，下一筆成交的訂單會優先拿到你的票；售完後則配給候補名單的下一位。配對成功前款項不會入帳。"
             : "候補名單沒人時，票會留在池中，下一位加入候補的人會立即配到。配對成功前款項不會入帳。"}
+          {ev.royaltyBps > 0 && " 抽成先由合約代管，活動取消時會退回給你。"}
         </p>
       </div>
 

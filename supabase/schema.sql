@@ -179,3 +179,27 @@ begin
 end $$;
 create index if not exists social_posts_deployment_event on public.social_posts (deployment, event_id, created_at desc);
 create index if not exists pass_requests_deployment_time on public.pass_requests (deployment, requested_at desc);
+
+-- ── 第七版（2026-11-23）：活動圖片、座位圖、分段介紹 ──
+-- 主辦方在後台上傳的圖片（海報、座位圖、介紹用圖）由身分驗證服務驗證錢包簽章後，用 secret key 存進公開的 event-images bucket；
+-- 粉絲只讀公開網址，不能直接上傳。sections 是 KKTIX 式的分段文案：[{ title, text, images: [https 網址] }]，純文字不含 HTML。
+alter table public.events_meta add column if not exists seatmap_url text not null default '' check (seatmap_url = '' or seatmap_url like 'https://%');
+alter table public.events_meta add column if not exists sections jsonb not null default '[]'::jsonb;
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('event-images', 'event-images', true, 5242880, array['image/jpeg', 'image/png', 'image/webp'])
+on conflict (id) do nothing;
+
+-- ── 第八版（2026-11-24）：座位圖可以用網站內建的示範圖 ──
+-- 票區在座位圖上的框選位置存在 zones[].area（{ x, y, w, h } 百分比），不需要新欄位。
+-- 本機 demo 的示範座位圖放在網站的 /seatmaps/（web/public/seatmaps/），這裡放寬檢查讓它也能存。
+alter table public.events_meta drop constraint if exists events_meta_seatmap_url_check;
+alter table public.events_meta add constraint events_meta_seatmap_url_check
+  check (seatmap_url = '' or seatmap_url like 'https://%' or seatmap_url ~ '^/seatmaps/[a-z0-9-]{1,40}\.(svg|png|webp)$');
+
+-- ── 第九版（2026-11-24）：活動分類與活動相簿 ──
+-- category：演唱會 concert、戲劇 theatre、展覽 exhibition、運動 sports、講座 talk、其他 other，空字串＝未分類（與 pass-service sanitizeMeta 一致）。
+-- gallery：活動相簿的圖片網址陣列（最多 12 張；網址規則同海報，由身分驗證服務檢查）。
+alter table public.events_meta add column if not exists category text not null default ''
+  check (category in ('', 'concert', 'theatre', 'exhibition', 'sports', 'talk', 'other'));
+alter table public.events_meta add column if not exists gallery jsonb not null default '[]'::jsonb
+  check (jsonb_typeof(gallery) = 'array' and jsonb_array_length(gallery) <= 12);

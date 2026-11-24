@@ -212,7 +212,8 @@ describe("FairTicket 合約單元測試（規格書 17.1）", function () {
       expect(await f.ft.ownerOf(tokenId)).to.equal(waitlist[0].signer.address);
       const royalty = (PRICE * 500n) / 10000n;
       expect(await f.ft.credits(winners[0].signer.address)).to.equal(PRICE - royalty);
-      expect(await f.ft.credits(f.organizer.address)).to.equal(royalty);
+      expect(await f.ft.credits(f.organizer.address)).to.equal(0n); // 抽成留在票款，活動開始後結算
+      expect(await f.ft.returnFees(ev.eventId, winners[0].signer.address)).to.equal(royalty);
       await f.assertSolvent([ev.eventId]);
     });
 

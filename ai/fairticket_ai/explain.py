@@ -49,17 +49,27 @@ def _parse_reason(reason: str) -> tuple[str, str]:
     return key, val
 
 
+MAX_LEN = 50  # 規格書 AI-4：說明 50 字以內
+
+
+def _duration(sec: float) -> str:
+    """秒數轉成主辦方好讀的單位：2 分鐘以內用秒，以上用分鐘"""
+    sec = int(sec)
+    return f"{sec} 秒" if sec < 120 else f"{round(sec / 60)} 分鐘"
+
+
 def template_explanation(row: pd.Series) -> str:
-    """不呼叫 LLM 的固定模板說明"""
+    """不呼叫 LLM 的固定模板說明（50 字以內；放不下的特徵整句省略，不截斷句子）"""
     parts = []
     for r in row["top_reasons"]:
         k, v = _parse_reason(r)
         if k == "funder_fanin":
             parts.append(f"與其他 {int(float(v)) - 1} 個帳號由同一錢包注資")
         elif k == "reg_delay_sec":
-            parts.append(f"開放 {int(float(v))} 秒內就登記")
+            # 不到 1 秒時不寫「0 秒」（測試網實測：同一區塊內登記）
+            parts.append(f"開放 {_duration(max(float(v), 1))}內就登記")
         elif k == "wallet_age_hr":
-            parts.append(f"錢包僅建立 {float(v):.0f} 小時")
+            parts.append("錢包建立不到 1 小時" if float(v) < 1 else f"錢包僅建立 {float(v):.0f} 小時")
         elif k == "funded_exact_price":
             parts.append("收到的金額剛好是票價加手續費")
         elif k == "gave_away_all":
@@ -73,9 +83,13 @@ def template_explanation(row: pd.Series) -> str:
         elif k == "cluster_size":
             parts.append(f"所屬群組共 {int(float(v))} 人")
         elif k == "cluster_reg_spread_sec":
-            parts.append(f"群組成員登記時間只相差約 {int(float(v))} 秒")
-    text = "，".join(parts[:3]) or "多項行為與一般粉絲明顯不同"
-    return (text + "。")[:60]
+            parts.append("群組成員幾乎同時登記" if float(v) < 1 else f"群組成員登記時間只相差約 {_duration(float(v))}")
+    text = ""
+    for p in parts[:3]:
+        candidate = f"{text}，{p}" if text else p
+        if len(candidate) + 1 <= MAX_LEN:  # +1 是句號
+            text = candidate
+    return (text or "多項行為與一般粉絲明顯不同") + "。"
 
 
 def _payload(rows: pd.DataFrame) -> list[dict]:
@@ -129,8 +143,9 @@ def explain(scored: pd.DataFrame, use_llm: bool | None = None) -> pd.Series:
         got = _to_map(llm.call_json(SYSTEM, _prompt(targets), SCHEMA, mode=mode))
         hit = 0
         for i, idx in enumerate(targets.index):
-            if i in got and got[i].strip():
-                out[idx] = got[i].strip()[:60]
+            # 超過 50 字就保留模板，不截斷（截斷會留下半句話）
+            if i in got and 0 < len(got[i].strip()) <= MAX_LEN:
+                out[idx] = got[i].strip()
                 hit += 1
         log.info("LLM（%s）說明 %d／%d 個帳號", mode, hit, len(targets))
     except (LLMUnavailable, json.JSONDecodeError, KeyError, ValueError, TypeError) as e:

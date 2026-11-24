@@ -39,7 +39,8 @@ function loadConfig() {
     kycMinLevel: process.env.ME_KYC_MIN_LEVEL || "KYC_LEVEL_TWO",
     identityMode,
     // 區塊瀏覽器（交易連結用）；本機鏈沒有
-    explorerUrl: process.env.EXPLORER_URL ?? (NETWORK.startsWith("metestnet") ? "https://www.explorer-testnet.me" : ""),
+    // .env 裡「EXPLORER_URL=」留空是空字串，要用 || 才會套用預設值（?? 只認 undefined）
+    explorerUrl: process.env.EXPLORER_URL || (NETWORK.startsWith("metestnet") ? "https://www.explorer-testnet.me" : ""),
     // 體驗模式（模擬身分）專用工具：紅隊演練。真實模式（mehub）一律關閉
     demoTools: identityMode === "mock" && (NETWORK === "localhost" || process.env.DEMO_TOOLS === "on"),
     // 紅隊演練的人頭名單（開獎後自動領票用；不含私鑰），服務重開後繼續處理

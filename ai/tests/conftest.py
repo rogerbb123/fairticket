@@ -17,7 +17,8 @@ def no_network(monkeypatch):
     original_connect = socket.socket.connect
 
     def connect(sock, address):
-        if sock.family in (socket.AF_INET, socket.AF_INET6):
+        # Windows 的 asyncio 事件迴圈建立時會以 127.0.0.1 自己連自己（socketpair 備援），只放行本機迴路
+        if sock.family in (socket.AF_INET, socket.AF_INET6) and address[0] not in ("127.0.0.1", "::1"):
             raise AssertionError("C-17、C-18、C-22：測試禁止連網")
         return original_connect(sock, address)
 

@@ -10,14 +10,14 @@
 | `FairTicketActions.sol` | 否（abstract） | 粉絲操作的邏輯，以「行為人」參數取代 `msg.sender`：領票、退出候補、釋出、提出／取消轉讓、提領、退票 |
 | `FairTicket.sol` | 是（對外地址） | 登記、開獎、加入候補、接受轉讓、入場、取消票券；`fallback` → Sales |
 | `FairTicketSales.sol` | 是 | 建立與管理活動、取消後退款、結算票款、退票期、分批搶購、基本查詢；`fallback` → Relay |
-| `FairTicketRelay.sol` | 是 | EIP-712 代付 `execute`、`refundReturnFee`、分頁查詢 |
+| `FairTicketRelay.sol` | 是 | EIP-712 代付 `execute`、`refundReturnFee`、`matchPool`（2026-11-23 從主合約搬來）、`restoreEligibility`、分頁查詢 |
 
 規則：
 
 - 狀態變數只能宣告在 `FairTicketBase`。Sales 與 Relay 的寫入函式只能經主合約 delegatecall（`address(this) == _self` 時 revert）。
 - 部署、測試、腳本一律用 `contracts/lib/deploy.js`（`deployFairTicket`、`attachFairTicket`、`mergedAbi`）。
 - 編譯：0.8.24、`evmVersion: paris`、optimizer 200、`viaIR`。OpenZeppelin 固定 **5.0.2**。
-- 大小上限 24,576 bytes：主合約 24,151、Sales 22,480、Relay 17,429（2026-11-12 實測 deployedBytecode）。主合約只剩 425 bytes，**新功能一律放 Relay。** `FairTicketBase`／`FairTicketActions` 的程式會同時進三個合約。
+- 大小上限 24,576 bytes：主合約 23,345、Sales 22,554、Relay 19,910（2026-11-23 實測 deployedBytecode，`matchPool` 已搬到 Relay）。**新功能一律放 Relay。** `FairTicketBase`／`FairTicketActions` 的程式會同時進三個合約。
 - 合約不可升級，沒有管理者提款或暫停功能。
 
 ## 2. 資料模型
@@ -36,7 +36,7 @@
 
 計數器（都以 `eventId, 匿名代號` 為鍵）：`held` 目前持有、`bought` 自己買到、還算在額度裡的張數（決定分票次數；不超過 `maxPerPerson`；只在退票期內退票、釋出後被別人接手時減 1）、`pendingQty` 未結算訂購、`transfersUsed` 已用轉讓次數、`entered` 已入場。
 
-款項：`escrow[eventId]` 代管總額、`revenue[eventId]` 其中屬於已售出票款、`credits[address]` 待提領、`totalCredits`、`returnFees[eventId][address]` 已付退票手續費。
+款項：`escrow[eventId]` 代管總額、`revenue[eventId]` 其中屬於已售出票款、`credits[address]` 待提領、`totalCredits`、`returnFees[eventId][address]` 已付退票手續費與轉讓抽成（活動取消時退回）；`_revoked[eventId][nullifier]` 被主辦方取消、尚未恢復資格的票數（`revocations` 查詢）。
 
 ## 3. 狀態機
 
@@ -69,7 +69,7 @@ stateDiagram-v2
 
 | 函式 | 誰 | 前置條件 | 效果 |
 | --- | --- | --- | --- |
-| `createEvent(params, zones[], seedCommit)` | 任何人（成為主辦方） | 1–16 個票區、每人上限 1–10、抽成 ≤ 10%、`regEnd > regStart` 且未過；抽選：`revealDeadline > regEnd`、`startTime ≥ revealDeadline`、有種子承諾、不得有無障礙席；搶購：批次 1–3600 秒、`startTime ≥ regEnd` | 建立活動 |
+| `createEvent(params, zones[], seedCommit)` | 任何人（成為主辦方） | 票區：分批搶購 1–254 個（票區編號是 uint8，255 保留給「無」）、抽選 1–16 個；每人上限 1–10、抽成 ≤ 10%、`regEnd > regStart` 且未過；抽選：`revealDeadline > regEnd`、`startTime ≥ revealDeadline`、有種子承諾、不得有無障礙席；搶購：批次 1–3600 秒、`startTime ≥ regEnd` | 建立活動 |
 | `updateEventParams(id, zone, price, supply, maxPerPerson)` | 主辦方 | `regStart` 前 | 改某票區票價、張數與每人上限 |
 | `setGate(id, gate, allowed)` | 主辦方 | 未取消 | 授權驗票錢包 |
 | `cancelEvent(id)` | 主辦方 | `startTime` 前、未取消 | → `Cancelled` |
@@ -106,13 +106,17 @@ stateDiagram-v2
 | `leaveQueue(id, zone, position)` | 本人 | — | `Drawn`、未處理；中籤名額在 `startTime` 之後不能放棄（`WrongStatus`），除非中籤者已達每人上限而領不到票 | 全額退款；放棄中籤時該名額以原始票進候補池 |
 | `releaseToPool(tokenId)` | 持票人 | — | 未入場、`Drawn`、`startTime` 前 | 票進該票區候補池並嘗試配對；`tickets[tokenId].holder` 保留釋出者的匿名代號 |
 | `reclaimFromPool(tokenId, poolIndex)` | 釋出者（`poolSeller`） | — | 票在池中、`Drawn`、`poolIndex` 是這張票在 `getPool` 陣列中的位置（不小於 `poolHead`）、釋出者 `held + pendingQty < maxPerPerson`；**沒有時間限制** | 從池中移除（與最後一格交換後 `pop`）、票過戶回釋出者、`held += 1`；`bought`、`transfersUsed`、`revenue` 不變；`TicketReclaimed`。在 `FairTicketRelay` |
-| `matchPool(id, zone, maxSteps)` | 任何人 | — | `Drawn` | 手動推進配對 |
+| `matchPool(id, zone, maxSteps)` | 任何人 | — | `Drawn` | 手動推進配對（在 Relay；keeper 定時呼叫） |
 | `offerToFriend(tokenId, to, price)` | 持票人 | — | 同釋出；非無障礙席；`price ≤ 票區原價`；還有轉讓次數 | 建立指定轉讓 |
 | `cancelFriendOffer(tokenId)` | 持票人 | — | — | 取消 |
-| `acceptFriendOffer(tokenId, …)` | 被指定者 | P | 付剛好 `price`；不同匿名代號；接手者未達上限 | 過戶；款項扣抽成記給原持有人 |
+| `acceptFriendOffer(tokenId, …)` | 被指定者 | P | 付剛好 `price`；不同匿名代號；接手者未達上限 | 過戶；款項扣抽成記給原持有人；抽成留在 `revenue`（見下方「抽成」） |
 | `returnTicket(tokenId)` | 持票人 | — | 退票期內、`startTime` 前、未入場 | 退原價扣手續費；票以原始票進候補池 |
 
-`_matchPool(id, zone, maxSteps)`：`startTime` 後不動作。依序看候補名單，跳過已退出、已結算、已中籤、志願不含此票區的人；已達上限者自動退款出隊；其餘配到池中票（付原價給賣家、扣抽成）或未售出庫存（票價轉 `revenue`），配到較便宜志願退差額。自動觸發時最多 20 步。
+`_matchPool(id, zone, maxSteps)`：`startTime` 後不動作。依序看候補名單，跳過已退出、已結算、已中籤、志願不含此票區的人；已達上限者自動退款出隊；其餘配到池中票（付原價給賣家、扣抽成）或未售出庫存（票價轉 `revenue`），配到較便宜志願退差額。自動觸發時最多 20 步；前面跳過的人太多時票會留在池中，由 keeper 呼叫 `matchPool` 補上。
+
+**抽成（2026-11-23）**：轉售（`_matchPool`、`_fillOrder` 用到池中票）與指定轉讓的抽成都經 `_paySeller`：賣家拿原價扣抽成；抽成不直接記給主辦方，而是加進 `revenue` 並記在 `returnFees[id][賣家]`。活動照常舉行時隨票款由 `settleRevenue` 結算給主辦方；活動取消時由 `refundReturnFee` 退回賣家，與退票手續費相同。理由：取消時受讓者拿回原價，若抽成已給主辦方，賣家會永遠損失抽成、主辦方在取消的活動上賺錢。
+
+**申訴成功（2026-11-23）**：`restoreEligibility(id, nullifier)`（主辦方、`Drawn` 且活動開始前、`_revoked > 0`）把 `_revoked` 減 1、歸還一張額度（`bought − 1`），抽選活動另外清除 `joined`，讓對方能重新候補；發出 `EligibilityRestored`。被取消的那張票不會回來。
 
 轉讓次數上限 = `transferLimit + max(bought − 1, 0)`。`bought ≤ maxPerPerson` 且 `transfersUsed` 永不減少，所以每人每場最多轉出 `transferLimit + maxPerPerson − 1` 次（INV-9）。
 
@@ -137,14 +141,14 @@ stateDiagram-v2
 | `withdraw()` | 任何人 | 提領自己的 `credits`（`nonReentrant`） |
 | `refundCancelled(id, zone, position)` | 任何人代為觸發 | 活動取消後退登記／候補的預付款 |
 | `refundCancelledTicket(tokenId)` | 任何人代為觸發 | 活動取消後退持票人（或池中票的釋出者）原價 |
-| `refundReturnFee(id, wallet)` | 任何人代為觸發 | 活動取消後退回當初的退票手續費 |
+| `refundReturnFee(id, wallet)` | 任何人代為觸發 | 活動取消後退回當初的退票手續費與轉讓抽成 |
 | `execute(Action, sig)` | 任何人（平台錢包） | 以簽章者身分執行 8 種操作 |
 
 **退款對象（D5，2026-11-11 定案）**：取消票券、退票、活動取消後的退款，一律給**當下的持票錢包**（池中的票給釋出者），金額是票區原價（退票扣手續費），與當初實際付了多少無關。以 0 元受讓的人被取消時拿到的是原價。理由：現任持有人是鏈上唯一確定有權利的人，指定轉讓的鏈下金流合約看不到。
 
 ### 4.7 查詢
 
-`getEventInfo`、`statusOf`、`getZones`、`passHash`、`checkInHash`、`entryKeyHash`、`checkInWindowValid`、`lateWindowValid`、`currentBatch`、`ordersLength`、`getOrders`、`ordersOf`、`transfersLeft`、`queueLength`、`queueHead`、`getQueue`、`positionsOf`、`poolPending`、`getPool`、`getTickets(fromId, toId)`、`domainSeparator`、`actionDigest`，以及各 public mapping。
+`getEventInfo`、`statusOf`、`getZones`、`passHash`、`checkInHash`、`entryKeyHash`、`checkInWindowValid`、`lateWindowValid`、`currentBatch`、`ordersLength`、`getOrders`、`ordersOf`、`transfersLeft`、`queueLength`、`queueHead`、`getQueue`、`positionsOf`、`positionsAll(eventId, wallet)`（所有票區的候補位置，回傳票區與位置兩個陣列）、`zoneQueues(eventId)`（一次回傳每區的候補人數、候補起點、池中待配對、未售出名額；網頁與自動配對用它，不用一區問一次）、`poolPending`、`getPool`、`getTickets(fromId, toId)`、`domainSeparator`、`actionDigest`，以及各 public mapping。
 
 ## 5. 簽章格式
 
@@ -171,7 +175,7 @@ stateDiagram-v2
 | 編號 | 不變量 | 測試 |
 | --- | --- | --- |
 | INV-1 | `address(this).balance == totalCredits + Σ escrow[eventId]`；`receive()` 拒收 | T-19 `assertSolvent` |
-| INV-2 | `revenue[id] ≤ escrow[id]`；每張有效的已售出票在 `revenue` 中恰有一份票價，另加未退回的退票手續費 | 取消與退票期測試 |
+| INV-2 | `revenue[id] ≤ escrow[id]`；每張有效的已售出票在 `revenue` 中恰有一份票價，另加未退回的退票手續費與轉讓抽成（`Σ returnFees`） | 取消與退票期測試 |
 | INV-3 | 每個票區 `issued ≤ supply`；抽選 `allocated ≤ supply` | 搶購超賣、無障礙席測試 |
 | INV-4 | `held[id][n] + pendingQty[id][n] ≤ maxPerPerson`（同時持有），且 `bought[id][n] ≤ maxPerPerson`（每場累計） | R-01、R-11、C1-a～C1-i |
 | INV-9 | 每人每場轉出次數 ≤ `transferLimit + maxPerPerson − 1` | R-12、C1-b、C1-i |
@@ -182,7 +186,7 @@ stateDiagram-v2
 
 ## 7. 常數
 
-`DRAW_DELAY_BLOCKS 5`、`BLOCKHASH_WINDOW 256`、`PASS_MAX_TTL 600`、`CHECKIN_WINDOW 30`、`MAX_ENTRY_KEY_TTL 15 分鐘`、`OFFLINE_MAX_DELAY 6 小時`、`MAX_ROYALTY_BPS 1000`、`AUTO_MATCH_STEPS 20`、`MAX_ZONES 16`、`MAX_PER_PERSON 10`、`MAX_BATCH_SECS 3600`、`MAX_REFUND_FEE_BPS 1000`、`MAX_ACCESSIBLE_QTY 2`。
+`DRAW_DELAY_BLOCKS 5`、`BLOCKHASH_WINDOW 256`、`PASS_MAX_TTL 600`、`CHECKIN_WINDOW 30`、`MAX_ENTRY_KEY_TTL 15 分鐘`、`OFFLINE_MAX_DELAY 6 小時`、`MAX_ROYALTY_BPS 1000`、`AUTO_MATCH_STEPS 20`、`MAX_ZONES 254`（分批搶購）、`MAX_LOTTERY_ZONES 16`（抽選，開獎完成時逐區處理，維持成本可控；254 區的建立活動實測約 661 萬 gas）、`MAX_PER_PERSON 10`、`MAX_BATCH_SECS 3600`、`MAX_REFUND_FEE_BPS 1000`、`MAX_ACCESSIBLE_QTY 2`。
 
 ## 8. 事件與錯誤
 

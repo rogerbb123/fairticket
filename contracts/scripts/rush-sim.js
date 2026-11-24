@@ -150,7 +150,7 @@ async function putMeta(organizer, eventId) {
   const { keccak256, toUtf8Bytes } = hre.ethers;
   const meta = {
     title: `搶票模擬 #${eventId}`, description: "npm run rush 建立的示範活動：1 支搶票腳本、30 位手快的真人、8 位慢一點的真人同時搶 10 張票。",
-    venue: "線上", organizer_name: "FairTicket 示範", poster_url: "", notice: "", zones: [{ name: "全區", color: "#ff3d8b" }],
+    venue: "線上", organizer_name: "FairTicket 示範", poster_url: "", notice: "", zones: [{ name: "全區", color: "#ff5a1f" }],
   };
   const ts = Math.floor(Date.now() / 1000);
   const msg = `FairTicket 活動資訊\n活動:${eventId}\n時間:${ts}\n內容:${keccak256(toUtf8Bytes(JSON.stringify(meta)))}`;

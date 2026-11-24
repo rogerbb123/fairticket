@@ -1,8 +1,8 @@
 // 身分驗證服務測試：node --test
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { Wallet, ZeroAddress, verifyMessage, getBytes } = require("ethers");
-const { createApp, metaMessage, rpcAllowed } = require("../src/app");
+const { Wallet, ZeroAddress, verifyMessage, getBytes, keccak256 } = require("ethers");
+const { createApp, imageMessage, metaMessage, rpcAllowed } = require("../src/app");
 const { mockIdentity } = require("../src/identity");
 const { memoryStore } = require("../src/store");
 const { passHash, computeNullifier, saltToBytes32, passAuthMessage } = require("../src/signing");
@@ -204,9 +204,79 @@ test("活動資訊可帶票區名稱與購票須知；格式錯誤一律拒絕",
     assert.deepEqual(got.zones[1], { name: "看台區", color: "", obstructed: true, note: "部分座位被音控台遮擋" });
     assert.equal(got.zones[0].obstructed, undefined);
     assert.equal((await put({ title: "x", zones: [{ name: "A", obstructed: true, note: "x".repeat(81) }] })).status, 400);
+    // 網站內建的示範座位圖（/seatmaps/…）可以存；路徑不合規則就拒絕
+    assert.equal((await put({ title: "x", seatmap_url: "/seatmaps/gym.svg" })).status, 200);
+    assert.equal((await (await fetch(`${base}/v1/events/2`)).json()).seatmap_url, "/seatmaps/gym.svg");
+    assert.equal((await put({ title: "x", seatmap_url: "/seatmaps/../x.svg" })).status, 400);
     assert.equal((await put({ title: "x", zones: [{ name: "", color: "#000000" }] })).status, 400);
     assert.equal((await put({ title: "x", zones: [{ name: "A", color: "red" }] })).status, 400);
-    assert.equal((await put({ title: "x", zones: Array.from({ length: 17 }, () => ({ name: "A" })) })).status, 400);
+    assert.equal((await put({ title: "x", zones: Array.from({ length: 254 }, () => ({ name: "A" })) })).status, 200);
+    assert.equal((await put({ title: "x", zones: Array.from({ length: 255 }, () => ({ name: "A" })) })).status, 400);
+    // 價位與小區：粉絲挑區帶 tier；系統配區帶 areas（小區與張數）
+    const tiered = { title: "x", zones: [{ name: "A 區", tier: "搖滾" }, { name: "看台", areas: [{ name: "左區", seats: 60 }, { name: "右區", seats: 40 }] }] };
+    assert.equal((await put(tiered)).status, 200);
+    const tz = (await (await fetch(`${base}/v1/events/2`)).json()).zones;
+    assert.equal(tz[0].tier, "搖滾");
+    assert.deepEqual(tz[1].areas, [{ name: "左區", seats: 60 }, { name: "右區", seats: 40 }]);
+    assert.equal((await put({ title: "x", zones: [{ name: "看台", areas: [{ name: "左區", seats: 0 }] }] })).status, 400);
+    assert.equal((await put({ title: "x", zones: [{ name: "看台", areas: [{ name: "", seats: 5 }] }] })).status, 400);
+    assert.equal((await put({ title: "x", zones: [{ name: "看台", areas: Array.from({ length: 301 }, (_, i) => ({ name: `A${i}`, seats: 1 })) }] })).status, 400);
+    assert.equal((await put({ title: "x", zones: [{ name: "A", tier: "x".repeat(21) }] })).status, 400);
+    // 分類只收固定清單；相簿最多 12 張、網址規則同海報
+    const gal = { title: "x", category: "concert", gallery: ["https://example.com/a.jpg", "/seatmaps/gym.svg"] };
+    assert.equal((await put(gal)).status, 200);
+    const gm = await (await fetch(`${base}/v1/events/2`)).json();
+    assert.equal(gm.category, "concert");
+    assert.deepEqual(gm.gallery, gal.gallery);
+    assert.equal((await put({ title: "x", category: "party" })).status, 400);
+    assert.equal((await put({ title: "x", gallery: ["http://example.com/a.jpg"] })).status, 400);
+    assert.equal((await put({ title: "x", gallery: Array.from({ length: 13 }, () => "https://example.com/a.jpg") })).status, 400);
+  });
+});
+
+test("活動圖片：只有主辦方能上傳、只收真的圖片；上傳後的網址可以存進座位圖與分段介紹", async () => {
+  const now = () => 7000;
+  const { app } = setup({ now });
+  // 最小的合法 PNG 檔頭（服務只看檔頭判斷格式）
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(32, 1)]);
+  await withServer(app, async (base) => {
+    const upload = async (wallet, buf, type = "image/png") => {
+      const sig = await wallet.signMessage(imageMessage(2, 7000, keccak256(buf)));
+      return fetch(`${base}/v1/events/2/images`, {
+        method: "POST",
+        headers: { "content-type": type, "x-ft-address": wallet.address, "x-ft-timestamp": "7000", "x-ft-signature": sig },
+        body: buf,
+      });
+    };
+    assert.equal((await upload(fan, png)).status, 403);
+    assert.equal((await upload(organizer, Buffer.from("<svg onload=alert(1)>"), "image/png")).status, 400); // 檔頭不是圖片
+    assert.equal((await upload(organizer, png, "image/jpeg")).status, 400); // 宣稱的格式與檔頭不符
+    const res = await upload(organizer, png);
+    assert.equal(res.status, 200);
+    const { url } = await res.json();
+    assert.match(url, /^\/v1\/images\/[0-9a-f]{24}\.png$/);
+    const img = await fetch(base + url);
+    assert.equal(img.headers.get("content-type"), "image/png");
+    assert.deepEqual(Buffer.from(await img.arrayBuffer()), png);
+
+    const put = async (meta) => {
+      const sig = await organizer.signMessage(metaMessage(2, 7000, meta));
+      return fetch(`${base}/v1/events/2`, {
+        method: "PUT",
+        headers: { "content-type": "application/json", "x-ft-address": organizer.address, "x-ft-timestamp": "7000", "x-ft-signature": sig },
+        body: JSON.stringify({ meta }),
+      });
+    };
+    const sections = [{ title: "演出陣容", text: "吉他社\n熱舞社", images: [url] }];
+    assert.equal((await put({ title: "演唱會", poster_url: url, seatmap_url: url, sections })).status, 200);
+    const got = await (await fetch(`${base}/v1/events/2`)).json();
+    assert.equal(got.seatmap_url, url);
+    assert.deepEqual(got.sections, sections);
+    assert.equal((await put({ title: "x", seatmap_url: "http://example.com/a.png" })).status, 400);
+    assert.equal((await put({ title: "x", sections: [{ title: "", text: "a", images: [] }] })).status, 400);
+    assert.equal((await put({ title: "x", sections: [{ title: "a", text: "", images: Array(5).fill(url) }] })).status, 400);
+    assert.equal((await put({ title: "x", sections: [{ title: "a", text: "", images: ["javascript:alert(1)"] }] })).status, 400);
+    assert.equal((await put({ title: "x", sections: Array.from({ length: 7 }, () => ({ title: "a", text: "b", images: [] })) })).status, 400);
   });
 });
 
@@ -465,5 +535,22 @@ test("C-15：/v1/config 附部署代號與模組地址；部署紀錄沒有時�
     const c = await (await fetch(`${base}/v1/config`)).json();
     assert.equal(c.deploymentId, null);
     assert.deepEqual(c.modules, { sales: null, relay: null });
+  });
+});
+
+test("資料庫暫時失敗：回 502「網路忙碌」，服務不會因未處理的錯誤結束；壞掉的 JSON 回 400", async () => {
+  const { app, store } = setup();
+  store.listAppeals = async () => { throw new Error("資料庫連線中斷"); };
+  store.getEventMeta = async () => { throw new Error("資料庫連線中斷"); };
+  await withServer(app, async (base) => {
+    let r = await fetch(`${base}/v1/appeals/1/stats`);
+    assert.equal(r.status, 502);
+    r = await fetch(`${base}/v1/events/1`);
+    assert.equal(r.status, 502);
+    r = await fetch(base + "/v1/pass", { method: "POST", headers: { "content-type": "application/json" }, body: "{壞掉" });
+    assert.equal(r.status, 400);
+    // 服務仍然活著
+    r = await fetch(`${base}/v1/identity/${fan.address}`);
+    assert.ok(r.status < 500);
   });
 });

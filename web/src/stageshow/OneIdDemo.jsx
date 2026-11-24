@@ -2,9 +2,10 @@
 // 劇情：小安用錢包 1 登記成功（人數 219 → 220）→ 換成錢包 2 再登記 → 被擋下：同一個 ME ID 只有一次機會。
 // 只播一次，停在結果畫面；海報（減少動態效果時顯示的靜態畫面）就是結果。
 // 真實文字只放在故事需要的地方：活動名、錢包、ME ID 已驗證、登記人數、按鈕、結果訊息；其餘用灰條代替。
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Check, ChevronDown, Loader, ShieldCheck, X } from "lucide-react";
-import { Avatar, Bar, Button, Count, Popover, Roll, Stage, States, Text, Window } from "./kit";
+import { Avatar, Bar, Button, Count, Popover, Roll, Stage, States, Text } from "./kit";
+import Mascot from "../components/Mascot";
 import "./one-id.css";
 
 const initial = { wallet: 1, menu: false, phase: "idle", count: 219 };
@@ -40,7 +41,7 @@ async function script(a) {
 }
 
 const LABEL = {
-  idle: "實名登記抽票 · 0.01 MEC",
+  idle: "實名登記抽票 0.01 MEC",
   busy: "登記中",
   done: "已登記",
   error: "無法重複登記",
@@ -52,20 +53,31 @@ const ICON = {
   error: <X size={14} strokeWidth={2.5} />,
 };
 
-function useDark() {
-  const q = typeof window !== "undefined" && window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
-  const [dark, setDark] = useState(!!q?.matches);
-  useEffect(() => {
-    if (!q) return;
-    const on = (e) => setDark(e.matches);
-    q.addEventListener("change", on);
-    return () => q.removeEventListener("change", on);
-  }, []);
-  return dark;
-}
+// 配色、字體、圓角都接網站本身的 tokens（styles.css），首頁換主題時動畫跟著換
+const LOOK = {
+  "--ss-font": "var(--font-body)",
+  "--ss-well": "transparent",
+  "--ss-surface": "var(--surface)",
+  "--ss-chrome": "var(--surface)",
+  "--ss-canvas": "var(--surface-2)",
+  "--ss-raised": "var(--surface-2)",
+  "--ss-line": "var(--line)",
+  "--ss-text": "var(--muted)",
+  "--ss-text-strong": "var(--text-strong)",
+  "--ss-icon": "var(--muted)",
+  "--ss-success": "var(--ok)",
+  "--ss-success-text": "var(--ok)",
+  "--ss-danger": "var(--bad)",
+  "--ss-danger-text": "var(--bad)",
+  "--ss-radius-sm": "var(--r-ctl)",
+  "--ss-radius-md": "var(--r-ctl)",
+  "--ss-radius-lg": "var(--r-ctl)",
+  "--ss-radius-window": "var(--r-tk)",
+  "--ss-radius-pill": "var(--r-ctl)",
+};
+const MOOD = { idle: "idle", busy: "idle", done: "jump", error: "sad" };
 
 function Scene() {
-  const dark = useDark();
   return (
     <Stage
       width={688}
@@ -75,16 +87,17 @@ function Scene() {
       poster={poster}
       script={script}
       play="once"
-      theme={dark ? "dark" : "light"}
-      accent={dark ? "#7c86ff" : "#2d3bf0"}
-      tokens={{ ...(dark ? {} : { "--ss-well": "#eceefa" }), "--ss-font": '"Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif' }}
+      theme="dark"
+      accent="var(--brand)"
+      tokens={LOOK}
       cursor={{ at: { wide: { x: 600, y: 300 }, compact: { x: 320, y: 350 } } }}
       className="oi"
     >
       {(s) => (
-        <Window url="fairticket.app/e/2" className="oi-win">
+        <div className="oi-win">
           <div className="oi-page">
-            <div className="oi-head">
+            <div className="oi-poster">
+              <img className="oi-poster-img" src="/posters/campus.webp" alt="" />
               <div className="oi-titles">
                 <Text className="oi-title">校園演唱會</Text>
                 <div className="oi-meta">
@@ -122,6 +135,7 @@ function Scene() {
             </div>
 
             <div className="oi-action">
+              <div className="oi-do">
               <Button variant="primary" size="large" data-target="join" data-cursor="pointer" data-phase={s.phase} className="oi-join" icon={ICON[s.phase]}>
                 {LABEL[s.phase]}
               </Button>
@@ -136,6 +150,8 @@ function Scene() {
                   }}
                 />
               </div>
+              </div>
+              <Mascot mood={MOOD[s.phase]} className="oi-mascot" />
             </div>
 
             {/* 活動說明（填充用），在舞台底部被裁掉 */}
@@ -146,7 +162,7 @@ function Scene() {
               <Bar w={210} h={6} tone={2} />
             </div>
           </div>
-        </Window>
+        </div>
       )}
     </Stage>
   );

@@ -4,6 +4,7 @@ import { getConfig, getHealth, relayAction, requestFaucet } from "./api";
 import { actionJson, makeAction, signAction } from "./relay";
 import { PASS_URL } from "./config";
 import { explainError } from "./errors";
+import { explorerTxUrl } from "./explorer";
 
 // Hardhat 公開的測試助記詞：只用在本機鏈（chainId 31337）
 const HARDHAT_MNEMONIC = "test test test test test test test test test test test junk";
@@ -134,7 +135,7 @@ export function AppProvider({ children }) {
     if (ms) toastTimer.current = setTimeout(() => setToast(null), ms);
   }, []);
   /** 區塊瀏覽器的交易連結（本機鏈沒有瀏覽器時回傳 null） */
-  const txLink = useCallback((hash) => (cfg?.explorer && hash ? `${cfg.explorer}/tx/${hash}` : null), [cfg]);
+  const txLink = useCallback((hash) => explorerTxUrl(cfg?.explorer, PASS_URL, hash), [cfg]);
 
   // 體驗錢包第一次使用：自動領測試幣（每個錢包每個分頁只申請一次；餘額夠時服務會略過）
   useEffect(() => {
@@ -147,7 +148,7 @@ export function AppProvider({ children }) {
       /* 無痕模式 */
     }
     requestFaucet(address)
-      .then((r) => r.txHash && notify("success", "已自動領取測試幣，可以開始買票了", 6000, cfg.explorer ? `${cfg.explorer}/tx/${r.txHash}` : null))
+      .then((r) => r.txHash && notify("success", "已自動領取測試幣，可以開始買票了", 6000, explorerTxUrl(cfg.explorer, PASS_URL, r.txHash)))
       .catch(() => {});
   }, [cfg, account, address, notify]);
 

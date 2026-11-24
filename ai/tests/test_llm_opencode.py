@@ -33,7 +33,8 @@ def fake(monkeypatch, tmp_path):
 
     def run(command, **kwargs):
         seen.update(command=command, **kwargs)
-        seen["config"] = json.loads(Path(kwargs["env"]["OPENCODE_CONFIG"]).read_text())
+        # 設定檔含中文提示詞、以 UTF-8 寫入；不指定編碼時 Windows 會用 cp950 讀而失敗
+        seen["config"] = json.loads(Path(kwargs["env"]["OPENCODE_CONFIG"]).read_text(encoding="utf-8"))
         seen["empty_cwd"] = not list(kwargs["cwd"].iterdir())
         if seen.get("failure"):
             raise seen["failure"]

@@ -36,8 +36,10 @@
 | `GET /v1/identity/:address` | — | `{hasMeId, kycVerified, kycLevel}`。不回傳無障礙資格（敏感個資）；沒有資格的人申請無障礙通行證時 `POST /v1/pass` 回 `NOT_ACCESSIBLE` |
 | `POST /v1/pass` | 本人證明 | body `{address, eventId, access?, auth:{until, sig}}` → `{nullifier, expiry, pass}`。先驗本人再計限流（每地址每分鐘 5 次） |
 | `POST /v1/rpc` | — | 轉發 JSON-RPC（單筆或 ≤ 50 筆批次）。只放行 `net_version`、`web3_clientVersion`、`eth_*`（排除節點代簽與 `eth_accounts`）。讀取重試 3 次，`eth_sendRawTransaction` 不重試。依來源 IP 限流：固定 60 秒視窗、批次裡每筆算 1 次、上限 `RPC_RATE_PER_MIN`（預設 600，`0` 不限），超過時整個請求回 `429 RATE_LIMITED`、一筆都不轉發。實測一個人開首頁＋活動頁＋我的票券共 154 筆（2026-11-12） |
+| `GET /v1/explorer/tx/:hash` | — | 轉址（302）到 ME 區塊瀏覽器的交易頁。瀏覽器只認外層（ME Hub）交易編號，不能用 `0x` 交易編號查；服務由交易收據找到區塊、對區塊裡每筆交易原始位元組做 SHA-256 得到外層編號（多筆時比對 `ethereum_tx` 事件的 `ethereumTxHash`），對不上時轉到區塊頁。結果快取。沒有瀏覽器（本機鏈）回 `404 NO_EXPLORER`，還沒上鏈回 `404 TX_NOT_FOUND`。注意：合約拒絕的交易在瀏覽器上外層仍是「Status: Success」，拒絕紀錄在 Log 的 `ethereumTxFailed`（2026-11-24 實測，`src/explorer.js`） |
 | `GET /v1/events`、`GET /v1/events/:id` | — | 鏈下活動資訊 |
-| `PUT /v1/events/:id` | 主辦方簽章 | body `{meta}`；欄位長度：標題 80、介紹 2000、地點 120、主辦名稱 60、海報網址 500（須 https）、購票須知 2000；票區 ≤ 16（名稱 ≤ 20、顏色 `#RRGGBB`、`obstructed` 時附 ≤ 80 字說明） |
+| `PUT /v1/events/:id` | 主辦方簽章 | body `{meta}`；欄位長度：標題 80、介紹 2000、地點 120、主辦名稱 60、海報網址與座位圖網址各 500（https、本服務的 `/v1/images/…`，或網站內建示範座位圖 `/seatmaps/<名稱>.svg|png|webp`）、購票須知 2000；票區 ≤ 254（名稱 ≤ 20、顏色 `#RRGGBB`、`obstructed` 時附 ≤ 80 字說明；`tier` ≤ 20 字＝「粉絲挑區」時所屬的價位；`areas` ＝「系統配區」時依序配到的小區 `[{name ≤ 20, seats 整數 ≥ 1}]`，一個票區最多 300 個、整場最多 2000 個，張數加總由前端建立時對齊鏈上張數）；分段介紹 `sections` ≤ 6 段（標題 ≤ 20、純文字 ≤ 3000、圖片網址 ≤ 4 張）；分類 `category` 為 `concert`／`theatre`／`exhibition`／`sports`／`talk`／`other` 或空字串；活動相簿 `gallery` ≤ 12 個圖片網址（規則同海報） |
+| `POST /v1/events/:id/images` | 主辦方簽章 | 請求內容是圖片本身（`image/jpeg`、`png`、`webp`，≤ 5MB）；簽章訊息 `FairTicket 上傳圖片\n活動:\n時間:\n檔案:<keccak256>`。以檔頭判斷格式，與 `content-type` 不符回 `400 IMAGE_INVALID`；每位主辦方 10 分鐘 40 張。有 Supabase 時存進公開的 `event-images` bucket，回傳 https 網址；記憶體模式存在服務裡，由 `GET /v1/images/:name` 提供（重啟消失） |
 | `POST /v1/relay` | EIP-712 | body `{action, sig}`；`kind` 1–8；期限須在鏈上時間之後 1 小時內；每簽章者每分鐘 10 次；先 `staticCall`。平台錢包低於保留額度時回 `503 RELAY_DISABLED`（前端自動改由自己送出） |
 | `POST /v1/appeals/:eventId/:tokenId` | 本人簽章 | 鏈上須有此票、錢包相符的 `TicketRevoked`（掃完所有區段，取本人最後一次）；申訴以 `(部署, 活動, 票號, 錢包)` 為單位；≤ 500 字；主辦方回覆前可修改 |
 | `POST /v1/appeals/mine` | 本人簽章 | 自己的申訴與回覆 |
@@ -61,7 +63,8 @@
 
 ### 2.3 背景工作
 
-- **keeper**（`keeper.js`）：每 3 秒，對每個分批搶購活動 `staticCall settleBatch`，會成功才送，每場每輪最多 5 步、每步 40 筆訂單。
+- **keeper**（`keeper.js`）：每 3 秒，對每個分批搶購活動 `staticCall settleBatch`，會成功才送，每場每輪最多 5 步、每步 40 筆訂單。每 10 輪（約 30 秒）檢查所有 `Drawn` 且未開始的活動：某票區池中有票（或抽選有未售出席次）而且 `queueHead < queueLength`，就呼叫 `matchPool(id, zone, 100)`（自動配對只看 20 位，前面有一長串已退出的人時票會卡在池中）。
+- **錯誤處理**：`createApp` 把所有 async 路由的錯誤轉給最後的錯誤處理（Express 4 接不住，會讓服務結束）；請求格式錯誤回 400，其餘回 502 `CHAIN_UNAVAILABLE`。
 - **relayer**（`relay.js`）：與 keeper 共用同一個 `NonceManager`。
 - 本機鏈每 5 秒出一塊，讓鏈上時間跟上真實時間。
 
@@ -109,7 +112,7 @@
 | 群組風險 | 人數分數 ×（六個行為訊號中最明顯的三個平均） |
 | 合成 | `max(0.4 × 孤立森林 + 0.4 × 群組 + 0.2 × 規則, 群組)` × 100；≥ 80 高、50–79 中 |
 | **硬性規則** | 高風險只給所屬群組 ≥ 3 人（`MIN_HIGH_CLUSTER`）的帳號；個人最高 79 |
-| 說明 | 只送特徵數值給 LLM，不送地址與匿名代號；≤ 60 字；任何失敗退回模板 |
+| 說明 | 只送特徵數值給 LLM，不送地址與匿名代號；≤ 50 字（`MAX_LEN`）：模板放不下的特徵整句省略，LLM 回傳超過 50 字的那一則改用模板，都不截斷句子；超過 2 分鐘的時間以分鐘顯示；任何失敗退回模板 |
 
 改模型後必跑：`python -m fairticket_ai.redteam` 與 `tests/test_redteam.py`（任何手法都不能讓正常人被標高風險）。
 
@@ -124,7 +127,7 @@
 
 ## 4. 資料庫（Supabase）
 
-所有資料表開啟 RLS；只有 `events_meta` 有公開讀取 policy，其餘只有 secret key 能存取。
+所有資料表開啟 RLS；只有 `events_meta` 有公開讀取 policy，其餘只有 secret key 能存取。第七版（2026-11-23）加了 `events_meta.seatmap_url`、`events_meta.sections`（jsonb）與公開讀取的 Storage bucket `event-images`；只有身分驗證服務（secret key）能上傳。資料庫還沒跑第七版時，服務照常運作，只是不存座位圖與分段介紹（啟動時提醒一次）。第八版（2026-11-24）放寬 `seatmap_url` 檢查，接受網站內建的 `/seatmaps/…` 示範座位圖；還沒跑第八版時，種子活動改存空的座位圖（活動頁畫自動示意圖）並提醒。第九版（2026-11-24）加了 `events_meta.category`（固定清單）與 `events_meta.gallery`（jsonb 陣列，≤ 12 張）；還沒跑第九版時，服務不存分類與相簿（啟動時提醒一次）。
 
 | 資料表 | 主鍵 | 寫入者 | 依部署區分 |
 | --- | --- | --- | --- |

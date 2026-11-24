@@ -3,11 +3,17 @@
 //   分批搶購：設定票區（名稱、價格、張數）、批次長度、開賣與停售時間；不需要種子
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus, Trash2 } from "lucide-react";
 import { hexlify, keccak256, parseEther, ZeroHash } from "ethers";
 import { useApp } from "../lib/app";
 import { putEventMeta } from "../lib/api";
 import { NeedAccount } from "../components/ui";
+import { GalleryEditor, ImagePicker, SectionsEditor, badImageUrl, resolveMedia, usePreview } from "../components/MediaFields";
+import { CATEGORIES } from "../lib/categories";
+import { SeatMap } from "../components/SeatMap";
+import ColorDetect from "../components/ColorDetect";
+import TierEditor, { newTier } from "../components/TierEditor";
+import { checkTiers, tiersToZones } from "../lib/tiers";
+import Ticket from "../components/Ticket";
 
 const toInput = (unix) => {
   const d = new Date(unix * 1000);
@@ -16,14 +22,17 @@ const toInput = (unix) => {
 };
 const fromInput = (s) => Math.floor(new Date(s).getTime() / 1000);
 
-const ZONE_COLORS = ["#ff3d8b", "#2d3bf0", "#f5c400", "#0f8a5f", "#7c3aed", "#ea580c"];
+/** 票區上限（與合約一致）：分批搶購粉絲自己挑區，最多 254 區；抽選選價位，最多 16 個 */
+export const maxZones = (isBatch) => (isBatch ? 254 : 16);
 const BATCH_OPTIONS = [5, 10, 15, 30, 60];
 const TIME_KEYS = ["regStart", "regEnd", "revealDeadline", "startTime", "saleStart", "saleEnd", "batchStartTime"];
 
-/** 票區的鏈下顯示資訊（名稱、顏色、視線受限揭露） */
+/** 票區的鏈下顯示資訊（名稱、顏色、視線受限揭露、所屬價位、系統配區的小區） */
 export function zoneMeta(z) {
   const out = { name: z.name.trim(), color: z.color };
   if (z.obstructed) Object.assign(out, { obstructed: true, note: (z.note || "").trim() });
+  if (z.tier) out.tier = z.tier;
+  if (z.areas?.length) out.areas = z.areas.map((a) => ({ name: a.name, seats: Number(a.seats) }));
   return out;
 }
 
@@ -38,7 +47,7 @@ export function downloadJson(name, obj) {
 
 export default function OrgCreate() {
   return (
-    <div className="page">
+    <div className="page create">
       <h1>建立活動</h1>
       <NeedAccount text="請先在右上角選擇主辦方帳號">
         <Form />
@@ -57,15 +66,20 @@ function Form() {
     saleStart: toInput(t + 600), saleEnd: toInput(t + 3 * 86400), batchStartTime: toInput(t + 8 * 86400),
   });
   const [mode, setMode] = useState("lottery");
+  // 海報、座位圖、分段介紹：活動上鏈後才上傳（上傳要驗證主辦方就是這場活動的建立者）
+  const [media, setMedia] = useState({ poster: "", seatmap: "", sections: [{ title: "演出陣容", text: "", images: [] }, { title: "交通資訊", text: "", images: [] }], gallery: [] });
+  const setMediaVal = (k) => (v) => setMedia((m) => ({ ...m, [k]: v }));
   const [f, setF] = useState({
-    title: "", description: "", venue: "", organizer_name: "", notice: "",
+    title: "", description: "", venue: "", organizer_name: "", notice: "", category: "",
     price: "0.005", supply: "100", maxPerPerson: "1", royalty: "5", transferLimit: "1", onePerHolder: true, batchSecs: "10",
     ...timeDefaults(now),
   });
-  const [zones, setZones] = useState([
-    { name: "搖滾區", price: "0.005", supply: "50", color: ZONE_COLORS[0] },
-    { name: "一般區", price: "0.003", supply: "200", color: ZONE_COLORS[1] },
+  // 以價位為單位設定；送出時攤平成合約的票區（系統配區 1 個、粉絲挑區每區 1 個）
+  const [tiers, setTiers] = useState([
+    newTier(0, { name: "搖滾區", price: "0.005", seats: "50" }),
+    newTier(1, { name: "一般區", price: "0.003", seats: "200" }),
   ]);
+  const zones = useMemo(() => tiersToZones(tiers), [tiers]);
   const [timesTouched, setTimesTouched] = useState(false);
   // 第一次畫面出現時可能還沒取得鏈上時間（本機鏈已快轉），取得後重算預設日期
   useEffect(() => {
@@ -81,8 +95,6 @@ function Form() {
     const v = e.target.type === "checkbox" ? e.target.checked : e.target.value;
     setF((s) => ({ ...s, [k]: v }));
   };
-  const setZoneVal = (i, k, v) => setZones((zs) => zs.map((z, j) => (j === i ? { ...z, [k]: v } : z)));
-  const setZone = (i, k) => (e) => setZoneVal(i, k, e.target.value);
   const isBatch = mode === "batch";
 
   function download() {
@@ -96,6 +108,9 @@ function Form() {
   async function submit(e) {
     e.preventDefault();
     if (!f.title.trim()) return notify("error", "請填寫活動名稱");
+    if (badImageUrl(media.poster) || badImageUrl(media.seatmap)) return notify("error", "圖片網址必須是 https:// 開頭");
+    const tierErr = checkTiers(tiers, maxZones(isBatch));
+    if (tierErr) return notify("error", tierErr, 8000);
     let p, chainZones;
     try {
       const common = {
@@ -122,9 +137,6 @@ function Form() {
     }
     if (!(p.royaltyBps >= 0 && p.royaltyBps <= 1000)) return notify("error", "轉讓抽成請填 0–10%");
     if (isBatch && !(p.batchSecs >= 1 && p.batchSecs <= 3600)) return notify("error", "每批間隔請填 1–3600 秒");
-    if (chainZones.some((z) => !(z.supply > 0))) return notify("error", "每個票區的張數都要大於 0");
-    if (zones.some((z) => !z.name.trim())) return notify("error", "請填寫每個票區的名稱");
-    if (zones.some((z) => z.obstructed && !(z.note || "").trim())) return notify("error", "視線受限的票區請說明哪裡被擋");
     if (p.regEnd <= p.regStart) return notify("error", isBatch ? "停售時間必須晚於開賣時間" : "登記截止必須晚於登記開始");
     if (!isBatch && p.revealDeadline <= p.regEnd) return notify("error", "開獎期限必須晚於登記截止");
     if (!isBatch && p.startTime < p.revealDeadline) return notify("error", "活動開始不能早於開獎期限");
@@ -138,8 +150,9 @@ function Form() {
       .find((l) => l?.name === "EventCreated");
     const eventId = Number(created.args.eventId);
     try {
+      const uploaded = await resolveMedia(signer, eventId, media);
       await putEventMeta(signer, eventId, {
-        title: f.title, description: f.description, venue: f.venue, organizer_name: f.organizer_name, poster_url: "", notice: f.notice,
+        title: f.title, description: f.description, venue: f.venue, organizer_name: f.organizer_name, notice: f.notice, category: f.category, ...uploaded,
         zones: zones.map(zoneMeta),
       });
     } catch (err) {
@@ -150,8 +163,17 @@ function Form() {
   }
 
   return (
+    <div className="create-cols">
+    {/* 側邊步驟：桌機固定在左邊，點了跳到該段 */}
+    <ol className="steps" aria-label="建立步驟">
+      <li><a href="#s-mode">售票方式</a></li>
+      <li><a href="#s-info">活動資訊</a></li>
+      <li><a href="#s-zones">票區與時間</a></li>
+      <li><a href="#s-rules">購買與轉讓規則</a></li>
+      {!isBatch && <li><a href="#s-seed">抽選種子</a></li>}
+    </ol>
     <form onSubmit={submit}>
-      <div className="card">
+      <div className="card" id="s-mode">
         <h2>售票方式</h2>
         <div className="mode-cards" role="radiogroup" aria-label="售票方式">
           <button type="button" role="radio" aria-checked={!isBatch} className={`mode-card${!isBatch ? " on" : ""}`} onClick={() => setMode("lottery")}>
@@ -165,51 +187,41 @@ function Form() {
         </div>
       </div>
 
-      <div className="card">
+      <div className="card" id="s-info">
         <h2>活動資訊</h2>
-        <div className="field"><label>活動名稱</label><input value={f.title} onChange={set("title")} maxLength={80} required /></div>
+        <div className="grid2 grid-title">
+          <div className="field"><label>活動名稱</label><input value={f.title} onChange={set("title")} maxLength={80} required /></div>
+          <div className="field"><label htmlFor="ev-category">分類</label>
+            <select id="ev-category" value={f.category} onChange={set("category")} required>
+              <option value="">請選擇</option>
+              {CATEGORIES.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
+            </select>
+          </div>
+        </div>
         <div className="field"><label>介紹</label><textarea value={f.description} onChange={set("description")} maxLength={2000} /></div>
         <div className="grid2">
           <div className="field"><label>地點</label><input value={f.venue} onChange={set("venue")} maxLength={120} /></div>
           <div className="field"><label>主辦單位</label><input value={f.organizer_name} onChange={set("organizer_name")} maxLength={60} /></div>
         </div>
+        <div className="grid2">
+          <ImagePicker label="海報（選填）" value={media.poster} onChange={setMediaVal("poster")} notify={notify} hint="首頁卡片、票券主圖、活動頁橫幅都會用這張。建議橫式 16:9。" />
+          <ImagePicker label="座位圖（選填）" value={media.seatmap} onChange={setMediaVal("seatmap")} notify={notify} hint="場地的實際座位配置，活動頁會放在「請選擇區域」清單旁邊。沒有的話，會依票價自動畫示意圖。" />
+        </div>
+        <GalleryEditor value={media.gallery} onChange={setMediaVal("gallery")} notify={notify} />
+        <SectionsEditor value={media.sections} onChange={setMediaVal("sections")} notify={notify} />
         <div className="field"><label>購票須知（選填）</label><textarea value={f.notice} onChange={set("notice")} maxLength={2000} placeholder="例如：入場需出示學生證；未滿 12 歲需家長陪同。" /></div>
+        <p className="hint">圖片會在活動建立後上傳，每張需要一次錢包簽章。</p>
       </div>
 
-      <div className="card">
+      <div className="card" id="s-zones">
         <h2>票區與價格（寫入合約）</h2>
-          <div className="zone-editor">
-            {zones.map((z, i) => (
-              <div className="zone-edit" key={i}>
-                <div className="zone-edit-row">
-                  <input type="color" aria-label="票區顏色" value={z.color} onChange={setZone(i, "color")} />
-                  <input aria-label="票區名稱" value={z.name} onChange={setZone(i, "name")} maxLength={20} placeholder="票區名稱" />
-                  <input aria-label="票價（MEC）" inputMode="decimal" value={z.price} onChange={setZone(i, "price")} placeholder="票價" />
-                  <input aria-label="張數" type="number" min="1" value={z.supply} onChange={setZone(i, "supply")} placeholder="張數" />
-                  <button type="button" className="btn small ghost" aria-label="刪除票區" disabled={zones.length <= 1} onClick={() => setZones((zs) => zs.filter((_, j) => j !== i))}><Trash2 size={16} /></button>
-                </div>
-                <label className="check zone-obs">
-                  <input type="checkbox" checked={!!z.obstructed} onChange={(e) => setZoneVal(i, "obstructed", e.target.checked)} />
-                  <span>視線部分受限</span>
-                </label>
-                {z.obstructed && (
-                  <input className="zone-obs-note" aria-label={`票區 ${i + 1} 視線受限說明`} value={z.note || ""} onChange={(e) => setZoneVal(i, "note", e.target.value)} maxLength={80} placeholder="說明哪裡被擋，例如：後排被音控台遮擋，看不到舞台右側" />
-                )}
-                {isBatch && (
-                  <label className="check zone-obs">
-                    <input type="checkbox" checked={!!z.accessible} onChange={(e) => setZoneVal(i, "accessible", e.target.checked)} />
-                    <span>無障礙席（需無障礙資格，每人本人＋1 位陪同，不能轉讓）</span>
-                  </label>
-                )}
-              </div>
-            ))}
-            <div className="zone-edit-head small muted"><span /><span>名稱</span><span>票價（MEC）</span><span>張數</span><span /></div>
-          </div>
-          {zones.length < 16 && (
-            <button type="button" className="btn small ghost" onClick={() => setZones((zs) => [...zs, { name: "", price: "0.005", supply: "100", color: ZONE_COLORS[zs.length % ZONE_COLORS.length] }])}>
-              <Plus size={16} /> 新增票區
-            </button>
+          <p className="hint">以價位設定：每個價位可以有很多小區（輸入範圍就好），選「系統配區」時粉絲只選價位、系統依序配到各區；選「粉絲挑區」時每一區分開賣。分批搶購最多 254 個合約票區、抽選最多 16 個。</p>
+          {media.seatmap ? (
+            <ColorDetect image={media.seatmap} count={tiers.length} notify={notify} onApply={setTiers} />
+          ) : (
+            <p className="hint">上傳座位圖後，可以依圖上的顏色自動建立價位。</p>
           )}
+          <TierEditor tiers={tiers} onChange={setTiers} isBatch={isBatch} max={maxZones(isBatch)} />
           {!isBatch && (
             <p className="hint">{zones.length > 1 ? "多個票區：粉絲登記時填第一、第二志願，開獎時依抽選順序配位（第一志願滿了改配第二志願），配到較便宜的票區會退差額。" : "只有一個票區：粉絲直接登記抽選。"}</p>
           )}
@@ -252,7 +264,7 @@ function Form() {
           )}
         </div>
 
-      <div className="card">
+      <div className="card" id="s-rules">
         <h2>購買與轉讓規則（寫入合約）</h2>
         <div className="grid2">
           <div className="field"><label>每人限購（張）</label><input type="number" min="1" max="10" value={f.maxPerPerson} onChange={set("maxPerPerson")} />
@@ -276,7 +288,7 @@ function Form() {
       </div>
 
       {!isBatch && (
-        <div className="card">
+        <div className="card" id="s-seed">
           <h2>抽選種子</h2>
           <p className="small">瀏覽器已產生一組隨機種子，建立活動時只會把它的承諾值寫上鏈。截止後由你上傳種子開獎，任何人都能驗證你沒有事後更換。</p>
           <p className="small muted">承諾值：<code>{commit}</code></p>
@@ -289,5 +301,39 @@ function Form() {
       )}
       <button className="btn block" disabled={(!isBatch && (!downloaded || !saved)) || busy}>{isBatch ? "建立活動" : "③ 建立活動"}</button>
     </form>
+    <CreatePreview f={f} zones={zones} tiers={tiers} poster={media.poster} seatmap={media.seatmap} isBatch={isBatch} />
+    </div>
+  );
+}
+
+/** 即時預覽：主辦方一邊填，右邊就是粉絲會看到的票券 */
+function CreatePreview({ f, zones, tiers, poster, seatmap, isBatch }) {
+  const posterUrl = usePreview(poster);
+  const mapUrl = usePreview(seatmap);
+  const mapZones = zones.map((z, i) => {
+    let price = 0n;
+    try { price = parseEther(z.price || "0"); } catch { /* 還沒填好的票價先當 0 */ }
+    return { index: i, name: z.name.trim() || `票區 ${i + 1}`, color: z.color, price, accessible: !!z.accessible };
+  });
+  const start = fromInput(isBatch ? f.batchStartTime : f.startTime);
+  const z = zones[0] || {};
+  return (
+    <aside className="create-preview" aria-label="粉絲看到的票券預覽">
+      <p className="create-preview-k">粉絲會看到的票券</p>
+      <Ticket title={f.title.trim() || "活動名稱"} start={Number.isFinite(start) ? start : undefined} venue={f.venue.trim() || "地點"}
+        zone={z.name || "票區"} color={z.color} seat={isBatch ? "電腦配位" : "抽選"} holder="粉絲的名字" poster={posterUrl} compact
+        ribbon={zones.length > 1 ? "VIP" : null} />
+      <dl className="create-preview-facts">
+        <div><dt>售票方式</dt><dd>{isBatch ? `分批搶購，每 ${f.batchSecs || "?"} 秒一批` : "實名登記抽選"}</dd></div>
+        <div><dt>價位</dt><dd>{tiers.map((x) => x.name || "未命名").join("、")}</dd></div>
+        <div><dt>每人限購</dt><dd>{f.maxPerPerson} 張</dd></div>
+      </dl>
+      {(mapUrl || zones.length > 1) && (
+        <>
+          <p className="create-preview-k">粉絲會看到的座位圖</p>
+          <SeatMap image={mapUrl} zones={mapZones} />
+        </>
+      )}
+    </aside>
   );
 }
