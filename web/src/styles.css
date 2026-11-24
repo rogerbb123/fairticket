@@ -42,6 +42,7 @@
   --g-stage: linear-gradient(118deg, var(--st-0) 0%, var(--st-1) 36%, var(--st-2) 64%, var(--st-3) 86%, var(--st-4) 100%);
   --g-btn: linear-gradient(100deg, #ff7a2f 0%, #ffa458 100%);
   --g-btn-hover: linear-gradient(100deg, #ff9047 0%, #ffbd7d 100%);
+  --g-band: linear-gradient(118deg, var(--st-0) 0%, var(--st-1) 50%, var(--st-2) 100%);
   --g-ticket: linear-gradient(118deg, #ffe7cf 0%, #ffd0a3 48%, #ffad6c 100%);
   --g-ticket-stub: linear-gradient(170deg, #fff1e3 0%, #ffe0c2 100%);
   --g-glow: radial-gradient(60% 70% at 70% 20%, rgb(255 138 61 / 0.38) 0%, transparent 70%);
@@ -553,15 +554,17 @@ textarea { min-height: 90px; resize: vertical; }
 .hero-demo .oi .ss-stage { border-radius: 0; }
 .oi-replay { border-radius: var(--r-ctl) !important; }
 
-/* 活動列表：舞台燈漸層只鋪在標題帶，列表在暗底上（右端是淺杏色，所以右側文字用深色） */
-.events-band { padding-block: 0 48px; }
+/* 活動列表：舞台燈漸層只鋪在標題帶（和列表同寬，停在亮橘），列表在暗底上 */
+.events-band { padding-block: 72px 48px; }
 .events-band::before { content: none; }
-.events-top { background: var(--g-stage); padding: 56px 0 10px; margin-bottom: 28px; }
+.events-top { background: var(--g-band); padding: 32px 36px 10px; margin-bottom: 28px; }
+.events-top .section-head { margin-bottom: 12px; }
+.events-top .cat-links { margin: 0; }
 .events-top .section-head h2 { color: var(--text-strong); }
 .events-top .section-more { color: var(--ink-on-light); }
 .events-top .cat-chip { color: var(--text-strong); }
 .events-top .cat-chip:hover { border-bottom-color: var(--text-strong); }
-.events-page .events-head { padding: 28px; background: var(--g-stage); }
+.events-page .events-head { padding: 28px; background: var(--g-band); }
 .events-page .events-head h1 { color: var(--text-strong); }
 .events-page .events-head .section-count { color: var(--ink-on-light); }
 .events-band .section-head h2 { font-size: clamp(2rem, 4vw, 3rem); }
@@ -602,6 +605,7 @@ textarea { min-height: 90px; resize: vertical; }
   .er-facts { display: flex; flex-wrap: wrap; align-items: baseline; justify-items: start; gap: 2px 12px; text-align: left; }
 }
 @media (max-width: 640px) {
+  .events-top { padding: 24px 20px 6px; }
   .event-row { grid-template-columns: 104px minmax(0, 1fr); grid-template-areas: "thumb date" "thumb main" "facts facts"; gap: 4px 14px; padding: 16px 0; }
   .er-date { display: flex; align-items: baseline; gap: 8px; }
   .er-d { font-size: 1.35rem; }
@@ -1296,6 +1300,7 @@ a.badge.cat:hover { text-decoration: none; border-color: var(--brand); }
 .cat-links, .cat-chips { display: flex; flex-wrap: wrap; }
 .cat-links { margin: -6px 0 24px; }
 .cat-links, .cat-chips { gap: 4px 22px; }
+.cat-chip { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 0.95rem; cursor: pointer; }
 .cat-chip, .cat-chip[aria-pressed="true"], .cat-chip:disabled {
   min-height: 40px; padding: 6px 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0;
   background: none; color: var(--muted); font-weight: 700;
@@ -1304,7 +1309,7 @@ a.badge.cat:hover { text-decoration: none; border-color: var(--brand); }
 .cat-chip[aria-pressed="true"] { color: var(--text-strong); border-bottom-color: var(--brand); }
 .cat-chip:disabled { color: var(--line-strong); cursor: not-allowed; }
 .cat-chip:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
-.cat-n { font-size: 0.95rem; opacity: 1; color: inherit; }
+.cat-n { font-family: var(--font-num); font-stretch: 62%; font-weight: 800; font-size: 1.05rem; color: inherit; }
 .events-filters .segmented { border: 0; gap: 4px 18px; }
 .events-filters .segmented button { padding: 6px 0; border-bottom: 2px solid transparent; }
 .events-filters .segmented button.on { background: none; color: var(--text-strong); border-bottom-color: var(--brand); }

@@ -88,8 +88,8 @@ export default function Home() {
       </section>
 
       <section className="events-band">
-        <div className="events-top">
-          <div className="wrap">
+        <div className="wrap">
+          <div className="events-top">
             <div className="section-head" id="events">
               <h2>活動</h2>
               {data?.length > 0 && <Link to="/events" className="section-more">看全部 {data.length} 場</Link>}
@@ -98,8 +98,6 @@ export default function Home() {
               {CATEGORIES.map((c) => <Link key={c.key} to={`/events?cat=${c.key}`} className="cat-chip">{c.label}</Link>)}
             </nav>
           </div>
-        </div>
-        <div className="wrap">
           <ErrorBox error={error} />
           {loading && !data && <Loading />}
           {data?.length === 0 && <div className="notice">目前沒有活動。</div>}
