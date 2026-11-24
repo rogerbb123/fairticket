@@ -180,10 +180,14 @@ def sample_posts(event_id: int, n: int = 10, risk_rows: list[dict] | None = None
     risky = [int(t[0]) for t in rows if ("0x" + bytes(t[3]).hex()).lower() in high][: n // 2]
     rest = [t for t in mine if t not in risky]
     step = max(1, len(rest) // max(1, n - len(risky)))
+    # 高風險與一般交錯排列。不能用 zip：任一邊是空的（例如票全在高風險持有人手上）就一張都挑不到
+    # （2026-11-25 測試網紅隊演練活動只有 2 張票、持有人都是人頭，範例貼文變成 0 則）
+    spread = rest[::step]
     picks = []
-    for a, b in zip(risky + [None] * n, rest[::step]):  # 高風險與一般交錯排列
-        picks += [x for x in (a, b) if x is not None]
-    picks = picks[:n]
+    for i in range(max(len(risky), len(spread))):
+        picks += [x[i] for x in (risky, spread) if i < len(x)]
+    # 票比貼文少時，同一張票換不同寫法，湊滿 n 則（寫法輪流套用）
+    picks = (picks * (n // len(picks) + 1))[:n]
     posts = []
     for i, tid in enumerate(picks):
         tpl = _TEMPLATES[i % len(_TEMPLATES)]
