@@ -4,6 +4,7 @@ const cors = require("cors");
 const { Wallet, Contract, isAddress, getAddress, ZeroAddress, verifyMessage, keccak256, toUtf8Bytes, parseEther } = require("ethers");
 const { saltToBytes32, computeNullifier, signPass, signAccessPass, passAuthMessage, PASS_AUTH_MAX_SEC } = require("./signing");
 const { parseAction, recoverSigner, MAX_DEADLINE_SEC } = require("./relay");
+const { findCosmosTx, explorerTxUrl, explorerBlockUrl } = require("./explorer");
 
 const PASS_TTL_SEC = 600; // ID-4：10 分鐘
 const RATE_LIMIT = { windowMs: 60_000, max: 5 }; // 同一地址 1 分鐘內最多 5 次
@@ -29,6 +30,8 @@ const ERR = {
   NOT_FOUND: [404, "找不到"],
   METHOD_NOT_ALLOWED: [403, "不允許的操作"],
   CHAIN_UNAVAILABLE: [502, "網路忙碌，請稍後再試"],
+  TX_NOT_FOUND: [404, "找不到這筆交易，可能還沒上鏈，請稍後再試"],
+  NO_EXPLORER: [404, "這個網路沒有區塊瀏覽器"],
 };
 
 function fail(res, code, detail) {
@@ -49,7 +52,7 @@ const wallNow = () => Math.floor(Date.now() / 1000);
  * 測試網的區塊時間可能與伺服器有落差，本機鏈更會被快轉。
  * wallNow：主辦方簽章的時效以真實時間檢查（瀏覽器用 Date.now() 簽章）。
  */
-function createApp({ cfg, identity, store, chain, chainNow, relayer = null, sponsor = null, now = wallNow, log = console }) {
+function createApp({ cfg, identity, store, chain, chainNow, relayer = null, sponsor = null, now = wallNow, log = console, fetchImpl = fetch }) {
   chainNow = chainNow || (async () => Number((await chain.latestBlock()).timestamp));
   const app = express();
   if (cfg.trustProxy) app.set("trust proxy", cfg.trustProxy);
@@ -147,6 +150,27 @@ function createApp({ cfg, identity, store, chain, chainNow, relayer = null, spon
       res.json({ ...platform, ok: true, chainId, latestBlock: block.number, chainTime: block.timestamp, contract: cfg.contractAddress, identityMode: identity.mode, store: store.kind });
     } catch {
       res.status(502).json({ ok: false, error: { code: "CHAIN_UNAVAILABLE", message: ERR.CHAIN_UNAVAILABLE[1] } });
+    }
+  });
+
+  // ── GET /v1/explorer/tx/:hash ── 轉址到 ME 區塊瀏覽器的交易頁（瀏覽器只認外層交易編號，見 explorer.js）
+  const explorerCache = new Map(); // 0x 編號 → 瀏覽器網址（已上鏈的交易不會變）
+  app.get("/v1/explorer/tx/:hash", async (req, res) => {
+    const hash = String(req.params.hash || "");
+    if (!/^0x[0-9a-fA-F]{64}$/.test(hash)) return fail(res, "BAD_REQUEST");
+    if (!cfg.explorerUrl || !chain.provider) return fail(res, "NO_EXPLORER");
+    const key = hash.toLowerCase();
+    if (explorerCache.has(key)) return res.redirect(302, explorerCache.get(key));
+    try {
+      const found = await findCosmosTx({ provider: chain.provider, restUrl: cfg.meHubRestUrl, fetchImpl }, hash);
+      if (!found) return fail(res, "TX_NOT_FOUND");
+      const url = found.hash ? explorerTxUrl(cfg.explorerUrl, found.hash) : explorerBlockUrl(cfg.explorerUrl, found.height);
+      if (explorerCache.size > 2000) explorerCache.clear();
+      explorerCache.set(key, url);
+      return res.redirect(302, url);
+    } catch (e) {
+      log.warn?.(`瀏覽器連結查詢失敗：${short(hash)}（${e.message}）`);
+      return fail(res, "CHAIN_UNAVAILABLE");
     }
   });
 

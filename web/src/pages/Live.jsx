@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useApp } from "../lib/app";
 import { getAiHealth, getHealth } from "../lib/api";
 import { short } from "../lib/chain";
+import { explorerAddressUrl } from "../lib/explorer";
 import { MoneyFlow } from "../components/Motion";
 import { CountUp } from "../lib/motion";
 
@@ -118,7 +119,7 @@ export default function Live() {
   }, [provider, contract, cfg, paused]);
 
   const p = health.pass, ai = health.ai;
-  const contractLink = cfg?.explorer ? `${cfg.explorer}/address/${cfg.contract}` : null;
+  const contractLink = explorerAddressUrl(cfg?.explorer, cfg?.contract, { contract: true });
   return (
     <div className="page wide">
       <h1>幕後直播</h1>
@@ -166,7 +167,7 @@ export default function Live() {
             <li key={name} className="row between">
               <span>{name}</span>
               {!addr ? <span className="muted">未部署</span>
-                : cfg?.explorer ? <a href={`${cfg.explorer}/address/${addr}`} target="_blank" rel="noreferrer"><code>{addr}</code></a>
+                : cfg?.explorer ? <a href={explorerAddressUrl(cfg.explorer, addr, { contract: true })} target="_blank" rel="noreferrer"><code>{addr}</code></a>
                 : <code>{addr}</code>}
             </li>
           ))}

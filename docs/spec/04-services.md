@@ -36,6 +36,7 @@
 | `GET /v1/identity/:address` | — | `{hasMeId, kycVerified, kycLevel}`。不回傳無障礙資格（敏感個資）；沒有資格的人申請無障礙通行證時 `POST /v1/pass` 回 `NOT_ACCESSIBLE` |
 | `POST /v1/pass` | 本人證明 | body `{address, eventId, access?, auth:{until, sig}}` → `{nullifier, expiry, pass}`。先驗本人再計限流（每地址每分鐘 5 次） |
 | `POST /v1/rpc` | — | 轉發 JSON-RPC（單筆或 ≤ 50 筆批次）。只放行 `net_version`、`web3_clientVersion`、`eth_*`（排除節點代簽與 `eth_accounts`）。讀取重試 3 次，`eth_sendRawTransaction` 不重試。依來源 IP 限流：固定 60 秒視窗、批次裡每筆算 1 次、上限 `RPC_RATE_PER_MIN`（預設 600，`0` 不限），超過時整個請求回 `429 RATE_LIMITED`、一筆都不轉發。實測一個人開首頁＋活動頁＋我的票券共 154 筆（2026-11-12） |
+| `GET /v1/explorer/tx/:hash` | — | 轉址（302）到 ME 區塊瀏覽器的交易頁。瀏覽器只認外層（ME Hub）交易編號，不能用 `0x` 交易編號查；服務由交易收據找到區塊、對區塊裡每筆交易原始位元組做 SHA-256 得到外層編號（多筆時比對 `ethereum_tx` 事件的 `ethereumTxHash`），對不上時轉到區塊頁。結果快取。沒有瀏覽器（本機鏈）回 `404 NO_EXPLORER`，還沒上鏈回 `404 TX_NOT_FOUND`。注意：合約拒絕的交易在瀏覽器上外層仍是「Status: Success」，拒絕紀錄在 Log 的 `ethereumTxFailed`（2026-11-24 實測，`src/explorer.js`） |
 | `GET /v1/events`、`GET /v1/events/:id` | — | 鏈下活動資訊 |
 | `PUT /v1/events/:id` | 主辦方簽章 | body `{meta}`；欄位長度：標題 80、介紹 2000、地點 120、主辦名稱 60、海報網址與座位圖網址各 500（https、本服務的 `/v1/images/…`，或網站內建示範座位圖 `/seatmaps/<名稱>.svg|png|webp`）、購票須知 2000；票區 ≤ 254（名稱 ≤ 20、顏色 `#RRGGBB`、`obstructed` 時附 ≤ 80 字說明；`tier` ≤ 20 字＝「粉絲挑區」時所屬的價位；`areas` ＝「系統配區」時依序配到的小區 `[{name ≤ 20, seats 整數 ≥ 1}]`，一個票區最多 300 個、整場最多 2000 個，張數加總由前端建立時對齊鏈上張數）；分段介紹 `sections` ≤ 6 段（標題 ≤ 20、純文字 ≤ 3000、圖片網址 ≤ 4 張）；分類 `category` 為 `concert`／`theatre`／`exhibition`／`sports`／`talk`／`other` 或空字串；活動相簿 `gallery` ≤ 12 個圖片網址（規則同海報） |
 | `POST /v1/events/:id/images` | 主辦方簽章 | 請求內容是圖片本身（`image/jpeg`、`png`、`webp`，≤ 5MB）；簽章訊息 `FairTicket 上傳圖片\n活動:\n時間:\n檔案:<keccak256>`。以檔頭判斷格式，與 `content-type` 不符回 `400 IMAGE_INVALID`；每位主辦方 10 分鐘 40 張。有 Supabase 時存進公開的 `event-images` bucket，回傳 https 網址；記憶體模式存在服務裡，由 `GET /v1/images/:name` 提供（重啟消失） |
@@ -110,7 +111,7 @@
 | 群組風險 | 人數分數 ×（六個行為訊號中最明顯的三個平均） |
 | 合成 | `max(0.4 × 孤立森林 + 0.4 × 群組 + 0.2 × 規則, 群組)` × 100；≥ 80 高、50–79 中 |
 | **硬性規則** | 高風險只給所屬群組 ≥ 3 人（`MIN_HIGH_CLUSTER`）的帳號；個人最高 79 |
-| 說明 | 只送特徵數值給 LLM，不送地址與匿名代號；≤ 60 字；任何失敗退回模板 |
+| 說明 | 只送特徵數值給 LLM，不送地址與匿名代號；≤ 50 字（`MAX_LEN`）：模板放不下的特徵整句省略，LLM 回傳超過 50 字的那一則改用模板，都不截斷句子；超過 2 分鐘的時間以分鐘顯示；任何失敗退回模板 |
 
 改模型後必跑：`python -m fairticket_ai.redteam` 與 `tests/test_redteam.py`（任何手法都不能讓正常人被標高風險）。
 
