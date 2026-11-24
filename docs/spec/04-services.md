@@ -36,6 +36,7 @@
 | `GET /v1/identity/:address` | — | `{hasMeId, kycVerified, kycLevel}`。不回傳無障礙資格（敏感個資）；沒有資格的人申請無障礙通行證時 `POST /v1/pass` 回 `NOT_ACCESSIBLE` |
 | `POST /v1/pass` | 本人證明 | body `{address, eventId, access?, auth:{until, sig}}` → `{nullifier, expiry, pass}`。先驗本人再計限流（每地址每分鐘 5 次） |
 | `POST /v1/rpc` | — | 轉發 JSON-RPC（單筆或 ≤ 50 筆批次）。只放行 `net_version`、`web3_clientVersion`、`eth_*`（排除節點代簽與 `eth_accounts`）。讀取重試 3 次，`eth_sendRawTransaction` 不重試。依來源 IP 限流：固定 60 秒視窗、批次裡每筆算 1 次、上限 `RPC_RATE_PER_MIN`（預設 600，`0` 不限），超過時整個請求回 `429 RATE_LIMITED`、一筆都不轉發。實測一個人開首頁＋活動頁＋我的票券共 154 筆（2026-11-12） |
+| `GET /v1/explorer/tx/:hash` | — | 轉址（302）到 ME 區塊瀏覽器的交易頁。瀏覽器只認外層（ME Hub）交易編號，不能用 `0x` 交易編號查；服務由交易收據找到區塊、對區塊裡每筆交易原始位元組做 SHA-256 得到外層編號（多筆時比對 `ethereum_tx` 事件的 `ethereumTxHash`），對不上時轉到區塊頁。結果快取。沒有瀏覽器（本機鏈）回 `404 NO_EXPLORER`，還沒上鏈回 `404 TX_NOT_FOUND`。注意：合約拒絕的交易在瀏覽器上外層仍是「Status: Success」，拒絕紀錄在 Log 的 `ethereumTxFailed`（2026-11-24 實測，`src/explorer.js`） |
 | `GET /v1/events`、`GET /v1/events/:id` | — | 鏈下活動資訊 |
 | `PUT /v1/events/:id` | 主辦方簽章 | body `{meta}`；欄位長度：標題 80、介紹 2000、地點 120、主辦名稱 60、海報網址 500（須 https）、購票須知 2000；票區 ≤ 16（名稱 ≤ 20、顏色 `#RRGGBB`、`obstructed` 時附 ≤ 80 字說明） |
 | `POST /v1/relay` | EIP-712 | body `{action, sig}`；`kind` 1–8；期限須在鏈上時間之後 1 小時內；每簽章者每分鐘 10 次；先 `staticCall`。平台錢包低於保留額度時回 `503 RELAY_DISABLED`（前端自動改由自己送出） |
