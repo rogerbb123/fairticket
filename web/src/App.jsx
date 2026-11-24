@@ -1,11 +1,14 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { NavLink, Route, Routes, useLocation } from "react-router-dom";
+import { Link, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { useApp } from "./lib/app";
 import { AccountPicker, Loading, Toast } from "./components/ui";
 import Home from "./pages/Home";
 import EventPage from "./pages/EventPage";
+import EventSearch from "./components/EventSearch";
+import SiteFooter from "./components/SiteFooter";
 
 // 首頁與活動頁直接打包（粉絲最常開）；其他頁面用到才載入，手機第一次開啟比較快
+const Events = lazy(() => import("./pages/Events"));
 const MyTickets = lazy(() => import("./pages/MyTickets"));
 const EntryCode = lazy(() => import("./pages/EntryCode"));
 const ManageTicket = lazy(() => import("./pages/ManageTicket"));
@@ -23,6 +26,7 @@ export default function App() {
   const { cfg, bootError, isLocal, chainNow } = useApp();
   const loc = useLocation();
   const area = loc.pathname.startsWith("/org") ? "org" : loc.pathname.startsWith("/gate") ? "gate" : loc.pathname.startsWith("/live") ? "live" : "fan";
+  const staff = area !== "fan"; // 主辦方後台、驗票、幕後：工作人員用，導覽列換成工作人員的選單
   // 粉絲端與幕後是暗場（舞台燈），主辦方後台與驗票是淺色：色彩變數掛在 <html data-area>
   useEffect(() => { document.documentElement.dataset.area = area; }, [area]);
   // 換頁回到頂端（活動卡片展開成活動頁時要從頂端開始）
@@ -30,16 +34,26 @@ export default function App() {
 
   return (
     <>
-      <header className="topbar">
-        <NavLink to="/" className="brand">
+      {/* 粉絲端：品牌、主選單（電腦版；手機在底部分頁列）、活動搜尋、帳號。工作人員入口在頁尾與帳號選單 */}
+      <header className={`topbar${staff ? " is-staff" : ""}`}>
+        <NavLink to="/" className="brand" aria-label="FairTicket 首頁">
           <img className="brand-mark" src="/mascot.webp" alt="" width="34" height="34" />FairTicket
         </NavLink>
-        <nav className="rolelinks" aria-label="角色">
-          <NavLink to="/" className={area === "fan" ? "active" : ""}>粉絲</NavLink>
-          <NavLink to="/org" className={area === "org" ? "active" : ""}>主辦方</NavLink>
-          <NavLink to="/gate" className={area === "gate" ? "active" : ""}>驗票</NavLink>
-          <NavLink to="/live" className={area === "live" ? "active" : ""}>幕後</NavLink>
-        </nav>
+        {staff ? (
+          <nav className="rolelinks" aria-label="工作人員">
+            <NavLink to="/org">主辦方</NavLink>
+            <NavLink to="/gate">驗票</NavLink>
+            <NavLink to="/live">幕後</NavLink>
+          </nav>
+        ) : (
+          <nav className="sitenav" aria-label="主選單">
+            <NavLink to="/events">活動</NavLink>
+            <NavLink to="/me">我的票券</NavLink>
+            <NavLink to="/check">查票</NavLink>
+            <NavLink to="/wallet">錢包</NavLink>
+          </nav>
+        )}
+        {staff ? <Link to="/" className="btn small ghost press staff-exit">回售票網站</Link> : <EventSearch />}
         <AccountPicker />
       </header>
 
@@ -51,7 +65,9 @@ export default function App() {
           <Suspense fallback={<Loading />}>
           <Routes>
             <Route path="/" element={<Home />} />
+            <Route path="/events" element={<Events />} />
             <Route path="/e/:id" element={<EventPage />} />
+            <Route path="/e/:id/buy" element={<EventPage buy />} />
             <Route path="/me" element={<MyTickets />} />
             <Route path="/ticket/:tokenId" element={<EntryCode />} />
             <Route path="/ticket/:tokenId/manage" element={<ManageTicket />} />
@@ -71,10 +87,13 @@ export default function App() {
         )}
       </main>
 
-      {area === "fan" && (
-        <nav className="tabbar" aria-label="粉絲選單">
-          <NavLink to="/" end>活動</NavLink>
-          <NavLink to="/me">我的票券</NavLink>
+      {!staff && <SiteFooter />}
+      {/* 手機版主選單：底部分頁列（電腦版在導覽列） */}
+      {!staff && (
+        <nav className="tabbar" aria-label="主選單">
+          <NavLink to="/" end>首頁</NavLink>
+          <NavLink to="/events">活動</NavLink>
+          <NavLink to="/me">票券</NavLink>
           <NavLink to="/check">查票</NavLink>
           <NavLink to="/wallet">錢包</NavLink>
         </nav>

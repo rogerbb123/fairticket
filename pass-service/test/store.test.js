@@ -42,7 +42,7 @@ function fakeSupabase({ columns }) {
   return { from: query, tables };
 }
 
-const COLS = ["event_id", "title", "description", "poster_url", "venue", "organizer_name", "zones", "notice", "seatmap_url", "sections"];
+const COLS = ["event_id", "title", "description", "poster_url", "venue", "organizer_name", "zones", "notice", "seatmap_url", "sections", "category", "gallery"];
 const meta = (title) => ({ title, description: "", venue: "", organizer_name: "", poster_url: "", notice: "", zones: [] });
 
 test("新版 schema：不同部署的同一個活動編號互不干擾", async () => {
@@ -56,7 +56,7 @@ test("新版 schema：不同部署的同一個活動編號互不干擾", async (
   await b.upsertEventMeta(2, meta("主辦方建立"));
   assert.equal(await a.getEventMeta(2), null);
   assert.deepEqual((await b.listEventMeta()).map((m) => m.title), ["新鏈的活動", "主辦方建立"]);
-  assert.deepEqual(b.schema, { scoped: true, zones: true, appeals: false, deployment: true, media: true });
+  assert.deepEqual(b.schema, { scoped: true, zones: true, appeals: false, deployment: true, media: true, browse: true });
 });
 
 test("種子資訊不覆蓋主辦方之後的修改", async () => {
@@ -68,12 +68,12 @@ test("種子資訊不覆蓋主辦方之後的修改", async () => {
 });
 
 test("舊版 schema（沒有 deployment、zones 欄位）：退回不分部署、不存票區，照常可用", async () => {
-  const client = fakeSupabase({ columns: COLS.filter((c) => !["zones", "notice", "seatmap_url", "sections"].includes(c)) });
+  const client = fakeSupabase({ columns: COLS.filter((c) => !["zones", "notice", "seatmap_url", "sections", "category", "gallery"].includes(c)) });
   const s = supabaseStore({ client, deploymentId: "d1", seedMeta: { 1: meta("活動") } });
   assert.equal((await s.getEventMeta(1)).title, "活動");
   await s.upsertEventMeta(2, { ...meta("新活動"), zones: [{ name: "搖滾區", color: "" }] });
   assert.equal((await s.getEventMeta(2)).title, "新活動");
-  assert.deepEqual(s.schema, { scoped: false, zones: false, appeals: false, deployment: false, media: false });
+  assert.deepEqual(s.schema, { scoped: false, zones: false, appeals: false, deployment: false, media: false, browse: false });
 });
 
 const EXTRA = ["gate_wallet", "device_id", "pending_checkins", "updated_at", "address", "result",

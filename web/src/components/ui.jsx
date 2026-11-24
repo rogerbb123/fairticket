@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { addBurner, loadBurners, useApp } from "../lib/app";
 import { HAS_MODES, STATUS_LABEL, setSiteMode, siteMode } from "../lib/config";
 import { saleState, short } from "../lib/chain";
@@ -127,6 +128,10 @@ export function AccountPicker() {
               </button>
             </div>
           )}
+          <div className="group">工作人員</div>
+          <Link className="picker-link" to="/org" onClick={() => setOpen(false)}>主辦方後台</Link>
+          <Link className="picker-link" to="/gate" onClick={() => setOpen(false)}>驗票</Link>
+          <Link className="picker-link" to="/live" onClick={() => setOpen(false)}>幕後看板</Link>
           {address && (
             <button onClick={() => { chooseAccount(null); setOpen(false); }}>
               <span className="muted">登出</span>

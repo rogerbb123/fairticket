@@ -41,14 +41,12 @@ function Content() {
     const myPooled = new Set(pooled.filter((_, i) => sellers[i].toLowerCase() === me).map((t) => t.tokenId));
     const rows = [];
     for (const ev of events) {
-      // 抽選只有票區 0；搶購每個票區各有一份候補名單
-      const zoneIdx = ev.mode === "lottery" ? [0] : ev.zones.map((z) => z.index);
+      // 抽選只有票區 0；搶購每個票區各有一份候補名單。一次問出自己在哪些票區有位置，只讀那幾區的名單
+      const [pz, pp] = await contract.positionsAll(ev.id, address);
       const entries = [];
-      for (const zi of zoneIdx) {
-        const positions = (await contract.positionsOf(ev.id, zi, address)).map(Number);
-        if (!positions.length) continue;
+      for (const zi of [...new Set(pz.map(Number))]) {
         const queue = await loadQueue(contract, ev.id, zi);
-        for (const p of positions) entries.push({ en: queue[p], queue });
+        pz.forEach((z, k) => { if (Number(z) === zi) entries.push({ en: queue[Number(pp[k])], queue }); });
       }
       const orders = ev.mode === "batch" ? await loadMyOrders(contract, ev.id, address) : [];
       const owned = tickets.filter((t) => t.eventId === ev.id && t.owner.toLowerCase() === me);

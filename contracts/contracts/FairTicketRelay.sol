@@ -202,6 +202,48 @@ contract FairTicketRelay is FairTicketActions {
         for (uint256 i; i < q.length; ++i) if (q[i].wallet == wallet) out[k++] = i;
     }
 
+    /// @notice 一次讀出這場每個票區的候補人數、候補起點、池中待配對張數、未售出名額（票區多時，網頁與自動配對不用一區問一次）
+    function zoneQueues(uint256 eventId)
+        external
+        view
+        returns (uint256[] memory len, uint256[] memory head, uint256[] memory pending, uint256[] memory left)
+    {
+        uint256 n = _events[eventId].zoneCount;
+        len = new uint256[](n);
+        head = new uint256[](n);
+        pending = new uint256[](n);
+        left = new uint256[](n);
+        for (uint256 z; z < n; ++z) {
+            uint256 lane = _lane(eventId, z);
+            len[z] = _queue[lane].length;
+            head[z] = _queueHead[lane];
+            pending[z] = _pool[lane].length - poolHead[lane];
+            left[z] = unsold[lane];
+        }
+    }
+
+    /// @notice 某錢包在這場所有票區的候補（抽選為登記）位置：回傳兩個等長陣列（票區、位置）
+    function positionsAll(uint256 eventId, address wallet) external view returns (uint256[] memory zones, uint256[] memory positions) {
+        uint256 n = _events[eventId].zoneCount;
+        uint256 count;
+        for (uint256 z; z < n; ++z) {
+            Entry[] storage q = _queue[_lane(eventId, z)];
+            for (uint256 i; i < q.length; ++i) if (q[i].wallet == wallet) ++count;
+        }
+        zones = new uint256[](count);
+        positions = new uint256[](count);
+        uint256 k;
+        for (uint256 z; z < n; ++z) {
+            Entry[] storage q = _queue[_lane(eventId, z)];
+            for (uint256 i; i < q.length; ++i) {
+                if (q[i].wallet == wallet) {
+                    zones[k] = z;
+                    positions[k++] = i;
+                }
+            }
+        }
+    }
+
     function poolPending(uint256 eventId, uint8 zone) external view returns (uint256) {
         uint256 lane = _lane(eventId, zone);
         return _pool[lane].length - poolHead[lane];

@@ -204,9 +204,33 @@ test("活動資訊可帶票區名稱與購票須知；格式錯誤一律拒絕",
     assert.deepEqual(got.zones[1], { name: "看台區", color: "", obstructed: true, note: "部分座位被音控台遮擋" });
     assert.equal(got.zones[0].obstructed, undefined);
     assert.equal((await put({ title: "x", zones: [{ name: "A", obstructed: true, note: "x".repeat(81) }] })).status, 400);
+    // 網站內建的示範座位圖（/seatmaps/…）可以存；路徑不合規則就拒絕
+    assert.equal((await put({ title: "x", seatmap_url: "/seatmaps/gym.svg" })).status, 200);
+    assert.equal((await (await fetch(`${base}/v1/events/2`)).json()).seatmap_url, "/seatmaps/gym.svg");
+    assert.equal((await put({ title: "x", seatmap_url: "/seatmaps/../x.svg" })).status, 400);
     assert.equal((await put({ title: "x", zones: [{ name: "", color: "#000000" }] })).status, 400);
     assert.equal((await put({ title: "x", zones: [{ name: "A", color: "red" }] })).status, 400);
-    assert.equal((await put({ title: "x", zones: Array.from({ length: 17 }, () => ({ name: "A" })) })).status, 400);
+    assert.equal((await put({ title: "x", zones: Array.from({ length: 254 }, () => ({ name: "A" })) })).status, 200);
+    assert.equal((await put({ title: "x", zones: Array.from({ length: 255 }, () => ({ name: "A" })) })).status, 400);
+    // 價位與小區：粉絲挑區帶 tier；系統配區帶 areas（小區與張數）
+    const tiered = { title: "x", zones: [{ name: "A 區", tier: "搖滾" }, { name: "看台", areas: [{ name: "左區", seats: 60 }, { name: "右區", seats: 40 }] }] };
+    assert.equal((await put(tiered)).status, 200);
+    const tz = (await (await fetch(`${base}/v1/events/2`)).json()).zones;
+    assert.equal(tz[0].tier, "搖滾");
+    assert.deepEqual(tz[1].areas, [{ name: "左區", seats: 60 }, { name: "右區", seats: 40 }]);
+    assert.equal((await put({ title: "x", zones: [{ name: "看台", areas: [{ name: "左區", seats: 0 }] }] })).status, 400);
+    assert.equal((await put({ title: "x", zones: [{ name: "看台", areas: [{ name: "", seats: 5 }] }] })).status, 400);
+    assert.equal((await put({ title: "x", zones: [{ name: "看台", areas: Array.from({ length: 301 }, (_, i) => ({ name: `A${i}`, seats: 1 })) }] })).status, 400);
+    assert.equal((await put({ title: "x", zones: [{ name: "A", tier: "x".repeat(21) }] })).status, 400);
+    // 分類只收固定清單；相簿最多 12 張、網址規則同海報
+    const gal = { title: "x", category: "concert", gallery: ["https://example.com/a.jpg", "/seatmaps/gym.svg"] };
+    assert.equal((await put(gal)).status, 200);
+    const gm = await (await fetch(`${base}/v1/events/2`)).json();
+    assert.equal(gm.category, "concert");
+    assert.deepEqual(gm.gallery, gal.gallery);
+    assert.equal((await put({ title: "x", category: "party" })).status, 400);
+    assert.equal((await put({ title: "x", gallery: ["http://example.com/a.jpg"] })).status, 400);
+    assert.equal((await put({ title: "x", gallery: Array.from({ length: 13 }, () => "https://example.com/a.jpg") })).status, 400);
   });
 });
 

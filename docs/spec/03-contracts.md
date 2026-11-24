@@ -69,7 +69,7 @@ stateDiagram-v2
 
 | 函式 | 誰 | 前置條件 | 效果 |
 | --- | --- | --- | --- |
-| `createEvent(params, zones[], seedCommit)` | 任何人（成為主辦方） | 1–16 個票區、每人上限 1–10、抽成 ≤ 10%、`regEnd > regStart` 且未過；抽選：`revealDeadline > regEnd`、`startTime ≥ revealDeadline`、有種子承諾、不得有無障礙席；搶購：批次 1–3600 秒、`startTime ≥ regEnd` | 建立活動 |
+| `createEvent(params, zones[], seedCommit)` | 任何人（成為主辦方） | 票區：分批搶購 1–254 個（票區編號是 uint8，255 保留給「無」）、抽選 1–16 個；每人上限 1–10、抽成 ≤ 10%、`regEnd > regStart` 且未過；抽選：`revealDeadline > regEnd`、`startTime ≥ revealDeadline`、有種子承諾、不得有無障礙席；搶購：批次 1–3600 秒、`startTime ≥ regEnd` | 建立活動 |
 | `updateEventParams(id, zone, price, supply, maxPerPerson)` | 主辦方 | `regStart` 前 | 改某票區票價、張數與每人上限 |
 | `setGate(id, gate, allowed)` | 主辦方 | 未取消 | 授權驗票錢包 |
 | `cancelEvent(id)` | 主辦方 | `startTime` 前、未取消 | → `Cancelled` |
@@ -148,7 +148,7 @@ stateDiagram-v2
 
 ### 4.7 查詢
 
-`getEventInfo`、`statusOf`、`getZones`、`passHash`、`checkInHash`、`entryKeyHash`、`checkInWindowValid`、`lateWindowValid`、`currentBatch`、`ordersLength`、`getOrders`、`ordersOf`、`transfersLeft`、`queueLength`、`queueHead`、`getQueue`、`positionsOf`、`poolPending`、`getPool`、`getTickets(fromId, toId)`、`domainSeparator`、`actionDigest`，以及各 public mapping。
+`getEventInfo`、`statusOf`、`getZones`、`passHash`、`checkInHash`、`entryKeyHash`、`checkInWindowValid`、`lateWindowValid`、`currentBatch`、`ordersLength`、`getOrders`、`ordersOf`、`transfersLeft`、`queueLength`、`queueHead`、`getQueue`、`positionsOf`、`positionsAll(eventId, wallet)`（所有票區的候補位置，回傳票區與位置兩個陣列）、`zoneQueues(eventId)`（一次回傳每區的候補人數、候補起點、池中待配對、未售出名額；網頁與自動配對用它，不用一區問一次）、`poolPending`、`getPool`、`getTickets(fromId, toId)`、`domainSeparator`、`actionDigest`，以及各 public mapping。
 
 ## 5. 簽章格式
 
@@ -186,7 +186,7 @@ stateDiagram-v2
 
 ## 7. 常數
 
-`DRAW_DELAY_BLOCKS 5`、`BLOCKHASH_WINDOW 256`、`PASS_MAX_TTL 600`、`CHECKIN_WINDOW 30`、`MAX_ENTRY_KEY_TTL 15 分鐘`、`OFFLINE_MAX_DELAY 6 小時`、`MAX_ROYALTY_BPS 1000`、`AUTO_MATCH_STEPS 20`、`MAX_ZONES 16`、`MAX_PER_PERSON 10`、`MAX_BATCH_SECS 3600`、`MAX_REFUND_FEE_BPS 1000`、`MAX_ACCESSIBLE_QTY 2`。
+`DRAW_DELAY_BLOCKS 5`、`BLOCKHASH_WINDOW 256`、`PASS_MAX_TTL 600`、`CHECKIN_WINDOW 30`、`MAX_ENTRY_KEY_TTL 15 分鐘`、`OFFLINE_MAX_DELAY 6 小時`、`MAX_ROYALTY_BPS 1000`、`AUTO_MATCH_STEPS 20`、`MAX_ZONES 254`（分批搶購）、`MAX_LOTTERY_ZONES 16`（抽選，開獎完成時逐區處理，維持成本可控；254 區的建立活動實測約 661 萬 gas）、`MAX_PER_PERSON 10`、`MAX_BATCH_SECS 3600`、`MAX_REFUND_FEE_BPS 1000`、`MAX_ACCESSIBLE_QTY 2`。
 
 ## 8. 事件與錯誤
 

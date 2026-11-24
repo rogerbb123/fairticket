@@ -1,4 +1,4 @@
-// 三個動態元件：資金流（光點從粉絲流向合約、再流向主辦方）、抽選開獎、票區示意圖
+// 動態元件：資金流（光點從粉絲流向合約、再流向主辦方）、抽選開獎（座位圖在 SeatMap.jsx）
 import { useEffect, useRef, useState } from "react";
 import Mascot from "./Mascot";
 import { firstTime, useReducedMotion } from "../lib/motion";
@@ -112,36 +112,5 @@ export function DrawReveal({ storageKey, won, number, title, detail }) {
         ) : <strong className="reveal-title">開獎中…</strong>}
       </div>
     </section>
-  );
-}
-
-/** 票區示意圖：舞台在上，票價越高越靠近舞台。點票區＝選票區（下面的清單是同一個選擇，給鍵盤與讀屏使用） */
-export function ZoneMap({ zones, value, onPick }) {
-  if (!zones?.length || zones.length < 2) return null;
-  const order = [...zones].sort((a, b) => (b.price > a.price ? 1 : b.price < a.price ? -1 : a.index - b.index));
-  const cx = 160, cy = 26, r0 = 40, band = Math.min(30, 120 / order.length);
-  const a0 = (200 * Math.PI) / 180, a1 = (340 * Math.PI) / 180; // 舞台下方的扇形（SVG 的 y 向下，所以用 20°～160° 的鏡像）
-  const pt = (r, a) => [cx + r * Math.cos(a), cy - r * Math.sin(a)];
-  const arc = (ri, ro) => {
-    const [x1, y1] = pt(ro, a0), [x2, y2] = pt(ro, a1), [x3, y3] = pt(ri, a1), [x4, y4] = pt(ri, a0);
-    return `M${x1} ${y1} A${ro} ${ro} 0 0 0 ${x2} ${y2} L${x3} ${y3} A${ri} ${ri} 0 0 1 ${x4} ${y4} Z`;
-  };
-  const h = Math.ceil(cy + r0 + (order.length - 1) * (band + 3) + band + 6);
-  return (
-    <svg className="zmap" viewBox={`0 0 320 ${h}`} aria-hidden>
-      <rect className="zmap-stage" x="110" y="6" width="100" height="22" />
-      <text x="160" y="17" className="zmap-stage-t">舞台</text>
-      {order.map((z, i) => {
-        const ri = r0 + i * (band + 3), ro = ri + band;
-        const [tx, ty] = pt((ri + ro) / 2, -Math.PI / 2);
-        return (
-          <g key={z.index} className={`zmap-zone${value === z.index ? " on" : ""}${z.disabled ? " off" : ""}`}
-            onClick={() => !z.disabled && onPick(z.index)} style={{ "--zone": z.color }}>
-            <path d={arc(ri, ro)} />
-            <text x={tx} y={ty}>{z.name}</text>
-          </g>
-        );
-      })}
-    </svg>
   );
 }

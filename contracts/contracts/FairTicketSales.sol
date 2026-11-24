@@ -42,7 +42,7 @@ contract FairTicketSales is FairTicketActions {
 
     // ═════════════════════════════ 建立活動（EV-1、EV-2） ═════════════════════════════
 
-    /// @notice 建立活動。抽選：恰好一個票區，並承諾隨機種子；分批搶購：1～16 個票區，不需種子。
+    /// @notice 建立活動。抽選：1～16 個票區（價位），並承諾隨機種子；分批搶購：1～254 個票區，不需種子。
     function createEvent(EventParams calldata p, ZoneParams[] calldata zones, bytes32 seedCommit)
         external
         onlyDelegated
@@ -51,7 +51,7 @@ contract FairTicketSales is FairTicketActions {
         uint256 nz = zones.length;
         if (
             nz == 0 ||
-            nz > MAX_ZONES ||
+            nz > (p.mode == Mode.Lottery ? MAX_LOTTERY_ZONES : MAX_ZONES) ||
             p.maxPerPerson == 0 ||
             p.maxPerPerson > MAX_PER_PERSON ||
             p.royaltyBps > MAX_ROYALTY_BPS ||
