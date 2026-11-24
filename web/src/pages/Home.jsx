@@ -1,7 +1,6 @@
-// F1 首頁：照片疊橘色漸層的主視覺（右邊浮著主打活動的票）＋功能標籤列＋「怎麼做到公平」長票＋一人一票示意動畫＋活動票根列表
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+// F1 首頁：照片主視覺（右邊浮著主打活動的票）＋功能標籤列＋「怎麼做到公平」四段＋一人一票示意動畫＋節目單式活動列表
+import { lazy, Suspense, useEffect, useRef } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Fingerprint, QrCode, Scale, Repeat } from "lucide-react";
 import { useNow } from "../lib/app";
 import { zoneInfo } from "../lib/chain";
 import { byPhase, isOpen, useEventList } from "../lib/events";
@@ -24,25 +23,14 @@ export default function Home() {
   const loc = useLocation();
   const { data, error, loading } = useEventList();
 
-  // 主打：第一場開放中的活動（沒有就用最新一場），排在最前面放大；首頁只放 6 場，其他到「全部活動」
+  // 主打：第一場開放中的活動（沒有就用最新一場），放在主視覺的票上；列表依售票階段排序，首頁只放 6 場
   const featured = data?.find((e) => isOpen(e, now)) || data?.[0];
-  const ordered = featured ? [featured, ...data.filter((e) => e !== featured).sort(byPhase(now))].slice(0, HOME_EVENTS) : [];
+  const ordered = data ? [...data].sort(byPhase(now)).slice(0, HOME_EVENTS) : [];
 
   // 從活動頁「回活動列表」回來時捲到列表
   useEffect(() => {
     if (loc.hash === "#events" && data) document.getElementById("events")?.scrollIntoView({ block: "start" });
   }, [loc.hash, data]);
-
-  // 捲到活動列表時，底色從暗場轉成橘色舞台燈（只動漸層層的透明度）
-  const band = useRef(null);
-  const [lit, setLit] = useState(false);
-  useEffect(() => {
-    const el = band.current;
-    if (!el || !("IntersectionObserver" in window)) return setLit(true);
-    const io = new IntersectionObserver(([en]) => setLit(en.isIntersecting), { rootMargin: "0px 0px -35% 0px" });
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
 
   return (
     <div className="page home">
@@ -73,22 +61,18 @@ export default function Home() {
 
       <section className="fair wrap" aria-label="怎麼做到公平">
         <article className="fair-part">
-          <Fingerprint size={40} strokeWidth={1.5} aria-hidden />
           <h2>一人一次機會</h2>
           <p>用 ME ID 實名登記，開再多錢包也只算一次。</p>
         </article>
         <article className="fair-part">
-          <Scale size={40} strokeWidth={1.5} aria-hidden />
           <h3>抽選、搶購都可驗證</h3>
           <p>抽選用鏈上亂數；搶購每幾秒一批，同批公平隨機，腳本快幾毫秒沒用。</p>
         </article>
         <article className="fair-part">
-          <Repeat size={40} strokeWidth={1.5} aria-hidden />
           <p className="fair-big">票只能原價轉讓</p>
           <p>賣完還能排原價候補</p>
         </article>
         <article className="fair-part">
-          <QrCode size={40} strokeWidth={1.5} aria-hidden />
           <h2>截圖無效的入場碼</h2>
           <p>入場碼會自動更新，截圖或轉傳都進不了場。</p>
         </article>
@@ -103,20 +87,24 @@ export default function Home() {
         </div>
       </section>
 
-      <section ref={band} className={`events-band${lit ? " is-lit" : ""}`}>
-        <div className="wrap">
-          <div className="section-head" id="events">
-            <h2>活動</h2>
-            {data?.length > 0 && <Link to="/events" className="section-count">看全部 {data.length} 場</Link>}
+      <section className="events-band">
+        <div className="events-top">
+          <div className="wrap">
+            <div className="section-head" id="events">
+              <h2>活動</h2>
+              {data?.length > 0 && <Link to="/events" className="section-more">看全部 {data.length} 場</Link>}
+            </div>
+            <nav className="cat-links" aria-label="依分類找活動">
+              {CATEGORIES.map((c) => <Link key={c.key} to={`/events?cat=${c.key}`} className="cat-chip">{c.label}</Link>)}
+            </nav>
           </div>
-          <nav className="cat-links" aria-label="依分類找活動">
-            {CATEGORIES.map((c) => <Link key={c.key} to={`/events?cat=${c.key}`} className="cat-chip press">{c.label}</Link>)}
-          </nav>
+        </div>
+        <div className="wrap">
           <ErrorBox error={error} />
           {loading && !data && <Loading />}
           {data?.length === 0 && <div className="notice">目前沒有活動。</div>}
-          <div className="event-grid">
-            {ordered.map((e) => <EventCard key={e.id} e={e} now={now} featured={e === featured} />)}
+          <div className="event-list">
+            {ordered.map((e) => <EventCard key={e.id} e={e} now={now} />)}
           </div>
           {data?.length > HOME_EVENTS && <p className="events-more"><Link to="/events" className="btn ghost press">看全部 {data.length} 場活動</Link></p>}
         </div>

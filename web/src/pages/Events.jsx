@@ -71,7 +71,7 @@ export default function Events() {
           {filtered && <button type="button" className="btn small ghost press" onClick={() => setParams({}, { replace: true })}>清除搜尋與篩選</button>}
         </div>
       )}
-      <div className="event-grid">
+      <div className="event-list">
         {shown.map((e) => <EventCard key={e.id} e={e} now={now} />)}
       </div>
     </div>
