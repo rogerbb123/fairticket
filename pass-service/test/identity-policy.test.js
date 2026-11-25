@@ -2,8 +2,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { validateIdentityMode, validateIdentityTarget } = require("../src/identity-policy");
 
-const demo = "0x2ed16710584638158149904BA4d720471De8b814";
-const real = "0xE1928373e2592cb68309a1cBCa125E2ABb9381a1";
+const demo = "0xecd7ed4e6f56944EB6f39bD86d9528C726616a16";
+const real = "0x9f4bF153E44e8f8dc6726874B6469549038c08AA";
 
 test("Real and unexpected network names cannot select mock identity", () => {
   for (const network of ["metestnet", "production", "metestnetdemo-typo"]) {
