@@ -62,6 +62,22 @@ describe("紅隊攻擊測試（規格書 17.2）", function () {
     ).to.be.revertedWithCustomError(f.ft, "InvalidPass");
   });
 
+  it("拒絕綁定其他合約地址的 Pass，即使簽章者相同", async function () {
+    const { f, ev } = await registering();
+    const fan = f.fans[0];
+    const p = await f.makePass(fan, "did:me:a", ev.eventId, { passContract: f.outsider.address });
+    await expect(f.ft.connect(fan).register(ev.eventId, p.nullifier, p.expiry, p.sig, { value: PRICE }))
+      .to.be.revertedWithCustomError(f.ft, "InvalidPass");
+  });
+
+  it("拒絕無效簽章格式", async function () {
+    const { f, ev } = await registering();
+    const fan = f.fans[0];
+    const p = await f.makePass(fan, "did:me:a", ev.eventId);
+    await expect(f.ft.connect(fan).register(ev.eventId, p.nullifier, p.expiry, "0x1234", { value: PRICE }))
+      .to.be.revertedWithCustomError(f.ft, "InvalidPass");
+  });
+
   it("R-05：用 transferFrom / safeTransferFrom / approve 直接把票轉給買家 → TransferDisabled", async function () {
     const f = await loadFixture(deployFixture);
     const { ev, winners } = await f.setupDrawn();

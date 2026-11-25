@@ -3,21 +3,24 @@ const { createApp } = require("./app");
 const { createChain } = require("./chain");
 const { createStore } = require("./store");
 const { mockIdentity, meHubIdentity } = require("./identity");
+const { validateIdentityMode, validateIdentityTarget } = require("./identity-policy");
 const { createKeeper, keeperWallet } = require("./keeper");
 const { createRelayer } = require("./relay");
 const { NonceManager } = require("ethers");
 
 async function main() {
   const cfg = loadConfig();
+  validateIdentityMode(cfg.network, cfg.identityMode);
   for (const k of ["passSignerKey", "secretSalt", "contractAddress", "rpcUrl"]) {
     if (!cfg[k]) throw new Error(`缺少設定 ${k}：請檢查 .env 與 deployments/${cfg.network}.json`);
   }
   const chain = createChain(cfg);
+  const chainId = await chain.chainId().catch(() => null);
+  validateIdentityTarget(cfg, chainId);
   const identity = cfg.identityMode === "mock"
     ? mockIdentity({ identities: cfg.mockIdentities, defaultKyc: cfg.mockDefaultKyc })
     : meHubIdentity({ restUrl: cfg.meHubRestUrl, minLevel: cfg.kycMinLevel, cacheSec: cfg.meHubCacheSec });
   const store = createStore(cfg);
-  const chainId = await chain.chainId().catch(() => null);
 
   // 平台錢包：分批搶購自動結算＋手續費代付（KEEPER_KEY；本機鏈預設 Hardhat 測試帳號 #19）
   const sponsorWallet = cfg.abi.length ? keeperWallet(process.env.KEEPER_KEY, chainId) : null;
