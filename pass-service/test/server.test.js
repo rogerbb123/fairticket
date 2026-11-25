@@ -90,6 +90,8 @@ test("ID-2：同人同場代號相同（換錢包也一樣）、不同場不同"
     const a2 = await (await passPost(base, fan, 2)).json();
     assert.equal(a1.nullifier, a1b.nullifier);
     assert.notEqual(a1.nullifier, a2.nullifier);
+    const otherDid = computeNullifier(saltToBytes32("test-salt"), "did:me:another", 1);
+    assert.notEqual(a1.nullifier, otherDid);
   });
 });
 

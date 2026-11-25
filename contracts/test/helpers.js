@@ -18,7 +18,7 @@ async function deployFixture() {
   const { chainId } = await ethers.provider.getNetwork();
 
   /** 模擬身分驗證服務簽發通行證 */
-  async function makePass(wallet, did, eventId, { expiry, signer = passSigner, passEventId, chain, access = false } = {}) {
+  async function makePass(wallet, did, eventId, { expiry, signer = passSigner, passEventId, chain, passContract = contract, access = false } = {}) {
     const address = typeof wallet === "string" ? wallet : wallet.address;
     const nullifier = computeNullifier(SALT, did, eventId);
     const exp = expiry ?? (await time.latest()) + 300;
@@ -28,7 +28,7 @@ async function deployFixture() {
       eventId: passEventId ?? eventId,
       expiry: exp,
       chainId: chain ?? chainId,
-      contract,
+      contract: passContract,
     });
     return { nullifier, expiry: exp, sig };
   }
