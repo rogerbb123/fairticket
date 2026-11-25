@@ -1,0 +1,11 @@
+{
+  "network": "metestnetdemo",
+  "chainId": 400,
+  "address": "0x2ed16710584638158149904BA4d720471De8b814",
+  "sales": "0xb3225BD3fE03661b8eF6E0cEff8Fd48Df3a83aE7",
+  "relay": "0xc2dA20bcdA5101D885f6e42a1E8F407699a7ddE0",
+  "deployBlock": 5332926,
+  "passSigner": "0xb7E0d82098BAEdB0281b6f842AB0a4D2087fE6b2",
+  "admin": "0x299e535F57A32DcE679e8C3F190F3187a894BF57",
+  "deploymentId": "400:0x2ed16710584638158149904ba4d720471de8b814:03fc809d"
+}

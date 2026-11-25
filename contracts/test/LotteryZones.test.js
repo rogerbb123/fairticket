@@ -51,6 +51,16 @@ describe("多票區抽選（第一、第二志願）", function () {
     expect(info.winners).to.equal(BigInt(expected.filter((a) => a !== NONE).length));
     expect(expected.filter((a) => a === 0).length).to.equal(2);
     expect(people.length).to.equal(8);
+
+    // Exercise the Web/CLI verifier against real contract reads and logs on Hardhat.
+    await (await f.joinQueue(f.outsider, "did:me:late", ev.eventId, B, 1)).wait();
+    const { verifyDraw } = await import("../../web/src/lib/drawVerification.js");
+    const verification = await verifyDraw({
+      contract: f.ft, provider: ethers.provider, eventId: ev.eventId, chainId: 31337,
+    });
+    expect(verification.status, verification.message).to.equal("verified");
+    expect(verification.alloc).to.deep.equal(expected);
+    expect(verification.lateJoins).to.equal(1);
   });
 
   it("中籤者領票：配到第二志願（較便宜）時退回差額，票在配到的票區", async function () {
