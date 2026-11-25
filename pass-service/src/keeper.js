@@ -4,6 +4,7 @@
 // 票會留在池中。keeper 每隔 matchEvery 輪檢查一次，有票在等而且候補名單還沒看完就呼叫 matchPool。
 // 需要一把有少量 MEC 的金鑰（KEEPER_KEY）；本機鏈預設使用 Hardhat 公開測試帳號 #19。
 const { Wallet, HDNodeWallet, Contract, NonceManager } = require("ethers");
+const { send } = require("./gas");
 
 const HARDHAT_MNEMONIC = "test test test test test test test test test test test junk";
 const MODE_BATCH = 1n;
@@ -44,7 +45,7 @@ function createKeeper({ provider, contractAddress, abi, wallet, signer: shared, 
     } catch {
       return false; // 這一批還沒結束，或錨定後還在等下一個區塊
     }
-    const tx = await ft.settleBatch(id, steps);
+    const tx = await send(ft.settleBatch, [id, steps]); // 手續費額度多留 50%（gas.js）
     await tx.wait();
     return true;
   }
@@ -60,7 +61,7 @@ function createKeeper({ provider, contractAddress, abi, wallet, signer: shared, 
     for (let z = 0; z < Number(info.zoneCount); z++) {
       const pending = pendings[z], unsold = unsolds[z], head = heads[z], len = lens[lottery ? 0 : z];
       if ((pending === 0n && unsold === 0n) || head >= len) continue;
-      const tx = await ft.matchPool(id, z, matchSteps);
+      const tx = await send(ft.matchPool, [id, z, matchSteps]);
       await tx.wait();
       log.info?.(`[keeper] 活動 ${id} 票區 ${z} 候補配對一步`);
       did = true;

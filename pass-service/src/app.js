@@ -6,6 +6,7 @@ const { saltToBytes32, computeNullifier, signPass, signAccessPass, passAuthMessa
 const { parseAction, recoverSigner, MAX_DEADLINE_SEC } = require("./relay");
 const { crewKey, crewStore: sybilCrewStore, newRecord: newCrewRecord, stepCrew, summarize: summarizeCrew, unfinished: unfinishedCrew } = require("./sybil");
 const { findCosmosTx, explorerTxUrl, explorerBlockUrl } = require("./explorer");
+const { send: sendTx } = require("./gas"); // 平台錢包送合約交易時多留手續費額度
 
 const PASS_TTL_SEC = 600; // ID-4：10 分鐘
 const RATE_LIMIT = { windowMs: 60_000, max: 5 }; // 同一地址 1 分鐘內最多 5 次
@@ -443,19 +444,21 @@ function createApp({ cfg, identity, store, chain, chainNow, relayer = null, spon
         }
         return where;
       },
-      claim: async (m, pos) => tokenOf(await (await head(m).claim(eventId, pos)).wait()),
-      release: async (m, tokenId) => (await head(m).releaseToPool(tokenId)).wait(),
+      claim: async (m, pos) => { const c = head(m); return tokenOf(await (await sendTx(c.claim, [eventId, pos])).wait()); },
+      release: async (m, tokenId) => { const c = head(m); return (await sendTx(c.releaseToPool, [tokenId])).wait(); },
       async offer(m, tokenId) { // 鏈下收錢，鏈上只看到 0 元指定轉讓
         const buyer = buyerOf(m);
         if ((await chain.provider.getBalance(buyer.address)) < parseEther("0.001")) await (await sponsor.sendTransaction({ to: buyer.address, value: parseEther("0.002") })).wait();
-        await (await head(m).offerToFriend(tokenId, buyer.address, 0)).wait();
+        const c = head(m);
+        await (await sendTx(c.offerToFriend, [tokenId, buyer.address, 0])).wait();
       },
       async accept(m, tokenId) {
         const buyer = buyerOf(m);
         const nullifier = computeNullifier(salt, (await identity.lookup(buyer.address)).did, eventId);
         const expiry = (await chainNow()) + PASS_TTL_SEC;
         const pass = await signPass(signer, { wallet: buyer.address, nullifier, eventId, expiry, chainId: await chain.chainId(), contract: cfg.contractAddress });
-        await (await ft.connect(buyer).acceptFriendOffer(tokenId, nullifier, expiry, pass)).wait();
+        const b = ft.connect(buyer);
+        await (await sendTx(b.acceptFriendOffer, [tokenId, nullifier, expiry, pass])).wait();
       },
     };
   }
@@ -584,7 +587,8 @@ function createApp({ cfg, identity, store, chain, chainNow, relayer = null, spon
         const id = await identity.lookup(h.address);
         const nullifier = computeNullifier(salt, id.did, eventId);
         const pass = await signPass(signer, { wallet: h.address, nullifier, eventId, expiry, chainId, contract: cfg.contractAddress });
-        return ft.connect(h).register(eventId, nullifier, expiry, pass, { value: price });
+        const c = ft.connect(h);
+        return sendTx(c.register, [eventId, nullifier, expiry, pass], { value: price });
       }));
       const rcs = await Promise.all(sent.map((t) => t.wait()));
       // 登記成功就記下來：之後的資金回收失敗也不影響開獎後的自動領票

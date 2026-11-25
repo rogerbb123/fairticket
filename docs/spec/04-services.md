@@ -66,6 +66,7 @@
 - **keeper**（`keeper.js`）：每 3 秒，對每個分批搶購活動 `staticCall settleBatch`，會成功才送，每場每輪最多 5 步、每步 40 筆訂單。每 10 輪（約 30 秒）檢查所有 `Drawn` 且未開始的活動：某票區池中有票（或抽選有未售出席次）而且 `queueHead < queueLength`，就呼叫 `matchPool(id, zone, 100)`（自動配對只看 20 位，前面有一長串已退出的人時票會卡在池中）。
 - **錯誤處理**：`createApp` 把所有 async 路由的錯誤轉給最後的錯誤處理（Express 4 接不住，會讓服務結束）；請求格式錯誤回 400，其餘回 502 `CHAIN_UNAVAILABLE`。
 - **relayer**（`relay.js`）：與 keeper 共用同一個 `NonceManager`。
+- **手續費額度**（`gas.js`）：keeper、relayer 與紅隊演練送合約交易時，額度＝估計值 × 1.5（上限 2,500 萬）。ME 測試網實測（2026-11-25）：同一批多一筆訂單，用量就超過估計值，交易用光額度後失敗。`test/gas-chain.test.js` 在獨立 Hardhat 節點上檢查自動結算與代付的額度 ≥ 用量 × 1.4。
 - 本機鏈每 5 秒出一塊，讓鏈上時間跟上真實時間。
 
 ### 2.4 設定
