@@ -1,10 +1,12 @@
 // 身分驗證服務 API（規格書第 12 節）
 const express = require("express");
 const cors = require("cors");
-const { Wallet, Contract, isAddress, getAddress, ZeroAddress, verifyMessage, keccak256, toUtf8Bytes, parseEther } = require("ethers");
+const { Wallet, NonceManager, Contract, isAddress, getAddress, ZeroAddress, verifyMessage, keccak256, toUtf8Bytes, parseEther } = require("ethers");
 const { saltToBytes32, computeNullifier, signPass, signAccessPass, passAuthMessage, PASS_AUTH_MAX_SEC } = require("./signing");
 const { parseAction, recoverSigner, MAX_DEADLINE_SEC } = require("./relay");
+const { crewKey, crewStore: sybilCrewStore, newRecord: newCrewRecord, stepCrew, summarize: summarizeCrew, unfinished: unfinishedCrew } = require("./sybil");
 const { findCosmosTx, explorerTxUrl, explorerBlockUrl } = require("./explorer");
+const { send: sendTx } = require("./gas"); // 平台錢包送合約交易時多留手續費額度
 
 const PASS_TTL_SEC = 600; // ID-4：10 分鐘
 const RATE_LIMIT = { windowMs: 60_000, max: 5 }; // 同一地址 1 分鐘內最多 5 次
@@ -25,6 +27,7 @@ const ERR = {
   RELAY_DISABLED: [503, "目前沒有開放手續費代付，請改用自己的錢包送出"],
   RELAY_REJECTED: [400, "這個操作無法完成"],
   RATE_LIMITED: [429, "請稍後再試"],
+  SYBIL_TACTIC_USED: [409, "這場活動已經演練過其他手法；不同手法的人頭混在同一場會互相干擾，請另建一場抽選活動"],
   IMAGE_INVALID: [400, "圖片格式不支援，請用 JPG、PNG 或 WebP"],
   IMAGE_STORE_FAILED: [502, "圖片儲存失敗，請稍後再試"],
   NOT_FOUND: [404, "找不到"],
@@ -415,50 +418,113 @@ function createApp({ cfg, identity, store, chain, chainNow, relayer = null, spon
     }
   });
 
-  // POST /v1/demo/sybils/:eventId { count }：紅隊演練（主辦方簽章）。現場建立一個金主與 count 個人頭錢包：
-  // 平台 → 金主 → 每個人頭剛好「票價＋手續費」，人頭幾乎同時登記。之後按「重新分析」就能看到 AI 抓出這個新集團。
-  // 人頭在體驗模式下各自是不同的模擬 ME ID（等同「租用真人身分」），所以合約會接受，只有 AI 能從資金關係看出來。
-  // 演練建立的人頭錢包留在記憶體：開獎後中籤的人頭自動領票（真實的黃牛一定會領票轉賣），主辦方才有票可以取消。
-  // 服務重開就會遺失（只影響之後的自動領票，不影響已上鏈的資料）
-  const sybilCrews = new Map(); // eventId -> [{ wallet, position }]
+  // POST /v1/demo/sybils/:eventId { count, tactic }：紅隊演練（主辦方簽章）。現場依手法建立人頭錢包並登記（多票區抽選時都登記票區 0），
+  // 之後按「重新分析」看 AI 能不能抓到。人頭各自是不同的模擬 ME ID（等同「租用真人身分」），合約會接受，只有 AI 能從資金關係看出來。
+  // 一場只演練一種手法（不同手法的人頭混在同一場，AI 的分群會互相干擾）；同一手法可以再加人頭。
+  // 人頭名單由 sybil.js 存檔，開獎後中籤的人頭依手法自動領票、釋出或 0 元轉讓；服務重開後繼續處理，失敗會重試。
+  const crews = sybilCrewStore(cfg.sybilCrewFile || null, cfg.deploymentId || cfg.contractAddress);
+  const crewWallet = (eventId, role, i) => new Wallet(crewKey(cfg.passSignerKey, cfg.deploymentId || cfg.contractAddress, eventId, role, i), chain.provider);
   let crewTimer = null;
-  function watchCrews() {
-    if (crewTimer) return;
-    crewTimer = setInterval(async () => {
-      const ft = new Contract(cfg.contractAddress, cfg.abi, chain.provider);
-      for (const [eventId, crew] of sybilCrews) {
+  let crewTicking = false;
+  let crewStopped = false;
+  function crewOps(ft, eventId) {
+    const tokenOf = (rc) => rc.logs.map((l) => { try { return ft.interface.parseLog(l); } catch { return null; } }).find((x) => x?.name === "TicketClaimed").args.tokenId;
+    const head = (m) => ft.connect(new NonceManager(crewWallet(eventId, "head", m.i)));
+    const buyerOf = (m) => crewWallet(eventId, "buyer", m.i);
+    return {
+      status: async () => Number(await ft.statusOf(eventId)),
+      // 開獎會「就地洗牌」登記佇列：登記時的位置已經不準，要依錢包重新找出開獎後的位置
+      async positions() {
+        const len = Number(await ft.queueLength(eventId, 0));
+        const where = new Map();
+        for (let off = 0; off < len; off += 500) {
+          (await ft.getQueue(eventId, 0, off, 500)).forEach((en, i) => {
+            if (Number(en.assigned) !== 255 && !en.settled && !en.withdrawn) where.set(en.wallet.toLowerCase(), off + i);
+          });
+        }
+        return where;
+      },
+      claim: async (m, pos) => { const c = head(m); return tokenOf(await (await sendTx(c.claim, [eventId, pos])).wait()); },
+      release: async (m, tokenId) => { const c = head(m); return (await sendTx(c.releaseToPool, [tokenId])).wait(); },
+      async offer(m, tokenId) { // 鏈下收錢，鏈上只看到 0 元指定轉讓
+        const buyer = buyerOf(m);
+        if ((await chain.provider.getBalance(buyer.address)) < parseEther("0.001")) await (await sponsor.sendTransaction({ to: buyer.address, value: parseEther("0.002") })).wait();
+        const c = head(m);
+        await (await sendTx(c.offerToFriend, [tokenId, buyer.address, 0])).wait();
+      },
+      async accept(m, tokenId) {
+        const buyer = buyerOf(m);
+        const nullifier = computeNullifier(salt, (await identity.lookup(buyer.address)).did, eventId);
+        const expiry = (await chainNow()) + PASS_TTL_SEC;
+        const pass = await signPass(signer, { wallet: buyer.address, nullifier, eventId, expiry, chainId: await chain.chainId(), contract: cfg.contractAddress });
+        const b = ft.connect(buyer);
+        await (await sendTx(b.acceptFriendOffer, [tokenId, nullifier, expiry, pass])).wait();
+      },
+    };
+  }
+  async function crewTick() {
+    if (crewTicking) return; // 上一輪還沒做完（每輪可能要送很多筆交易）
+    crewTicking = true;
+    try {
+      const ft = new Contract(cfg.contractAddress, cfg.abi || [], chain.provider);
+      for (const [eventId, rec] of crews.entries()) {
+        if (!unfinishedCrew(rec)) continue;
+        const before = rec.state;
         try {
-          const st = Number(await ft.statusOf(eventId));
-          if (st === 5) sybilCrews.delete(eventId); // 活動取消
-          if (st !== 4) continue; // 還沒開獎
-          sybilCrews.delete(eventId);
-          // 開獎會「就地洗牌」登記佇列：登記時的位置已經不準，要依錢包重新找出開獎後的位置
-          const len = Number(await ft.queueLength(eventId, 0));
-          const where = new Map();
-          for (let off = 0; off < len; off += 500) {
-            (await ft.getQueue(eventId, 0, off, 500)).forEach((en, i) => {
-              if (Number(en.assigned) !== 255 && !en.settled && !en.withdrawn) where.set(en.wallet.toLowerCase(), off + i);
-            });
-          }
-          const winners = crew.filter((m) => where.has(m.wallet.address.toLowerCase()));
-          const r = await Promise.allSettled(winners.map(async (m) => (await ft.connect(m.wallet).claim(eventId, where.get(m.wallet.address.toLowerCase()))).wait()));
-          log.info?.(`[demo] 活動 ${eventId} 開獎後：${crew.length} 個人頭中籤 ${winners.length} 個，領票成功 ${r.filter((x) => x.status === "fulfilled").length} 張`);
+          await stepCrew(rec, crewOps(ft, eventId), () => crews.save());
         } catch (e) {
-          log.warn?.(`[demo] 人頭領票失敗：${e.message}`);
+          log.warn?.(`[demo] 活動 ${eventId} 人頭處理失敗：${e.message}`); // 讀不到鏈上狀態，下一輪再試
+        }
+        if (before !== rec.state && rec.state === "done") {
+          const s = summarizeCrew(rec);
+          log.info?.(`[demo] 活動 ${eventId} 開獎後：${s.count} 個人頭中籤 ${s.won} 個，完成 ${s.done} 個${s.failed ? `、失敗 ${s.failed} 個` : ""}`);
         }
       }
-      if (!sybilCrews.size) {
-        clearInterval(crewTimer);
-        crewTimer = null;
-      }
-    }, 5000);
+    } catch (e) {
+      log.warn?.(`[demo] 人頭處理失敗：${e.message}`);
+    } finally {
+      crewTicking = false;
+    }
+    if (!crews.entries().some(([, rec]) => unfinishedCrew(rec))) {
+      clearInterval(crewTimer);
+      crewTimer = null;
+    }
+  }
+  function watchCrews() {
+    if (crewTimer || crewStopped) return;
+    crewTimer = setInterval(crewTick, cfg.sybilPollMs || 5000);
     crewTimer.unref?.();
   }
+  // 測試用：停掉背景處理，模擬服務關掉（之後另建一個實例接手）
+  app.locals.stopSybilWatcher = () => {
+    crewStopped = true;
+    clearInterval(crewTimer);
+    crewTimer = null;
+  };
+  if (demoToolsOn() && crews.entries().some(([, rec]) => unfinishedCrew(rec))) watchCrews(); // 服務重開：繼續處理上次的演練
 
+  // 和 ai/fairticket_ai/redteam.py 的 PROFILES 相同
+  const SYBIL_TACTICS = ["baseline", "slow_ring", "exchange_noise", "sweep_ring", "offchain_mules", "entry_key_sale"];
   const sybilMessage = (eventId, ts) => `FairTicket 紅隊演練
 活動:${eventId}
 時間:${ts}`;
   let sybilBusy = false;
+  // GET /v1/demo/sybils/:eventId：這場的演練進度（沒有演練過回傳 drill: null）。資料都是鏈上看得到的地址與數量
+  // eventStatus 是當下的鏈上狀態：開在別的分頁的風險頁靠它得知已經開獎（背景處理最多晚 5 秒才開始）
+  app.get("/v1/demo/sybils/:eventId", async (req, res) => {
+    if (!demoToolsOn()) return fail(res, "METHOD_NOT_ALLOWED");
+    const eventId = parseEventId(req.params.eventId);
+    if (!eventId) return fail(res, "BAD_REQUEST");
+    const drill = summarizeCrew(crews.get(eventId));
+    if (drill && unfinishedCrew(crews.get(eventId))) {
+      try {
+        drill.eventStatus = Number(await new Contract(cfg.contractAddress, cfg.abi || [], chain.provider).statusOf(eventId));
+      } catch {
+        drill.eventStatus = null;
+      }
+    }
+    res.json({ ok: true, drill });
+  });
   app.post("/v1/demo/sybils/:eventId", async (req, res) => {
     if (!demoToolsOn()) return fail(res, "METHOD_NOT_ALLOWED");
     if (!(await reserveAllows(res, "METHOD_NOT_ALLOWED"))) return;
@@ -466,6 +532,9 @@ function createApp({ cfg, identity, store, chain, chainNow, relayer = null, spon
     if (!eventId) return fail(res, "BAD_REQUEST");
     const who = signedBy(req, (ts) => sybilMessage(eventId, ts));
     if (!who) return fail(res, "AUTH_INVALID");
+    const tactic = SYBIL_TACTICS.includes(req.body?.tactic) ? req.body.tactic : "baseline";
+    const prev = crews.get(eventId);
+    if (prev?.members.length && prev.tactic !== tactic) return fail(res, "SYBIL_TACTIC_USED", prev.tactic);
     if (sybilBusy || over("sybil", 600_000, 6)) return fail(res, "RATE_LIMITED");
     sybilBusy = true;
     try {
@@ -473,35 +542,73 @@ function createApp({ cfg, identity, store, chain, chainNow, relayer = null, spon
       if (!organizer) return fail(res, "EVENT_NOT_FOUND");
       if (organizer.toLowerCase() !== who.toLowerCase()) return fail(res, "NOT_ORGANIZER");
       const ft = new Contract(cfg.contractAddress, cfg.abi, chain.provider);
-      const [status, zones] = await Promise.all([ft.statusOf(eventId), ft.getZones(eventId)]);
-      if (Number(status) !== 1 || zones.length !== 1) return fail(res, "BAD_REQUEST", "需要單一票區、登記中的抽選活動");
+      const [[info], status, zones] = await Promise.all([ft.getEventInfo(eventId), ft.statusOf(eventId), ft.getZones(eventId)]);
+      // 多票區抽選也可以：人頭一律只填第一志願「票區 0」（register 等於 registerZones(0, 不選)），付票區 0 的票價（抽選沒有無障礙席）
+      if (Number(info.mode) !== 0 || Number(status) !== 1 || !zones.length) return fail(res, "BAD_REQUEST", "需要登記中的抽選活動");
       const n = Math.min(Math.max(Number(req.body?.count) || 10, 3), 15);
+      const rec = prev?.members.length ? prev : newCrewRecord(tactic);
+      // 先保留序號再轉帳：演練中途失敗時，下次不會重複用到已經收過錢或登記過的錢包
+      const first = rec.next;
+      rec.next += n;
+      crews.set(eventId, rec);
+      crews.save();
       const price = zones[0].price;
       const gas = parseEther("0.0015"); // 「剛好票價＋手續費」：落在 AI 判定的 0.002 容許範圍內
-      const boss = Wallet.createRandom().connect(chain.provider);
-      const heads = Array.from({ length: n }, () => Wallet.createRandom().connect(chain.provider));
-      await (await sponsor.sendTransaction({ to: boss.address, value: (price + gas) * BigInt(n) + gas * 2n })).wait();
-      let nonce = await boss.getNonce();
-      const funds = [];
-      for (const h of heads) funds.push(await boss.sendTransaction({ to: h.address, value: price + gas, nonce: nonce++ }));
-      await Promise.all(funds.map((t) => t.wait()));
+      // 金額不固定：多 0.003–0.01（超出 AI 的容許範圍）；取到小數第 8 位，ME 測試網的金額要是 10^10 wei 的整數倍
+      const amount = () => (tactic === "baseline" ? price + gas : price + gas + parseEther((0.003 + Math.random() * 0.007).toFixed(8)));
+      const fresh = () => Wallet.createRandom().connect(chain.provider);
+      const heads = Array.from({ length: n }, (_, k) => crewWallet(eventId, "head", first + k));
+      const amounts = heads.map(amount);
+      const sum = (xs) => xs.reduce((a, b) => a + b, 0n);
+      async function pay(from, list) {
+        let nonce = from === sponsor ? null : await from.getNonce(); // 平台錢包由 NonceManager 管流水號
+        const txs = [];
+        for (const [to, value] of list) txs.push(await from.sendTransaction({ to, value, ...(nonce === null ? {} : { nonce: nonce++ }) }));
+        await Promise.all(txs.map((t) => t.wait()));
+      }
+      let boss = null;
+      if (tactic === "baseline") { // 平台 → 金主 → 每個人頭
+        boss = fresh();
+        await pay(sponsor, [[boss.address, sum(amounts) + gas * 2n]]);
+        await pay(boss, heads.map((h, i) => [h.address, amounts[i]]));
+      } else if (tactic === "slow_ring") { // 平台 → 金主 → 3 個中間錢包 → 人頭（分層注資）
+        boss = fresh();
+        const mids = [fresh(), fresh(), fresh()];
+        const share = mids.map((_, k) => sum(amounts.filter((_, i) => i % 3 === k)) + gas);
+        await pay(sponsor, [[boss.address, sum(share) + gas * 4n]]);
+        await pay(boss, mids.map((m, k) => [m.address, share[k]]));
+        await Promise.all(mids.map((m, k) => pay(m, heads.map((h, i) => [h, i]).filter(([, i]) => i % 3 === k).map(([h, i]) => [h.address, amounts[i]]))));
+      } else { // 其他手法：每個人頭各自從平台錢包（等同交易所）入金，沒有共同金主
+        await pay(sponsor, heads.map((h, i) => [h.address, amounts[i]]));
+      }
       const chainId = await chain.chainId();
       const expiry = (await chainNow()) + PASS_TTL_SEC;
       const sent = await Promise.all(heads.map(async (h) => {
         const id = await identity.lookup(h.address);
         const nullifier = computeNullifier(salt, id.did, eventId);
         const pass = await signPass(signer, { wallet: h.address, nullifier, eventId, expiry, chainId, contract: cfg.contractAddress });
-        return ft.connect(h).register(eventId, nullifier, expiry, pass, { value: price });
+        const c = ft.connect(h);
+        return sendTx(c.register, [eventId, nullifier, expiry, pass], { value: price });
       }));
       const rcs = await Promise.all(sent.map((t) => t.wait()));
-      const crew = rcs.map((rc, i) => {
-        const ev = rc.logs.map((l) => { try { return ft.interface.parseLog(l); } catch { return null; } }).find((x) => x?.name === "Registered");
-        return { wallet: heads[i], position: Number(ev.args.position) };
-      });
-      sybilCrews.set(eventId, [...(sybilCrews.get(eventId) || []), ...crew]);
+      // 登記成功就記下來：之後的資金回收失敗也不影響開獎後的自動領票
+      rec.members.push(...heads.map((h, k) => ({ i: first + k, address: h.address, stage: "registered" })));
+      rec.funder = boss?.address || rec.funder;
+      rec.txs.push(...rcs.map((r) => r.hash));
+      crews.save();
       watchCrews();
-      log.info?.(`[demo] 活動 ${eventId} 紅隊演練：金主 ${boss.address} → ${n} 個人頭`);
-      res.json({ ok: true, funder: boss.address, wallets: heads.map((h) => h.address), txs: rcs.map((r) => r.hash) });
+      if (tactic === "sweep_ring") { // 登記後把剩下的錢轉回同一個回收錢包（真實黃牛多半在活動後才做，這裡當場做）
+        const collector = rec.collector || fresh().address; // 同一場再加人頭時轉回同一個錢包
+        const unit = 10n ** 10n;
+        await Promise.all(heads.map(async (h) => {
+          const left = (await chain.provider.getBalance(h.address)) - parseEther("0.001");
+          if (left > 0n) await (await h.sendTransaction({ to: collector, value: left - (left % unit), nonce: 1 })).wait(); // 登記是第 0 筆；不查鏈上流水號（provider 會快取 250 毫秒）
+        }));
+        rec.collector = collector;
+        crews.save();
+      }
+      log.info?.(`[demo] 活動 ${eventId} 紅隊演練（${tactic}）：${boss ? `金主 ${boss.address} → ` : ""}${n} 個人頭`);
+      res.json({ ok: true, tactic, funder: boss?.address || null, collector: rec.collector, wallets: heads.map((h) => h.address), txs: rcs.map((r) => r.hash), drill: summarizeCrew(rec) });
     } catch (e) {
       log.warn?.(`[demo] 紅隊演練失敗：${e.message}`);
       fail(res, "CHAIN_UNAVAILABLE");

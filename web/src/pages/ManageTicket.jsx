@@ -86,6 +86,7 @@ function Content() {
     } catch {
       return notify("error", "金額格式不正確");
     }
+    if (wei % 10n ** 10n) return notify("error", "金額最多到小數第 8 位"); // ME Network 付款金額的最小單位
     if (wei > face) return notify("error", `轉讓價格不能高於原價 ${mec(face)}`);
     await act(KIND.offer, { a: tokenId, to: friend, c: wei }, (c) => c.offerToFriend(tokenId, friend, wei), { pending: "送出轉讓中…", success: "已送出，把轉讓連結傳給朋友" });
   }
@@ -126,7 +127,9 @@ function Content() {
         {ev.zones[ticket.zone]?.accessible ? (
           <div className="notice">無障礙席不能指定轉讓（避免被轉賣）。不能去的話，可以釋出到候補池或在退票期內退票，票會配給同樣有無障礙資格的人。</div>
         ) : transfersLeft <= 0 ? (
-          <div className="notice">你這場活動的轉讓次數已經用完了，可以改用「釋出到候補池」。</div>
+          <div className="notice">{ev.transferLimit === 0 && splits === 0
+            ? "這場活動主辦方沒有開放指定轉讓（防止私下轉賣）。不能去的話，請用「釋出到候補池」，系統會以原價配給候補的下一位。"
+            : "你這場活動的轉讓次數已經用完了，可以改用「釋出到候補池」。"}</div>
         ) : offer.to !== "0x0000000000000000000000000000000000000000" ? (
           <>
             <div className="notice">已向 <code>{offer.to}</code> 提出轉讓，價格 {mec(offer.price)}，等待對方確認。</div>

@@ -1,8 +1,10 @@
 // O4 AI 風險儀表板：分數排行、群組關係圖、中文說明；人工審查後才可取消票券（AI-2～AI-4、AD-1）
-import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { hexlify, keccak256 } from "ethers";
 import { useApp, useLoad, useNow } from "../lib/app";
-import { getEventMeta, getRisk, markReviewed, recomputeRisk, runSybilDrill } from "../lib/api";
+import { getEventMeta, getRisk, markReviewed, getSybilDrill, putEventMeta, recomputeRisk, runSybilDrill } from "../lib/api";
+import { downloadJson } from "./OrgCreate";
 import { loadEvent, loadTickets, short } from "../lib/chain";
 import { REVOKE_REASONS } from "../lib/config";
 import { explainError } from "../lib/errors";
@@ -14,10 +16,11 @@ import { ModelEval, ScoreBar, ScoreHistogram } from "../components/RiskCharts";
 const LEVEL = { high: "高風險", medium: "中風險", low: "低風險" };
 
 export default function OrgRisk() {
+  const { id } = useParams();
   return (
     <div className="page wide">
       <NeedAccount text="請先在右上角選擇主辦方帳號">
-        <Content />
+        <Content key={id} />
       </NeedAccount>
     </div>
   );
@@ -25,13 +28,42 @@ export default function OrgRisk() {
 
 function Content() {
   const { id } = useParams();
-  const { cfg, contract, signer, address, notify, send, txLink } = useApp();
+  const { cfg, contract, signer, address, notify, send, txLink, refresh } = useApp();
   const now = useNow();
   const [risk, setRisk] = useState(null);
   const [busy, setBusy] = useState(false);
   const [filter, setFilter] = useState("flagged");
   const [selected, setSelected] = useState(null);
   const [reason, setReason] = useState({});
+  const [drill, setDrill] = useState(null); // 紅隊演練的進度（存在身分驗證服務，換頁或服務重開都還在）
+  const [drillKey, setDrillKey] = useState(0);
+
+  // 演練還沒處理完就持續更新進度；開獎後人頭領完票時重新讀票券，取消按鈕才會出現
+  useEffect(() => {
+    if (!cfg?.demoTools) return undefined;
+    let alive = true;
+    let timer = null;
+    let lastState = null;
+    const poll = async () => {
+      try {
+        const { drill: d } = await getSybilDrill(id);
+        if (!alive) return;
+        setDrill(d);
+        // 開獎了（可能是在別的分頁）或處理完了：重新讀活動與票券，狀態文字與取消按鈕才會跟上
+        const key = d ? `${d.state}:${d.eventStatus ?? ""}` : null;
+        if (lastState !== null && key !== lastState) refresh();
+        lastState = key;
+        if (d && (d.state === "waiting" || d.state === "processing")) timer = setTimeout(poll, 4000);
+      } catch {
+        if (alive) timer = setTimeout(poll, 10000);
+      }
+    };
+    poll();
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [id, cfg?.demoTools, drillKey]);
 
   const { data, error, loading } = useLoad(async () => {
     const [ev, meta, tickets] = await Promise.all([loadEvent(contract, id), getEventMeta(id), loadTickets(contract)]);
@@ -52,9 +84,12 @@ function Content() {
   if (loading && !data) return <Loading />;
   if (error) return <ErrorBox error={error} />;
   const { ev, meta, tickets } = data;
+  if (!ev) return <div className="notice bad">找不到活動 #{id}（本機鏈重開後，之前建立的活動都會消失）。</div>;
   if (ev.organizer.toLowerCase() !== address.toLowerCase()) return <div className="notice bad">只有這場活動的主辦方可以查看風險分數。</div>;
 
   const accounts = risk?.accounts || [];
+  // 開獎後人頭還在領票／釋出／轉讓：這時重新分析看到的是做到一半的鏈上資料
+  const crewBusy = !!drill && (drill.state === "processing" || (drill.state === "waiting" && (drill.eventStatus === 4 || ev.status === "Drawn")));
   const counts = { high: 0, medium: 0, low: 0 };
   accounts.forEach((a) => counts[a.level]++);
   const shown = accounts.filter((a) => (filter === "flagged" ? a.level !== "low" : filter === "all" ? true : a.level === filter));
@@ -101,14 +136,14 @@ function Content() {
 
       <div className="row" style={{ marginBottom: 12 }}>
         <button className="btn" disabled={busy} onClick={() => load(getRisk)}>{busy ? "處理中…" : risk ? "重新載入" : "簽章並查看分數"}</button>
-        <button className="btn ghost" disabled={busy} onClick={() => load(recomputeRisk)}>重新分析鏈上資料</button>
+        <button className="btn ghost" disabled={busy || crewBusy} onClick={() => load(recomputeRisk)}>{crewBusy ? "人頭處理中，完成後才能重新分析" : "重新分析鏈上資料"}</button>
       </div>
 
       {risk && !risk.computed && <div className="notice">這場活動還沒分析過，請按「重新分析鏈上資料」。</div>}
 
       {cfg?.demoTools && (
-        <SybilDrill eventId={Number(id)} ev={ev} signer={signer} notify={notify} txLink={txLink} disabled={busy}
-          onDone={() => load(recomputeRisk)} />
+        <SybilDrill eventId={Number(id)} ev={ev} meta={meta} signer={signer} notify={notify} txLink={txLink} disabled={busy}
+          drill={drill} onDrill={(d) => { setDrill(d); setDrillKey((k) => k + 1); }} onDone={() => load(recomputeRisk)} />
       )}
 
       {accounts.length > 0 && (
@@ -120,10 +155,12 @@ function Content() {
             <div className="stat"><div className="k">已審查</div><div className="v">{accounts.filter((a) => a.reviewed).length}</div></div>
           </div>
 
+          <TransferStats accounts={accounts} />
+
           <div className="card">
             <h2>資金關係圖</h2>
-            <p className="hint">每個框是一個群組，由左到右是「錢從哪來 → 誰登記 → 錢回到哪」。圓點是登記者（數字＝風險分數），圓形錢包是資金來源或回收錢包；箭頭上的光點是錢的流向。交易所等大型熱錢包不畫入。</p>
-            <RiskGraph graph={risk.graph} selected={selected} onSelect={setSelected} />
+            <p className="hint">每個框是一個群組，由左到右是完整的金流：上游金主 → 資金來源 → 登記者 → 買家 → 回收錢包。圓點是登記者（數字＝風險分數，右上角的小方塊表示有拿到票），錢包圖示是金主或回收錢包；箭頭上的光點是錢的流向。交易所人人都用，不算關係，只用灰線標示錢從那裡來。圖下方的「路徑說明」把同一個群組照順序寫成文字。</p>
+            <RiskGraph graph={risk.graph} accounts={accounts} selected={selected} onSelect={setSelected} />
           </div>
 
           <div className="card">
@@ -153,6 +190,33 @@ function Content() {
       <ModelEval />
       <PostCheck eventId={Number(id)} />
     </>
+  );
+}
+
+// 整場的轉讓與釋出概況（2026-11-14 紅隊評估）：找真人當人頭、鏈下收錢、0 元轉讓給買家，個別看和「送朋友」一模一樣，
+// AI 不會因此把個人標成高風險；但整場有很多人這樣做時，主辦方從比例看得出來。只呈現數字，不指控個人。
+// 門檻是經驗值：模擬裡正常人幾乎不會把票全部轉出；20 個人頭占 220 人登記時，轉出比例約 10%。
+const GIVEAWAY_WARN_RATIO = 0.08, GIVEAWAY_WARN_MIN = 5;
+function TransferStats({ accounts }) {
+  const got = accounts.filter((a) => a.features?.acquired);
+  if (!got.length) return null;
+  const gave = got.filter((a) => a.features.gave_away_all);
+  const free = gave.filter((a) => (a.features.transfer_discount ?? 0) >= 0.99);
+  const fast = got.filter((a) => a.features.release_after_claim_hr != null && a.features.release_after_claim_hr < 24);
+  const pct = (n) => `${Math.round((100 * n) / got.length)}%`;
+  const warn = gave.length >= GIVEAWAY_WARN_MIN && gave.length / got.length >= GIVEAWAY_WARN_RATIO;
+  return (
+    <div className="card">
+      <h2>轉讓與釋出概況</h2>
+      <p className="hint">整場的統計，不針對個人。把票送給朋友很正常，但比例很高時，可能有人找真人代買、私下收錢後轉給買家；這種做法從單一帳號看不出來。</p>
+      <div className="stats">
+        <div className="stat"><div className="k">拿到票的帳號</div><div className="v">{got.length}</div></div>
+        <div className="stat"><div className="k">把票全部轉給別人</div><div className="v" style={warn ? { color: "var(--warn)" } : undefined}>{gave.length}<span className="small muted">（{pct(gave.length)}）</span></div></div>
+        <div className="stat"><div className="k">其中以 0 元轉出</div><div className="v">{free.length}</div></div>
+        <div className="stat"><div className="k">領票後一天內釋出</div><div className="v">{fast.length}<span className="small muted">（{pct(fast.length)}）</span></div></div>
+      </div>
+      {warn && <div className="notice" style={{ marginTop: 10 }}>把票全部轉出的比例偏高（{pct(gave.length)}）。這不代表個別帳號有問題，取消票券前請先個別確認；下一場熱門活動可以考慮「不開放轉讓＋每人限購 1 張」，票就只能釋出回候補池，無法交給指定的買家。</div>}
+    </div>
   );
 }
 
@@ -264,18 +328,104 @@ function RiskGroup({ g, selected, onSelect, ticketOf, canRevoke, reason, setReas
   );
 }
 
-// 紅隊演練：證明 AI 不是寫死的畫面——現場製造一個新的人頭集團，再重新分析，看 AI 能不能抓到
-function SybilDrill({ eventId, ev, signer, notify, txLink, disabled, onDone }) {
-  const [n, setN] = useState(10);
+// 紅隊演練的攻擊手法（與 ai/fairticket_ai/redteam.py 的 PROFILES 相同；後端 /v1/demo/sybils 依此建立資金路徑）
+const TACTICS = [
+  { key: "baseline", label: "共同金主", desc: "1 個金主把「剛好票價」轉給每個人頭，人頭幾乎同時登記。最典型的人頭集團。" },
+  { key: "slow_ring", label: "分層注資", desc: "金主先把錢分給 3 個中間錢包，再由中間錢包轉給人頭，金額不固定，想把金主藏在第二層。" },
+  { key: "exchange_noise", label: "交易所入金", desc: "每個人頭各自從交易所（這裡是平台錢包）入金、金額不固定，彼此沒有共同金主；中籤後立刻把票釋出。" },
+  { key: "sweep_ring", label: "資金回收", desc: "同「交易所入金」，但登記完每個人頭把剩下的錢轉回同一個回收錢包（真實黃牛多在活動後做，這裡當場做）。" },
+  { key: "offchain_mules", label: "租真人＋0 元轉票", desc: "像找真人當人頭：各自入金、沒有共同金主；中籤後以 0 元指定轉讓給買家，錢在鏈下收。" },
+  { key: "entry_key_sale", label: "賣入場金鑰", desc: "同上，但不轉票，而是把手機的入場金鑰交給買家。鏈上看起來跟一般粉絲完全一樣，用來展示 AI 的盲點。" },
+];
+
+// 換手法重測：用這場的票區與規則建一場新的抽選活動（登記立即開始），建好直接到新活動的演練頁。
+// 種子照建立活動頁的做法下載成檔案，開獎時在管理頁上傳。
+function NewDrillEvent({ ev, meta, disabled }) {
+  const { cfg, contract, signer, send, notify, chainNow } = useApp();
+  const nav = useNavigate();
   const [busy, setBusy] = useState(false);
-  const [last, setLast] = useState(null);
-  const ready = ev.status === "Registering" && ev.mode !== "batch";
+  async function create() {
+    setBusy(true);
+    try {
+      const seed = hexlify(crypto.getRandomValues(new Uint8Array(32)));
+      const commit = keccak256(seed);
+      const t = chainNow();
+      const p = {
+        mode: 0, maxPerPerson: ev.maxPerPerson, royaltyBps: ev.royaltyBps,
+        transferLimit: Math.max(1, ev.transferLimit), // 「0 元轉票」要能指定轉讓
+        onePerHolder: ev.onePerHolder, batchSecs: 0,
+        regStart: t, regEnd: t + 86400, revealDeadline: t + 86400 + 3600, startTime: t + 8 * 86400,
+      };
+      const zones = ev.zones.map((z) => ({ price: z.price, supply: z.supply, accessible: false }));
+      const rc = await send((c) => c.createEvent(p, zones, commit), { pending: "建立演練活動中…", success: "演練活動已建立" });
+      if (!rc) return;
+      const created = rc.logs.map((l) => { try { return contract.interface.parseLog(l); } catch { return null; } }).find((l) => l?.name === "EventCreated");
+      const newId = Number(created.args.eventId);
+      const base = (meta?.title || `活動 #${ev.id}`).replace(/（紅隊演練）$/, "");
+      const title = `${base}（紅隊演練）`;
+      downloadJson(`fairticket-seed-event-${newId}.json`, { app: "FairTicket", eventId: newId, seed, seedCommit: commit, chainId: cfg.chainId, contract: cfg.contract, title });
+      try {
+        const m = meta || {};
+        await putEventMeta(signer, newId, {
+          title, description: m.description || "", venue: m.venue || "", organizer_name: m.organizer_name || "", poster_url: m.poster_url || "", notice: m.notice || "",
+          ...(m.zones ? { zones: m.zones } : {}),
+        });
+      } catch (err) {
+        notify("error", `活動已上鏈，但活動資訊儲存失敗：${err.message}`, 8000);
+      }
+      notify("success", `已建立活動 #${newId}，種子檔已下載（開獎時要上傳）`, 6000);
+      nav(`/org/${newId}/risk`);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="row" style={{ marginTop: 12 }}>
+      <button className="btn ghost" disabled={busy || disabled} onClick={create}>{busy ? "建立中…" : "用同樣設定建一場新的演練活動"}</button>
+      <span className="small muted">票區、票價、限購照抄，登記立即開始；會下載新的種子檔。</span>
+    </div>
+  );
+}
+
+// 紅隊演練：證明 AI 不是寫死的畫面——現場製造一個新的人頭集團，再重新分析，看 AI 能不能抓到。
+// 一場只演練一種手法（混在一起 AI 的分群會互相干擾）；進度存在身分驗證服務，換頁回來還看得到
+const AFTER_TEXT = { release: "領票後立刻釋出", gift: "領票後 0 元指定轉讓給買家", claim: "領票" };
+
+function DrillProgress({ drill, ev, txLink }) {
+  const t = TACTICS.find((x) => x.key === drill.tactic);
+  const head = (
+    <>
+      已演練「{t?.label || drill.tactic}」：{drill.funder ? <>金主 <code>{short(drill.funder)}</code> → </> : "各自入金 → "}{drill.count} 個人頭
+      {drill.collector && <>，回收到 <code>{short(drill.collector)}</code></>}
+      {txLink(drill.txs[0]) && <> · <a href={txLink(drill.txs[0])} target="_blank" rel="noreferrer">看其中一筆登記交易 ↗</a></>}
+    </>
+  );
+  let body;
+  if (drill.state === "cancelled") body = "活動已取消，人頭不會再有動作。";
+  else if (drill.state === "waiting" && ev.status !== "Drawn" && drill.eventStatus !== 4) body = <>開獎後中籤的人頭會自動{AFTER_TEXT[drill.after]}。現在按「重新分析鏈上資料」看的是登記階段的結果；開獎請到<Link to={`/org/${ev.id}`}>活動管理</Link>（本機可以快轉到登記截止）。</>;
+  else if (drill.state !== "done") body = <>開獎後人頭處理中（{AFTER_TEXT[drill.after]}）：已完成 {drill.done}／{drill.won || "…"} 個{drill.failed ? `，失敗 ${drill.failed} 個` : ""}。完成前請先不要重新分析，看到的會是做到一半的資料。</>;
+  else body = <>開獎後處理完畢：中籤 {drill.won} 個，完成 {drill.done} 個{drill.failed ? <>，<b>失敗 {drill.failed} 個</b>（請看身分驗證服務的日誌）</> : ""}。現在按「重新分析鏈上資料」看開獎後的結果。</>;
+  return (
+    <div className={`notice small${drill.state === "done" || drill.state === "cancelled" ? "" : " warn"}`} style={{ marginBottom: 0 }}>
+      <p style={{ margin: 0 }}>{head}</p>
+      <p style={{ margin: "4px 0 0" }}>{body}</p>
+    </div>
+  );
+}
+
+function SybilDrill({ eventId, ev, meta, signer, notify, txLink, disabled, drill, onDrill, onDone }) {
+  const [n, setN] = useState(10);
+  const [pick, setPick] = useState("baseline");
+  const [busy, setBusy] = useState(false);
+  const tactic = drill?.tactic || pick; // 演練過就固定同一種手法，只能再加人頭
+  const ready = ev.status === "Registering" && ev.mode !== "batch"; // 多票區抽選時人頭都登記第一個票區
+  const t = TACTICS.find((x) => x.key === tactic);
   async function run() {
     setBusy(true);
-    notify("pending", `紅隊演練：建立 1 個金主與 ${n} 個人頭錢包，轉帳並登記中…`, 0);
+    notify("pending", `紅隊演練（${t.label}）：建立 ${n} 個人頭錢包，轉帳並登記中…`, 0);
     try {
-      const r = await runSybilDrill(signer, eventId, n);
-      setLast(r);
+      const r = await runSybilDrill(signer, eventId, n, tactic);
+      onDrill(r.drill);
       notify("success", `${r.wallets.length} 個人頭已登記成功（合約擋不下來），AI 重新分析中…`, 5000);
       await onDone();
     } catch (e) {
@@ -288,27 +438,30 @@ function SybilDrill({ eventId, ev, signer, notify, txLink, disabled, onDone }) {
     <div className="card drill">
       <h2>紅隊演練：現場製造人頭集團</h2>
       <p className="hint" style={{ marginTop: 0 }}>
-        按下後系統當場建立 1 個金主錢包和數個人頭錢包：金主把「剛好票價」轉給每個人頭，人頭們幾乎同時登記。
-        每個人頭都是不同的模擬 ME ID（等同向真人租身分），合約的「一人一票」擋不下來——接著看 AI 能不能只從資金關係把他們抓出來。
-        開獎後，中籤的人頭會自動領票（像真的黃牛一樣），你就可以在這裡取消他們的票。
+        按下後系統當場用真的交易建立一批人頭錢包並登記。每個人頭都是不同的模擬 ME ID（等同向真人租身分），
+        合約的「一人一票」擋不下來，接著看 AI 能不能只從鏈上的資金關係把他們抓出來。開獎後中籤的人頭會自動領票，你就可以在這裡取消他們的票。
+        現場無法快轉時間，「提早幾天養錢包、分散登記時間」要用指令版重播（<code>npm run attack</code>）。
       </p>
-      {ready ? (
-        <div className="row">
-          <select value={n} onChange={(e) => setN(Number(e.target.value))} aria-label="人頭數量" style={{ width: "auto" }}>
-            {[5, 10, 15].map((x) => <option key={x} value={x}>{x} 個人頭</option>)}
-          </select>
-          <button className="btn danger" disabled={busy || disabled} onClick={run}>{busy ? "演練中…（約 10–60 秒）" : "開始演練"}</button>
-        </div>
-      ) : (
-        <p className="notice small" style={{ margin: 0 }}>需要「登記中」的單一票區抽選活動。本機 demo 請到活動 #2；體驗模式可以自己建一場抽選活動。</p>
+      {ready && (
+        <>
+          <p className="small" style={{ marginTop: 0 }}><b>{t.label}：</b>{t.desc}</p>
+          <div className="row">
+            <select value={tactic} onChange={(e) => setPick(e.target.value)} disabled={!!drill} aria-label="攻擊手法" style={{ width: "auto" }}>
+              {TACTICS.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
+            </select>
+            <select value={n} onChange={(e) => setN(Number(e.target.value))} aria-label="人頭數量" style={{ width: "auto" }}>
+              {[5, 10, 15].map((x) => <option key={x} value={x}>{x} 個人頭</option>)}
+            </select>
+            <button className="btn danger" disabled={busy || disabled} onClick={run}>{busy ? "演練中…（約 10–60 秒）" : drill ? "再加一批人頭" : "開始演練"}</button>
+          </div>
+          {drill && <p className="small muted">同一場只演練一種手法，不同手法的人頭混在一起，AI 的分群會互相干擾。要試別的手法請建一場新的演練活動。</p>}
+        </>
       )}
-      {last && (
-        <p className="small" style={{ marginBottom: 0 }}>
-          上次演練：金主 <code>{short(last.funder)}</code> → {last.wallets.length} 個人頭
-          {txLink(last.txs[0]) && <> · <a href={txLink(last.txs[0])} target="_blank" rel="noreferrer">看其中一筆登記交易 ↗</a></>}
-          。往下看關係圖，應該多出一個紅色框。
-        </p>
+      {!ready && !drill && (
+        <p className="notice small" style={{ margin: 0 }}>需要「登記中」的抽選活動（多票區時人頭都登記第一個票區）。可以按下面的按鈕用這場的設定建一場新的演練活動。</p>
       )}
+      {drill && <DrillProgress drill={drill} ev={ev} txLink={txLink} />}
+      <NewDrillEvent ev={ev} meta={meta} disabled={busy || disabled} />
     </div>
   );
 }

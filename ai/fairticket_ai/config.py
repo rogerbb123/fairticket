@@ -2,13 +2,17 @@ import json
 import os
 from pathlib import Path
 
-from dotenv import load_dotenv
+from dotenv import dotenv_values, load_dotenv
 
 ROOT = Path(__file__).resolve().parents[2]
 AI_DIR = ROOT / "ai"
 DATA_DIR = AI_DIR / "data"
 DEPLOY_DIR = ROOT / "deployments"
 
+# 有 .env.<FT_NETWORK> 就先讀（先讀到的優先）：真實模式與體驗模式各自的設定放各自的檔案
+_net = os.getenv("FT_NETWORK") or dotenv_values(ROOT / ".env").get("FT_NETWORK")
+if _net:
+    load_dotenv(ROOT / f".env.{_net}")
 load_dotenv(ROOT / ".env")
 
 NETWORK = os.getenv("FT_NETWORK", "localhost")
@@ -49,6 +53,11 @@ def load_abi() -> list:
     return json.loads((DEPLOY_DIR / "FairTicket.abi.json").read_text(encoding="utf-8"))
 
 
+SIM_EXCHANGE = "0xexchange"
+
+
 def known_exchanges() -> set[str]:
     raw = os.getenv("KNOWN_EXCHANGE_WALLETS", "")
-    return {a.strip().lower() for a in raw.split(",") if a.strip()}
+    # SIM_EXCHANGE：離線重播裡的交易所代號。人數少的情境裡它注資不到 HUB_OUT_DEGREE 個人，
+    # 不列在這裡的話所有人會經由它連成同一個群組（2026-11-13 紅隊評估）。
+    return {a.strip().lower() for a in raw.split(",") if a.strip()} | {SIM_EXCHANGE}

@@ -785,8 +785,11 @@ function Rules({ ev, meta }) {
         )}
         <li><b>限購：</b>每位真人（ME ID）每場累計最多 {ev.maxPerPerson} 張，換錢包也一樣。轉給朋友的票仍算在額度內；釋出的票被別人接手後、或在退票期內退票後，可以再買；被主辦方取消的票不退還額度。</li>
         <li>
-          <b>轉讓：</b>只能以原價以下轉給有 ME ID 的朋友，每人 {ev.transferLimit} 次
-          {ev.maxPerPerson > 1 && "；買多張的人另外可以分票（張數 − 1 次）"}，主辦方抽成 {royalty}%。也可以釋出到候補池，系統以原價配給下一位。
+          <b>轉讓：</b>
+          {ev.transferLimit === 0 && ev.maxPerPerson <= 1
+            ? "本場不開放指定轉讓（防止私下轉賣）。不能去的話可以釋出到候補池，系統以原價配給下一位。"
+            : <>只能以原價以下轉給有 ME ID 的朋友，{ev.transferLimit === 0 ? "本場不開放一般轉讓" : `每人 ${ev.transferLimit} 次`}
+              {ev.maxPerPerson > 1 && "；買多張的人另外可以分票（張數 − 1 次）"}，主辦方抽成 {royalty}%。也可以釋出到候補池，系統以原價配給下一位。</>}
         </li>
         {ev.onePerHolder && <li><b>一人一張入場：</b>同一位持票人只能用一張票入場，多買的票必須在活動前分給朋友。</li>}
         {ev.mode === "batch" && ev.zones.some((z) => z.accessible) && <li><b>無障礙席：</b>需通過無障礙資格確認，與一般票同時開賣、同樣分批；每人可買本人＋1 位陪同。</li>}

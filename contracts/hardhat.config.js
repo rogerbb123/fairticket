@@ -1,5 +1,18 @@
 require("@nomicfoundation/hardhat-toolbox");
-require("dotenv").config({ path: require("path").join(__dirname, "..", ".env") });
+if (process.env.FT_SKIP_DOTENV !== "1") {
+  // 有 .env.<網路> 就先讀（先讀到的優先）：兩個測試網模式各自的簽章金鑰與鹽值放各自的檔案，不會部署錯
+  const root = require("path").join(__dirname, "..");
+  const i = process.argv.indexOf("--network");
+  const net = process.env.HARDHAT_NETWORK || (i > 0 && process.argv[i + 1]);
+  if (net) require("dotenv").config({ path: require("path").join(root, `.env.${net}`), quiet: true });
+  require("dotenv").config({ path: require("path").join(root, ".env") });
+}
+
+// 只把 *.test.js 當測試檔：不帶參數的 hardhat test 會載入 test/ 底下所有 .js，連共用工具 helpers.js、wp1-helpers.js 也算進去。
+// Windows 上同一個工具模組因此被載入兩次，夾具錯亂，出現 102 項假失敗（2026-11-24 紅隊總表）。
+const { subtask } = require("hardhat/config");
+const { TASK_TEST_GET_TEST_FILES } = require("hardhat/builtin-tasks/task-names");
+subtask(TASK_TEST_GET_TEST_FILES).setAction(async (args, hre, runSuper) => (await runSuper(args)).filter((f) => /\.test\.js$/.test(f)));
 
 const { ME_EVM_RPC_URL, ME_EVM_CHAIN_ID, DEPLOYER_KEY } = process.env;
 

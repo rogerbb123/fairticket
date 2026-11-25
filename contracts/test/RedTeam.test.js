@@ -153,3 +153,20 @@ it('R-12 C-1 F-01 限購 1、轉讓 0：釋出後不能買回累積轉讓次數'
   await expect(f.ft.connect(f.fans[0]).offerToFriend(t.tokenId, f.fans[1].address, 0)).to.be.revertedWithCustomError(f.ft, 'LimitReached');
   await f.assertSolvent([ev.eventId]);
 });
+
+// 2026-11-14 紅隊評估（offchain_mules）：找真人當人頭、鏈下收錢、以 0 元指定轉讓交貨，鏈上和「送朋友」一模一樣，AI 分不出來。
+// 對策是合約層：主辦方設「不開放轉讓＋每人 1 張」時，票只能釋出回候補池，由系統配給候補的下一位，賣家無法把票交給買家。
+it("R-13 TR-7：不開放轉讓＋每人 1 張 → 人頭無法把票交給指定買家，只能釋出給候補的下一位", async function () {
+  const f = await loadFixture(deployFixture);
+  const { ev, winners, waitlist } = await f.setupDrawn({ supply: 3, nFans: 6, transferLimit: 0, maxPerPerson: 1 });
+  const mule = winners[0];
+  const buyer = f.outsider;
+  const tokenId = await f.claimTicket(ev, mule);
+  await expect(f.ft.connect(mule.signer).offerToFriend(tokenId, buyer.address, 0)).to.be.revertedWithCustomError(f.ft, "LimitReached");
+  await expect(f.ft.connect(mule.signer).transferFrom(mule.signer.address, buyer.address, tokenId)).to.be.revertedWithCustomError(f.ft, "TransferDisabled");
+  // 唯一的出路：釋出到候補池 → 配給候補第一位（不是買家），人頭只拿回原價
+  await f.ft.connect(mule.signer).releaseToPool(tokenId);
+  await f.ft.matchPool(ev.eventId, 0, 10);
+  expect(await f.ft.ownerOf(tokenId)).to.equal(waitlist[0].signer.address);
+  expect(await f.ft.ownerOf(tokenId)).to.not.equal(buyer.address);
+});

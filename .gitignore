@@ -1,6 +1,7 @@
 # 機密
 .env
 .env.*
+*.env
 !.env.example
 
 # 依賴與建置
@@ -21,6 +22,9 @@ contracts/coverage/
 deployments/localhost.json
 deployments/*.localhost.json
 deployments/mock-identities.json
+# 紅隊演練的人頭名單（體驗模式也會產生）
+deployments/sybil-crews.*.json
+deployments/*.tmp
 ai/data/risk-*.json
 ai/data/graph-*.json
 ai/data/chain-cache-*.json
@@ -34,3 +38,6 @@ seed-event-*.json
 
 # 前端截圖（web/scripts/screens.mjs 產生）
 web/screens/
+
+# 攻擊重播的測試錢包種子與交易日誌
+.attack/

@@ -1,5 +1,9 @@
 # FairTicket 實作計畫（2026-11-11 起）
 
+> **進度（2026-11-15）**：分支 `redteam-testnet`（接在 `integration` 之後，已推、未開 PR）加了鏈上攻擊重播（本機快轉版與照真實時間版）、測試網健康檢查與真身分驗證腳本、AI 三項修正（小集團、人數少的活動、多層注資）、R-13（不開放轉讓）、後台轉讓統計；合約 147、身分驗證服務 48、AI 145 個測試，端對端 22/22。
+>
+> **進度（2026-11-16）**：ME 測試網已重新部署修補後的兩份合約（真實 `0xE192…81a1`、體驗 `0x2ed1…b814`），兩個模式的簽章金鑰與鹽值分放 `.env.metestnet`／`.env.metestnetdemo`；`check-testnet` 兩個模式全過。體驗合約上照真實時間跑完攻擊重播（12 人集團＋24 正常人，含一小時入金間隔）：集團 12/12 高風險、正常群體 0 誤判、有票黃牛 8/8，262 筆交易，測試幣已回收。實跑發現 ME 測試網的付款金額必須是 10^10 wei 的整數倍，腳本與前端輸入已處理。後台的資金關係圖改成畫完整金流（上游金主 → 資金來源 → 登記者 → 買家 → 回收錢包）並附文字路徑說明（規格 05 第 7 節）；AI 測試 146 個。還沒做：隊員的真身分測試（`check-real`）、Supabase、服務與網頁的公開部署、WP-6。
+>
 > **進度（2026-11-12）**：WP-0～WP-5 都已實作並在本機驗收（合約 136、身分驗證服務 41、AI 85 個測試；端對端 22/22），各在自己的分支上，整合分支 `integration` 合併了全部。`integration` 已推上 GitHub，CI 第一次執行全綠。還沒做：合併進 `main`、階段 3 之後（測試網部署、整合測試、WP-6）。
 
 依據：[審查報告](review-2026-11-11.md)、[規格](spec/)、[呈現規劃](presentation.md) 的時程（12/6 繳交、12/24 Demo Day、12/6 之後不再加功能）。
@@ -71,7 +75,7 @@
 2. 這個模式有自己的合約、`PASS_SIGNER_KEY`、`SECRET_SALT`（不與另一個模式共用；鹽值上線後不可更換）。
 3. `deployments/<network>.json` 含主合約、`sales`、`relay` 三個地址與 `deploymentId`；`deployments/FairTicket.abi.json` 是這次編譯產生的。
 4. Supabase 已執行最新的 `supabase/schema.sql`。第六版（C-7）還沒上線時，兩個模式各用一個專案。
-5. 服務設定：`TRUST_PROXY`（在反向代理後面時）、`CORS_ORIGINS`、`RPC_RATE_PER_MIN`、`PLATFORM_RESERVE_MEC`；真實模式 `IDENTITY_MODE=mehub`；AI `LLM_BACKEND=api`。
+5. 服務設定：`TRUST_PROXY`（在反向代理後面時）、`CORS_ORIGINS`、`RPC_RATE_PER_MIN`、`PLATFORM_RESERVE_MEC`；真實模式 `IDENTITY_MODE=mehub`；AI `LLM_BACKEND=api`。AI 的 `KNOWN_EXCHANGE_WALLETS` 要包含平台錢包（發測試幣的 `KEEPER_KEY` 地址）與跑攻擊測試的資金來源錢包，否則人少時所有領過測試幣的人會被連成同一個群組。
 6. 平台錢包有足夠的測試幣；`/v1/health` 的 `platformLow` 是 `false`。
 7. 重跑種子腳本；`/live` 兩個模式都看得到事件與三個合約地址。
 8. 全隊跑過 `npm run check-meid -- <地址>`。

@@ -14,8 +14,11 @@
 - `npm run dev:phone`：HTTPS 版（手機相機需要）；`npm run check-meid -- <地址>`：查 ME 測試網的 KYC 等級
 - 單一模組：`npm --prefix contracts test`、`npm --prefix pass-service test`、`node scripts/run-py.js -m pytest -q tests`（工作目錄是 `ai/`）
 
+- 測試網：`npm run check-testnet -- metestnet`／`npm run check-real -- <eventId> <地址…>` 為只讀檢查；`npm run attack:testnet` 僅可在體驗合約重播，`npm run attack:live-local` 為真實時間本機排練（詳見 06-testing）。
+
 ## 網路參數（規格書 16.1）
 - ME Network 測試網 EVM RPC `http://118.175.0.249:8545`、chain ID `400`（只有 http，瀏覽器一律走 `pass-service` 的 `/v1/rpc`）
+- **付款金額的最小單位是 10^10 wei（0.00000001 MEC）**：交易附帶的金額不是它的整數倍，節點直接拒絕（`tx value … is not divisible by 10000000000`，2026-11-15 實測）；合約內部轉出的金額不受限（以估算驗證）。前端的票價與轉讓價格輸入已檢查，腳本送錢前要先進位。本機鏈沒有這個限制，測不出來
 - 合約：Solidity 0.8.24、evmVersion `paris`、OpenZeppelin **5.0.2**（5.1 以上用到 `mcopy`，與 paris 不相容）
 
 ## 不能破壞的約定
@@ -29,8 +32,8 @@
 - **志願配位一致**：`contracts/lib/lottery.js` 與 `web/src/lib/signing.js` 的 `allocate` 必須與合約 `_allocate` 相同。
 - **申請通行證的本人證明**：`passAuthMessage` 在 `pass-service/src/signing.js` 與 `web/src/lib/signing.js` 必須相同（`signing-web.test.js` 交叉比對）；前端 `requestPass(signer, …)` 要傳簽章者，不是地址。
 - **入場金鑰授權最長 15 分鐘**：合約 `MAX_ENTRY_KEY_TTL`、`contracts/lib/signing.js`、`web/src/lib/signing.js` 三處一致。不要再放寬：長時間授權等於讓人頭事先把入場資格交給買家（2026-11-10 安全檢查）。
-- **AI 風險分數**：高風險只給所屬群組 ≥ 3 人（`MIN_HIGH_CLUSTER`）；個人行為（例如把票 0 元轉出）最高中風險。改模型後跑 `python -m fairticket_ai.redteam` 與 `tests/test_redteam.py`，任何手法都不能讓正常人被標高風險。
-- **本機與測試網共用 .env**：`npm run dev` 會強制 `FT_NETWORK=localhost`、`IDENTITY_MODE=mock`、`KEEPER_KEY` 留空（Hardhat #19）；單獨啟動服務時才讀 `.env` 的測試網設定。
+- **AI 風險分數**：高風險只給所屬群組 ≥ 3 人（`MIN_HIGH_CLUSTER`），群組人數 3 人起算、5 人滿分（`SIZE_FLOOR`、`SIZE_FULL`）；發幣錢包要列在 `KNOWN_EXCHANGE_WALLETS`；多層注資的群組（`layered_funding`）至少中風險；個人行為（例如把票 0 元轉出）最高中風險。改模型後跑 `python -m fairticket_ai.redteam` 與 `tests/test_redteam.py`，任何手法都不能讓正常人被標高風險。
+- **本機與測試網共用 .env**：`npm run dev` 會強制 `FT_NETWORK=localhost`、`IDENTITY_MODE=mock`、`KEEPER_KEY` 留空（Hardhat #19）；單獨啟動服務時才讀 `.env` 的測試網設定。測試網兩個模式各有一個 `.env.metestnet`／`.env.metestnetdemo`（簽章金鑰、鹽值、身分模式），Hardhat 依 `--network`、服務與 `check-testnet` 依 `FT_NETWORK` 先讀它再讀 `.env`（先讀到的優先）；啟動測試網服務用 `FT_NETWORK=metestnetdemo npm --prefix pass-service start`。
 - **無障礙資格通行證**：`FT_ACCESS` 前綴，`accessPassHash` 在 `contracts/lib/signing.js`、`pass-service/src/signing.js` 與合約 `_verifyAccessPass` 必須一致（`server.test.js` 交叉比對）。
 - **票區通道**：候補名單與候補池以 `lane = eventId << 8 | zone` 為單位；抽選固定票區 0。退款、轉讓上限、配對一律用「這張票所屬票區的價格」，不要用單一票價。
 - **鏈下活動資訊依部署區分**：`events_meta` 主鍵是 `(deployment, event_id)`，`deployment` 來自 `deployments/<network>.json` 的 `deploymentId`（部署腳本產生）。不要只用 `event_id` 查。
@@ -47,7 +50,7 @@
 `.env` 含私鑰與金鑰，已在 `.gitignore`。不得把 `.env` 內容、種子檔（`seed-event-*.json`）或 `SUPABASE_SECRET_KEY` 寫進程式碼、提交、或貼到任何地方。`contracts/lib/demo-accounts.js` 用的是 Hardhat 公開測試金鑰，只能用在本機鏈。
 
 ## 模組地圖
-- `contracts/`：`FairTicketBase.sol`（型別、狀態、事件）、`FairTicket.sol`（抽選、候補、轉讓、入場）、`FairTicketSales.sol`（建立活動、分批搶購、管理與款項、查詢）、`FairTicketActions.sol`（粉絲操作的共用邏輯）、`FairTicketRelay.sol`（代付、取消後退手續費、分頁查詢）；`test/helpers.js` 的 `deployFixture` 提供 `makePass`、`setupDrawn`、`createBatch`、`order`、`settleAll` 等工具；`scripts/seed-demo.js` 依 `ai/data/scenario.json` 在本機鏈重播並建立搶購活動 #4、#5、#7（運動）、#8（講座）；`scripts/rush-sim.js` 搶票模擬
+- `contracts/`：`FairTicketBase.sol`（型別、狀態、事件）、`FairTicket.sol`（抽選、候補、轉讓、入場）、`FairTicketSales.sol`（建立活動、分批搶購、管理與款項、查詢）、`FairTicketActions.sol`（粉絲操作的共用邏輯）、`FairTicketRelay.sol`（代付、取消後退手續費、分頁查詢）；`test/helpers.js` 的 `deployFixture` 提供 `makePass`、`setupDrawn`、`createBatch`、`order`、`settleAll` 等工具；`scripts/seed-demo.js` 依 `ai/data/scenario.json` 在本機鏈重播並建立搶購活動 #4、#5、#7（運動）、#8（講座）、#9（候補示範：已售完，小貝、阿德在候補）；`scripts/rush-sim.js` 搶票模擬
 - `pass-service/src/`：`app.js`（路由，`createApp` 可注入 identity／store／chain／relayer 供測試；含申訴與代付 API）、`identity.js`（mock／mehub）、`store.js`（Supabase／記憶體）、`keeper.js`（分批搶購自動結算、候補池定時配對）、`relay.js`（手續費代付；與 keeper 共用 `KEEPER_KEY` 錢包與 NonceManager）
 - `ai/fairticket_ai/`：`simulate` → `features` → `models` → `explain` → `pipeline` → `api`；`indexer` 讀鏈（背景同步＋快取）；`llm` 共用的 Claude 呼叫；`posts` 轉賣貼文（AI-6）
 - `web/src/`：`lib/app.jsx`（provider、帳號、`send` 交易、鏈上時間）、`lib/chain.js`（`loadEvent` 含票區、`saleState`、`seatLabel`）、`pages/`（F1–F7、O1–O4、G1–G2、P1；`EventPage` 依售票方式分 `LotteryFlow`／`BatchSale`）

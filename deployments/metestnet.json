@@ -1,10 +1,11 @@
 {
   "network": "metestnet",
   "chainId": 400,
-  "address": "0xC9A5B0F5dC22563629eCA11E931F0f82ee72673A",
-  "sales": "0xB5794585faf665e0FAee4d0D6449925e7caFEe9E",
-  "deployBlock": 5242243,
+  "address": "0xE1928373e2592cb68309a1cBCa125E2ABb9381a1",
+  "sales": "0x3A657A246F1b081D2A99E8b4774C62d7bFE8CBD1",
+  "relay": "0x622d86f58c4fB964dDf25A67Ed8690E92B32b080",
+  "deployBlock": 5332932,
   "passSigner": "0xb7E0d82098BAEdB0281b6f842AB0a4D2087fE6b2",
-  "admin": "0x219920cefB4E3f39c0a784847F926dDB59756Cc6",
-  "deploymentId": "400:0xc9a5b0f5dc22563629eca11e931f0f82ee72673a:b7083ada"
+  "admin": "0x299e535F57A32DcE679e8C3F190F3187a894BF57",
+  "deploymentId": "400:0xe1928373e2592cb68309a1cbca125e2abb9381a1:7e7c37cc"
 }

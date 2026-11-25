@@ -78,6 +78,8 @@ def template_explanation(row: pd.Series) -> str:
             parts.append(f"轉讓價比原價低 {float(v) * 100:.0f}%")
         elif k == "sweep_fanin":
             parts.append(f"錢轉到一個也收了 {int(float(v))} 位登記者款項的錢包")
+        elif k == "layered_funding":
+            parts.append(f"資金經中間錢包分兩層發給 {int(float(v))} 個帳號")
         elif k == "cluster_size":
             parts.append(f"所屬群組共 {int(float(v))} 人")
         elif k == "cluster_reg_spread_sec":

@@ -28,30 +28,41 @@ def build_graph(data: EventData, hubs: set[str]) -> nx.Graph:
     g.add_nodes_from(regs)
     for df in (direct, upstream):
         for row in df.itertuples(index=False):
-            _add_flow(g, row.from_wallet, row.to_wallet, "funding", row.amount_wei)
+            _add_flow(g, row.from_wallet, row.to_wallet, "funding", row.amount_wei, row.block_time)
     for row in data.transfers.itertuples(index=False):
-        _add_flow(g, row.from_wallet, row.to_wallet, "transfer", row.price_wei)
+        _add_flow(g, row.from_wallet, row.to_wallet, "transfer", row.price_wei, row.block_time)
     # 資金回收（Arbitrum 反女巫的 sweep 圖）：登記後把錢轉到同一個「回收錢包」的登記者連在一起
     sweeps = _sweeps(data, hubs)
     fanin = sweeps.groupby("to_wallet")["from_wallet"].nunique()
     for row in sweeps[sweeps["to_wallet"].map(fanin) >= SWEEP_MIN_FANIN].itertuples(index=False):
-        _add_flow(g, row.from_wallet, row.to_wallet, "sweep", row.amount_wei)
+        _add_flow(g, row.from_wallet, row.to_wallet, "sweep", row.amount_wei, row.block_time)
     _link_same_amount_funding(g, data, hubs, regs)
+    # 交易所入金不當作關係（不是邊），但後台關係圖要畫得出「錢最早從哪來」：另外記在圖上
+    hub = data.fundings[data.fundings["from_wallet"].isin(hubs) & data.fundings["to_wallet"].isin(regs)]
+    g.graph["hub_funding"] = {
+        w: {"count": int(len(rows)), "amount": round(sum(int(a) for a in rows["amount_wei"]) / 1e18, 6),
+            "firstAt": int(rows["block_time"].min()), "lastAt": int(rows["block_time"].max())}
+        for w, rows in hub.groupby("to_wallet")
+    }
     return g
 
 
-def _add_flow(g: nx.Graph, a: str, b: str, kind: str, amount) -> None:
-    """加一筆資金／轉讓邊：weight＝筆數；另記方向（src）與累計金額（amount_wei），供後台關係圖標示。"""
+def _add_flow(g: nx.Graph, a: str, b: str, kind: str, amount, at=None) -> None:
+    """加一筆資金／轉讓邊：weight＝筆數；另記方向（src）、累計金額（amount_wei）與最早／最晚時間，供後台關係圖標示。"""
     d = g.get_edge_data(a, b)
     try:
         amt = int(amount) if amount is not None and amount == amount else 0
     except (TypeError, ValueError):
         amt = 0
+    at = int(at) if at is not None and at == at else None
     if d is None:
-        g.add_edge(a, b, weight=1, kind=kind, src=a, amount_wei=amt)
+        g.add_edge(a, b, weight=1, kind=kind, src=a, amount_wei=amt, first_at=at, last_at=at)
     else:
         d["weight"] = d.get("weight", 0) + 1
         d["amount_wei"] = d.get("amount_wei", 0) + amt
+        if at is not None:
+            d["first_at"] = at if d.get("first_at") is None else min(d["first_at"], at)
+            d["last_at"] = at if d.get("last_at") is None else max(d["last_at"], at)
 
 
 SWEEP_MIN_FANIN = 3  # 至少 3 位登記者把錢轉到同一個錢包，才視為「回收」
@@ -123,6 +134,28 @@ def _link_same_amount_funding(g: nx.Graph, data: EventData, hubs: set[str], regs
             best = max(votes.values(), key=len)
             for o, other in best:
                 g.add_edge(o, other, weight=1, kind="same_amount")
+
+
+LAYER_MIN_MIDDLE, LAYER_MIN_EACH = 2, 2
+
+
+def _layered(g: nx.Graph, regs: set[str]) -> dict[str, float]:
+    """多層注資：同一個錢包把錢交給至少 2 個中間錢包，每個中間錢包再各自注資至少 2 位登記者。
+    回傳 登記者 -> 同一個上游底下共有幾位登記者。社團幹部、福委會是一層（幹部直接給社員），
+    一般人的資金來源各自獨立；刻意分一層再發下去，是為了不讓人頭看起來有共同金主（2026-11-13 紅隊評估 slow_ring）。"""
+    def funded(node):  # node 直接注資的對象
+        return {n for n in g.neighbors(node) if g[node][n].get("kind") == "funding" and g[node][n].get("src") == node}
+    out: dict[str, float] = {}
+    for boss in g.nodes:
+        if boss in regs:
+            continue
+        mids = [m for m in funded(boss) if m not in regs and len(funded(m) & regs) >= LAYER_MIN_EACH]
+        if len(mids) < LAYER_MIN_MIDDLE:
+            continue
+        members = set().union(*(funded(m) & regs for m in mids))
+        for w in members:
+            out[w] = max(out.get(w, 0), len(members))
+    return out
 
 
 def detect_clusters(g: nx.Graph, registrants: set[str], seed: int = 42) -> dict[str, int]:
@@ -216,6 +249,7 @@ def build_features(data: EventData) -> tuple[pd.DataFrame, nx.Graph]:
     spread = feats.groupby("cluster_id")["reg_delay_sec"].transform(lambda s: (s - s.median()).abs().median()).fillna(0.0)
     feats["cluster_reg_spread_sec"] = np.where(feats["cluster_size"] >= 2, spread, np.nan)
     feats["acquired"] = feats["nullifier"].isin(set(data.acquisitions["nullifier"]))
+    feats["layered_funding"] = feats["wallet"].map(_layered(g, set(feats["wallet"]))).fillna(0).astype(float)
     # 分批搶購：開賣瞬間大家都在搶，「秒登記」「群組同步登記」對黃牛和真粉絲沒有區別，模型不使用這兩類訊號
     feats["rush_sale"] = bool(len(data.registrations) and (data.registrations["kind"] == "order").mean() > 0.5)
     return feats, g

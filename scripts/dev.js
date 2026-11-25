@@ -70,7 +70,9 @@ process.on("SIGTERM", shutdown);
   // 本機 demo 一律用本機鏈與模擬身分；.env 裡測試網用的 keeper 私鑰在本機鏈上沒有錢，改用 Hardhat 測試帳號 #19（留空字串，dotenv 不會覆蓋）
   const env = { FT_NETWORK: "localhost", IDENTITY_MODE: process.env.IDENTITY_MODE_LOCAL || "mock", KEEPER_KEY: "" };
   start("pass", "node", ["src/server.js"], path.join(ROOT, "pass-service"), env);
-  start("ai", pythonPath(), ["-m", "uvicorn", "fairticket_ai.api:app", "--port", "8100"], path.join(ROOT, "ai"), { ...env, PYTHONIOENCODING: "utf-8" }); // Windows 主控台預設 cp950，中文日誌會亂碼
+  // 平台錢包（Hardhat #19）負責發測試幣與紅隊演練的「交易所入金」，跟測試網體驗模式一樣當作交易所，不當成集團金主
+  start("ai", pythonPath(), ["-m", "uvicorn", "fairticket_ai.api:app", "--port", "8100"], path.join(ROOT, "ai"),
+    { ...env, KNOWN_EXCHANGE_WALLETS: "0x8626f6940E2eb28930eFb4CeF49B2d1F2C9C1199", PYTHONIOENCODING: "utf-8" }); // Windows 主控台預設 cp950，中文日誌會亂碼
   start("web", "npx", ["vite", "--port", "5173"], path.join(ROOT, "web"), HTTPS ? { FT_HTTPS: "1" } : {});
 
   const proto = HTTPS ? "https" : "http";

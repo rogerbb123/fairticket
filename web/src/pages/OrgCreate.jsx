@@ -61,7 +61,8 @@ function Form() {
   const nav = useNavigate();
   const now = useMemo(() => chainNow(), [chainNow]);
   const timeDefaults = (t) => ({
-    regStart: toInput(t), regEnd: toInput(t + 86400), // 抽選：建立後立即開放登記 revealDeadline: toInput(t + 86400 + 3600), startTime: toInput(t + 8 * 86400),
+    // 抽選：建立後立即開放登記
+    regStart: toInput(t), regEnd: toInput(t + 86400), revealDeadline: toInput(t + 86400 + 3600), startTime: toInput(t + 8 * 86400),
     saleStart: toInput(t + 600), saleEnd: toInput(t + 3 * 86400), batchStartTime: toInput(t + 8 * 86400),
   });
   const [mode, setMode] = useState("lottery");
@@ -126,6 +127,8 @@ function Form() {
     } catch {
       return notify("error", "票價格式不正確");
     }
+    // ME Network 的付款金額必須是 0.00000001 MEC 的整數倍，否則每一筆購票都會被拒絕
+    if (chainZones.some((z) => z.price % 10n ** 10n)) return notify("error", "票價最多到小數第 8 位");
     if (!(p.maxPerPerson >= 1 && p.maxPerPerson <= 10)) return notify("error", "每人限購請填 1–10 張");
     // 合約只回「資料有誤」，這裡先把合約會擋的情況講清楚
     const chainT = chainNow();
@@ -270,7 +273,11 @@ function Form() {
             <select value={f.transferLimit} onChange={set("transferLimit")}>
               {[0, 1, 2, 3, 5].map((n) => <option key={n} value={n}>{n === 0 ? "不開放轉讓" : `${n} 次`}</option>)}
             </select>
-            <div className="hint">{Number(f.transferLimit) > 1 ? "次數越多，越容易被黃牛私下加價轉賣。" : "買多張的人另外可分票給朋友（張數 − 1 次）。"}</div></div>
+            <div className="hint">{Number(f.transferLimit) > 1 ? "次數越多，越容易被黃牛私下加價轉賣。"
+              : Number(f.transferLimit) === 0 ? (Number(f.maxPerPerson) > 1
+                ? "不能指定轉給別人，但買多張的人仍可分票（張數 − 1 次）。要完全擋住私下轉賣，每人限購請設 1 張。"
+                : "熱門場次建議這樣設：票只能釋出回候補池，由系統以原價配給下一位。賣家不能選買家，私下交易就無法交貨。")
+              : "買多張的人另外可分票給朋友（張數 − 1 次）。"}</div></div>
           <div className="field"><label>轉讓抽成（%，上限 10）</label><input type="number" min="0" max="10" step="0.5" value={f.royalty} onChange={set("royalty")} /></div>
         </div>
         <label className="check">

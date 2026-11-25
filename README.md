@@ -75,7 +75,7 @@ npm run dev:phone   # 同上，但網頁改用 HTTPS，手機才能開相機掃�
 ## 測試
 
 ```bash
-npm test                      # 合約 104 項＋身分驗證服務 26 項＋AI 32 項
+npm test                      # 合約 147 項＋身分驗證服務 48 項＋AI 146 項（2026-11-16）
 npm run e2e                   # 端對端 22 項（需先 npm run dev；會改變 demo 狀態，重跑 dev 即可重置）
 npm run rush                  # 搶票模擬（需先 npm run dev）：腳本與真人的中選率比較
 npm run verify-draw -- 2      # LT-8：用鏈上公開資料重算活動 #2 的抽選
@@ -91,16 +91,16 @@ node scripts/run-py.js -m fairticket_ai.evaluate --chain      # 讀本機鏈上�
 node scripts/run-py.js -m fairticket_ai.posts --eval 1        # AI-6：10 則假貼文的票號比對（驗收 ≥ 8）
 ```
 
-10 組隨機情境的平均（2026-11-07）：
+10 組隨機情境的平均（2026-11-16 重跑）：
 
 | 方法 | 精確率 | 召回率 | F1 |
 | --- | --- | --- | --- |
 | 只用規則 | 100% | 56% | 71.5% |
-| 只用孤立森林 | 47.7% | 52.5% | 50.0% |
+| 只用孤立森林 | 44.9% | 43.5% | 44.1% |
 | 只用關係圖 | 61.5% | 96% | 75.0% |
 | **三者合成** | **100%** | **96%** | **97.9%** |
 
-分批搶購（10 組平均，2026-11-10）：開賣瞬間大家都在搶，**只看速度的規則精確率掉到 43.6%**；三者合成仍有精確率 95.2%、召回率 97.0%、F1 96.0%（最差一組有 1 位公司福委會員工被標高風險）。
+分批搶購（10 組平均，2026-11-16 重跑）：開賣瞬間大家都在搶，**只看速度的規則一個都抓不到**；三者合成精確率 100%、召回率 97.0%、F1 98.4%，正常群體沒有人被標高風險（2026-11-10 時最差一組有 1 位公司福委會員工被標高風險，小集團與交易所的修正後消失）。
 
 模擬中有四種「看起來可疑、其實正常」的群體：社團幹部統一儲值、朋友約好同時登記、**公司福委會補助票價**（同一金主＋同時登記＋剛好票價，騙過關係圖）、**熱血單人粉絲**（新錢包＋剛好票價＋秒登記，騙過孤立森林）。三者合成時兩群都不會被標成高風險。轉賣貼文比對：AI 解析 10／10、只用規則 8／10。
 
@@ -114,7 +114,7 @@ node scripts/run-py.js -m fairticket_ai.posts --eval 1        # AI-6：10 則假
 | [docs/spec/04-services.md](docs/spec/04-services.md) | 身分驗證服務、AI 服務、資料庫 |
 | [docs/spec/05-web.md](docs/spec/05-web.md) | 前端路由、帳號、文案規則 |
 | [docs/spec/06-testing.md](docs/spec/06-testing.md) | 測試層級、需求追溯、紅隊清單 |
-| [docs/spec/07-changes.md](docs/spec/07-changes.md) | 已定案、尚未實作的變更規格（做完會併回 01–06） |
+| [docs/spec/07-changes.md](docs/spec/07-changes.md) | 2026-11-12 已全部實作的變更 C-1～C-22 紀錄（決策理由與測試案例；現況以 01–06 為準） |
 | [docs/plan.md](docs/plan.md) | 到 12/6 的時程、決策結論、工作包與分工 |
 | [docs/review-2026-11-11.md](docs/review-2026-11-11.md) | 審查報告（已知問題與處理狀態） |
 | [docs/presentation.md](docs/presentation.md) | Demo Day、demo 影片與評審問答 |
@@ -169,10 +169,12 @@ AI 服務啟動後會在背景同步鏈上事件與資金轉帳（快取在 `ai/
 
 ## 部署到 ME Network 測試網
 
-ME 測試網實測（2026-11）：約 4.9 秒一個區塊、`eth_getLogs` 一次最多 10,000 個區塊、只有 http。前端與 AI 都已改成分段查詢。
+`npm run check-testnet -- metestnet` 檢查健康狀態；真人操作後用 `npm run check-real -- <eventId> <地址…>` 驗證。體驗合約可用 `npm run attack:testnet` 重播攻擊並回收測試幣（本機：`npm run attack:live-local`）；參數、接續與限制見 [測試網測試](docs/spec/06-testing.md)。
+
+ME 測試網實測（2026-11）：約 4.9 秒一個區塊、`eth_getLogs` 一次最多 10,000 個區塊、只有 http；交易附帶的金額必須是 0.00000001 MEC（10^10 wei）的整數倍，否則節點拒絕。前端與 AI 都已改成分段查詢。
 
 0. 測試 MEC：官方水龍頭 <https://www.mec.me/zh-TW/faucet>（選 Hub，每個地址每天 2 MEC）。ME 用 Ethermint 金鑰，`me1…` 和 `0x…` 是同一個帳戶的兩種寫法，Hub 上領到的錢在 EVM 也能用；1 MEC = 10^18 wei。
-1. 在 `.env` 設定 `DEPLOYER_KEY`，並**重新產生** `PASS_SIGNER_KEY` 與 `SECRET_SALT`（本機那組不要沿用），再設定 `FT_NETWORK=metestnet`、`IDENTITY_MODE=mehub`。ME Pass 不能匯出私鑰、只有助記詞時，推導路徑是 `m/44'/118'/0'/0/0`（不是 MetaMask 的 60），地址用 EVM 算法。`npm run dev` 一律用本機鏈、模擬身分與 Hardhat 帳號 #19 當 keeper，不受這些設定影響。
+1. 在 `.env` 設定 `DEPLOYER_KEY`。每個測試網模式另建一個設定檔 `.env.metestnet`（真實）與 `.env.metestnetdemo`（體驗），各放**重新產生**的 `PASS_SIGNER_KEY`、`SECRET_SALT`（本機那組不要沿用，兩個模式也不要共用）以及該模式的 `FT_NETWORK`、`IDENTITY_MODE`。部署腳本依 `--network`、服務依 `FT_NETWORK` 先讀對應的檔案再讀 `.env`，同名變數以該模式的檔案為準；這些檔案同樣不進版本控制。ME Pass 不能匯出私鑰、只有助記詞時，推導路徑是 `m/44'/118'/0'/0/0`（不是 MetaMask 的 60），地址用 EVM 算法。`npm run dev` 一律用本機鏈、模擬身分與 Hardhat 帳號 #19 當 keeper，不受這些設定影響。
 2. 確認自己的 ME ID：`npm run check-meid -- <0x 或 me1 地址>`，看到「達到登記門檻」才能取得通行證。先當 ETH 子帳戶查，查不到再當 ME ID 主帳戶查（ME Pass 的 ME ID 可能直接綁在這個地址上）。
 3. `npm --prefix contracts run deploy:testnet`，然後到[區塊瀏覽器](https://www.explorer-testnet.me/)確認。
 4. 把 `pass-service` 和 `ai` 部署到 Render 或 Railway（需 HTTPS），`LLM_BACKEND` 改成 `api` 或 `template`；前端的 `VITE_PASS_SERVICE_URL`、`VITE_AI_SERVICE_URL` 指向它們。
@@ -190,7 +192,10 @@ ME 測試網實測（2026-11）：約 4.9 秒一個區塊、`eth_getLogs` 一次
 
 - pass-service 與 ai 各部署兩份（真實、體驗），雲端平台上設 `PASS_HOST=0.0.0.0`；前端設 `VITE_PASS_SERVICE_URL`／`VITE_AI_SERVICE_URL`（真實）與 `VITE_DEMO_PASS_SERVICE_URL`／`VITE_DEMO_AI_SERVICE_URL`（體驗），用 `npm --prefix web run build` 產生靜態檔上傳。
 - 體驗模式的 keeper 錢包（`KEEPER_KEY`）負責發測試幣、代付手續費、紅隊演練，需要定期到水龍頭補 MEC。
-- **證明後台真的在跑**：上方「幕後」頁即時列出合約事件與服務狀態，每筆交易都連到區塊瀏覽器；AI 頁的「紅隊演練」會現場建立 1 個金主＋數個人頭錢包並登記，重新分析後關係圖多出一個紅框（本機實測 10/10 判為高風險、其他帳號 0 誤判）。
+- **換通行證簽章者**：在 `contracts/` 執行 `NEW_PASS_SIGNER=<地址> npx hardhat run scripts/set-pass-signer.js --network metestnet`（或 `metestnetdemo`），`DEPLOYER_KEY` 必須是合約管理者。只需要新簽章者的地址；換完舊的通行證立即失效，腳本會更新 `deployments/<網路>.json`。
+- **測試網部署紀錄不會被覆寫**：`deployments/metestnet.json`／`metestnetdemo.json` 是正式合約，部署腳本發現已存在就停止；確定要換新合約才加 `FORCE_DEPLOY=1`。
+- **體驗模式的示範活動**：`npm --prefix contracts run seed:testnet-demo` 照真實時間建立一場抽選與一場分批搶購（登記到 2026-12-26），活動資訊寫進 `deployments/events-meta.metestnetdemo.json`（服務啟動時載入）；抽選種子存在 `deployments/seed-event-<編號>.metestnetdemo.json`，不可提交或分享。已經建立過就不會重複建立。
+- **證明後台真的在跑**：上方「幕後」頁即時列出合約事件與服務狀態，每筆交易都連到區塊瀏覽器；AI 頁的「紅隊演練」可選六種黃牛手法，現場用真交易建立人頭錢包並登記，重新分析後看關係圖（本機各 10 個人頭實測：共同金主、資金回收 10/10 高風險，分層注資 10/10 中風險，交易所入金與賣入場金鑰抓不到，0 元轉票只到中風險；其他帳號 0 誤判）。
 
 ## 與規格書不同的設計決定
 
@@ -248,7 +253,7 @@ ME 測試網實測（2026-11）：約 4.9 秒一個區塊、`eth_getLogs` 一次
   | 原本的人頭集團（共同金主、剛好注資、秒登記） | 97～98% | 97～98% | 0 |
   | 資金回收到同一錢包的集團 | 0% | 85～100% | 0 |
   | 從交易所入金、金額加隨機、時間分散 | 0% | 0% | 0 |
-  | 同一金主但慢慢養錢包、隔幾天才釋出 | 0% | 0% | 0 |
+  | 同一金主經中間錢包多層注資、慢慢養錢包、隔幾天才釋出 | 0% | 100%（2026-11-13 加入「多層注資」訊號，原本 0%） | 0 |
   | 找真人當人頭、鏈下付錢、0 元轉讓給買家 | 0% | 1～4% | 0 |
   | 找真人當人頭、授權入場金鑰給買家 | 0% | 0% | 0 |
 

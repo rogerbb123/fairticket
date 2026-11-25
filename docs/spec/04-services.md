@@ -19,7 +19,7 @@
 | 主辦方看申訴 | `FairTicket 申訴管理\n活動:{id}\n時間:{ts}` |
 | 我的申訴 | `FairTicket 我的申訴\n時間:{ts}` |
 | 紅隊演練 | `FairTicket 紅隊演練\n活動:{id}\n時間:{ts}` |
-| 風險儀表板（AI） | `FairTicket 風險儀表板\n活動:{id}\n時間:{ts}` |
+| 風險儀表板（AI） | `FairTicket 風險儀表板\n部署:{deploymentId}\n操作:{operation}\n活動:{id}\n時間:{ts}`；部署代號取自 AI 服務 `/v1/health` 的 `deployment`，操作是 `view`／`recompute`／`review`／`post-check`／`post-list`／`post-samples` 之一（G-9） |
 
 已知限制：這些訊息沒有綁定鏈 ID 與合約地址，同一把主辦方錢包在兩個部署有相同活動編號時，簽章 5 分鐘內可跨部署重放。
 
@@ -48,7 +48,8 @@
 | `POST /v1/appeals/:eventId/:tokenId/reply` | 主辦方簽章 | body `{reply, wallet}`：回覆指定錢包的申訴（≤ 500 字），之後不可再改申訴。沒帶 `wallet` 時，這張票只有一筆申訴就回覆那一筆，超過一筆回 `BAD_REQUEST` |
 | `POST /v1/gate/:eventId/session` | 驗票人員簽章 | 備份待補送清單 `{deviceId, pending:[{tokenId, scannedAt}]}`（≤ 2000 筆） |
 | `POST /v1/demo/faucet` | —（僅體驗模式） | 餘額不到一半才發；每地址 10 分鐘 1 次、每 IP 每小時 10 次、全站每天 300 次。平台錢包低於保留額度時視同關閉（`METHOD_NOT_ALLOWED`），紅隊演練同樣 |
-| `POST /v1/demo/sybils/:eventId` | 主辦方簽章（僅體驗模式） | 現場建立 1 個金主＋3–15 個人頭登記；開獎後自動領票 |
+| `POST /v1/demo/sybils/:eventId` | 主辦方簽章（僅體驗模式） | `{ count, tactic }`：在登記中的抽選活動現場建立 3–15 個人頭登記（多票區抽選時都只填第一志願「票區 0」、付票區 0 的票價），`tactic` 同 `redteam.py` 的六種手法（預設 `baseline`）。資金路徑：`baseline` 平台→金主→人頭（剛好票價）；`slow_ring` 平台→金主→3 個中間錢包→人頭（金額不固定）；其他手法由平台錢包（視為交易所）直接入金、金額不固定；`sweep_ring` 登記後把餘額轉回同一個回收錢包。開獎後中籤者自動領票，`exchange_noise`／`sweep_ring` 隨即釋出、`offchain_mules` 以 0 元指定轉讓給新錢包。一場只演練一種手法：已有人頭時換手法回 `SYBIL_TACTIC_USED`（409），同手法可以再加人頭。人頭名單存在 `deployments/sybil-crews.<網路>.json`（不含私鑰：人頭與買家的私鑰由 `PASS_SIGNER_KEY` 依部署、活動、序號推導；部署代號不同就不沿用），服務重開後繼續處理；每個人頭依階段前進（領票→釋出／指定轉讓→接受），失敗的步驟下一輪重試，3 次後標為失敗 |
+| `GET /v1/demo/sybils/:eventId` | —（僅體驗模式） | 這場的演練進度 `{ drill: null | { tactic, state, count, won, lost, done, failed, funder, collector, txs } }`；`state`：`waiting`（等開獎）、`processing`（開獎後處理中）、`done`、`cancelled`；還沒處理完時另附 `eventStatus`（當下的鏈上狀態，4＝已開獎），開在別的分頁的風險頁靠它得知已經開獎。風險頁依此顯示進度，處理中或已開獎但還沒開始處理時停用「重新分析」，狀態改變時重新讀活動與票券 |
 | `POST /v1/dev/time-travel`、`/v1/dev/mine` | —（僅 31337） | 本機鏈快轉與出塊 |
 
 錯誤碼：`BAD_REQUEST 400`、`AUTH_INVALID 401`、`NO_ME_ID 403`、`KYC_INCOMPLETE 403`、`NOT_ACCESSIBLE 403`、`NOT_ORGANIZER 403`、`NOT_GATE 403`、`NOT_REVOKED 403`、`METHOD_NOT_ALLOWED 403`、`EVENT_NOT_FOUND 404`、`APPEAL_NOT_FOUND 404`、`APPEAL_CLOSED 409`、`RATE_LIMITED 429`、`RELAY_REJECTED 400`、`CHAIN_UNAVAILABLE 502`、`RELAY_DISABLED 503`。
@@ -65,6 +66,7 @@
 - **keeper**（`keeper.js`）：每 3 秒，對每個分批搶購活動 `staticCall settleBatch`，會成功才送，每場每輪最多 5 步、每步 40 筆訂單。每 10 輪（約 30 秒）檢查所有 `Drawn` 且未開始的活動：某票區池中有票（或抽選有未售出席次）而且 `queueHead < queueLength`，就呼叫 `matchPool(id, zone, 100)`（自動配對只看 20 位，前面有一長串已退出的人時票會卡在池中）。
 - **錯誤處理**：`createApp` 把所有 async 路由的錯誤轉給最後的錯誤處理（Express 4 接不住，會讓服務結束）；請求格式錯誤回 400，其餘回 502 `CHAIN_UNAVAILABLE`。
 - **relayer**（`relay.js`）：與 keeper 共用同一個 `NonceManager`。
+- **手續費額度**（`gas.js`）：keeper、relayer 與紅隊演練送合約交易時，額度＝估計值 × 1.5（上限 2,500 萬）。ME 測試網實測（2026-11-25）：同一批多一筆訂單，用量就超過估計值，交易用光額度後失敗。`test/gas-chain.test.js` 在獨立 Hardhat 節點上檢查自動結算與代付的額度 ≥ 用量 × 1.4。
 - 本機鏈每 5 秒出一塊，讓鏈上時間跟上真實時間。
 
 ### 2.4 設定
@@ -72,7 +74,7 @@
 | 變數 | 說明 |
 | --- | --- |
 | `FT_NETWORK` | `localhost`／`metestnet`／`metestnetdemo`，決定讀哪個 `deployments/<network>.json` |
-| `PASS_SIGNER_KEY`、`SECRET_SALT` | 信任根。測試網必須重新產生；鹽值上線後不可更換 |
+| `PASS_SIGNER_KEY`、`SECRET_SALT` | 信任根。測試網必須重新產生；鹽值上線後不可更換。真實與體驗模式各一組，放在 `.env.<FT_NETWORK>`（先於 `.env` 讀取） |
 | `IDENTITY_MODE`、`MOCK_DEFAULT_KYC`、`ME_HUB_REST_URL`、`ME_KYC_MIN_LEVEL` | 身分來源 |
 | `KEEPER_KEY`、`KEEPER`、`RELAY` | 平台錢包；`off` 可分別關閉自動結算與代付 |
 | `PASS_HOST`、`PASS_SERVICE_PORT`、`CORS_ORIGINS` | 預設只聽 127.0.0.1 |
@@ -105,7 +107,7 @@
 | --- | --- |
 | 讀鏈 | 事件每 10,000 塊查一次；資金轉帳逐塊批次讀（一次 100 塊、4 執行緒），快取 `ai/data/chain-cache-*.json`；往前最多 60,000 塊 |
 | 特徵 | 開放後登記秒數、共同金主資助人數、錢包年齡、是否剛好注資票價（容許 0.002）、領票後多久釋出、是否用過指定轉讓、票是否全部轉出、轉讓折價、資金回收錢包、群組人數、群組登記時間離散 |
-| 關係圖 | 節點＝錢包；邊＝資金轉帳（排除注資對象 > 50 的熱錢包與 `KNOWN_EXCHANGE_WALLETS`）、指定轉讓、資金回收（≥ 3 人轉到同一錢包）、金額指紋 |
+| 關係圖 | 節點＝錢包；邊＝資金轉帳（排除注資對象 > 50 的熱錢包與 `KNOWN_EXCHANGE_WALLETS`）、指定轉讓、資金回收（≥ 3 人轉到同一錢包）、金額指紋。輸出給後台的圖（`graph`）另外帶：每條邊的筆數、金額與最早／最晚時間（`firstAt`、`lastAt`）；登記者從交易所入金的筆數、金額、時間（`exchange`，只供顯示，不當作關係）；單獨一人但把票轉給別人的帳號與買家（`clusterId = -1`），讓票的去向看得到 |
 | 規則 | R1 集中注資且秒登記、R2 新錢包剛好注資、R3 票全部低價轉出、R4 大群組同步登記、R6 群組成員領票後一天內釋出；分批搶購不使用登記時間 |
 | 孤立森林 | 300 棵；分數＝百分位 × 原始異常分數門檻 |
 | 群組風險 | 人數分數 ×（六個行為訊號中最明顯的三個平均） |

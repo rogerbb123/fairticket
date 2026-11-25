@@ -42,6 +42,7 @@ services:
       - { key: PYTHONIOENCODING, value: utf-8 }
       - { key: FT_NETWORK, value: metestnet }
       - { key: ME_EVM_RPC_URL, value: "http://118.175.0.249:8545" }
+      - { key: KNOWN_EXCHANGE_WALLETS, value: "0x6c3Fc8B148D8b8C216F3aCE7Af129b1134631a94,0x299e535F57A32DcE679e8C3F190F3187a894BF57,0x219920cefB4E3f39c0a784847F926dDB59756Cc6" } # 發測試幣與資金來源的錢包（代付／水龍頭、管理者、組長部署錢包），AI 不把它們當成集團金主；換錢包要同步改
       - { key: LLM_BACKEND, value: template }      # 有 Anthropic API 額度時改成 api 並填 ANTHROPIC_API_KEY
       - { key: ANTHROPIC_API_KEY, sync: false }
       - { key: CORS_ORIGINS, sync: false }
@@ -87,6 +88,7 @@ services:
       - { key: PYTHONIOENCODING, value: utf-8 }
       - { key: FT_NETWORK, value: metestnetdemo }
       - { key: ME_EVM_RPC_URL, value: "http://118.175.0.249:8545" }
+      - { key: KNOWN_EXCHANGE_WALLETS, value: "0x6c3Fc8B148D8b8C216F3aCE7Af129b1134631a94,0x299e535F57A32DcE679e8C3F190F3187a894BF57,0x219920cefB4E3f39c0a784847F926dDB59756Cc6" } # 發測試幣與資金來源的錢包（代付／水龍頭、管理者、組長部署錢包），AI 不把它們當成集團金主；換錢包要同步改
       - { key: LLM_BACKEND, value: template }
       - { key: ANTHROPIC_API_KEY, sync: false }
       - { key: CORS_ORIGINS, sync: false }
