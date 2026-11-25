@@ -7,6 +7,8 @@
 //   #4 冬季星光演唱會：分批搶購、三個票區，搖滾區已售完（候補示範），其他區可現場購買
 //   #5 跨年晚會：分批搶購，約 5 分鐘後開賣（開賣倒數與搶票示範；可搭配 npm run rush）
 //   #6 畢業舞會：多票區抽選（第一、第二志願），登記中
+//   #7 系際籃球冠軍賽（兩天後開賣）、#8 票務公平講座（現在就能報名）
+//   #9 期末音樂會（候補示範）：已售完，小安、小晴有票，小貝候補第 1 位、阿德第 2 位
 //
 // 用法：npx hardhat run scripts/seed-demo.js --network localhost
 const fs = require("fs");
@@ -439,6 +441,33 @@ async function main() {
     zones: [{ name: "自由座", color: "#0f8a5f" }],
     sections: [{ title: "活動流程", text: "19:00 入場\n19:10 講座\n20:30 Q&A", images: [] }],
     notice: "每人 1 張，入場以 FairTicket 入場碼驗票。",
+  };
+
+  // ═════════════ 活動 #9：候補示範（已售完，小安、小晴有票；小貝候補第 1 位、阿德第 2 位） ═════════════
+  // demo 只要兩步：小安在票券管理頁「釋出到候補池」→ 換小貝看「我的票券」，票已經以原價配給他（TR-3、TR-4）
+  const now9 = clock + 60;
+  const ev9 = await createBatch(now9, {
+    maxPerPerson: 1, royaltyBps: 500, transferLimit: 1, onePerHolder: true, batchSecs: 5,
+    regStart: now9 + 5, regEnd: now9 + 6 * 86400, startTime: now9 + 7 * 86400,
+  }, [{ price: ethers.parseEther("0.01"), supply: 2 }]);
+  await send(now9 + 1, () => ft.connect(organizer).setGate(ev9, gate.address, true));
+  const fan = (name) => ({ w: acct(name), did: DEMO_ACCOUNTS[name].did, eventId: ev9, zone: 0, qty: 1, price: ethers.parseEther("0.01") });
+  await ordersInBlock(now9 + 6, [fan("fanA"), fan("fanC")]); // 2 張票、2 筆訂單：兩人都買到，票區售完
+  await send(now9 + 12, () => ft.connect(deployer).settleBatch(ev9, 40));
+  await settleAll(ev9);
+  for (const [k, name] of ["fanB", "fanD"].entries()) {
+    await send(clock + 2 + k, async (t) => {
+      const s = acct(name);
+      const p = await makePass(s.address, DEMO_ACCOUNTS[name].did, ev9, t);
+      return ft.connect(s).joinQueue(ev9, 0, p.nullifier, p.expiry, p.sig, { value: ethers.parseEther("0.01") });
+    });
+  }
+  meta[ev9] = {
+    title: "期末音樂會（候補示範）", category: "concert",
+    description: "候補示範：票已售完，小安、小晴各有 1 張；小貝是候補第 1 位、阿德第 2 位。小安把票釋出到候補池，同一筆交易就會以原價配給小貝，沒有人能挑選或加價。",
+    venue: "藝文中心演奏廳", organizer_name: "學生會",
+    zones: [{ name: "全區", color: "#ff5a1f" }],
+    notice: "每人限購 1 張。票只能原價轉讓；售完可以排原價候補，有人釋出時依順序配給。",
   };
 
   // 讓鏈上時間追上最後一筆交易

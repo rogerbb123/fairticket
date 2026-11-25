@@ -50,7 +50,7 @@
 `.env` 含私鑰與金鑰，已在 `.gitignore`。不得把 `.env` 內容、種子檔（`seed-event-*.json`）或 `SUPABASE_SECRET_KEY` 寫進程式碼、提交、或貼到任何地方。`contracts/lib/demo-accounts.js` 用的是 Hardhat 公開測試金鑰，只能用在本機鏈。
 
 ## 模組地圖
-- `contracts/`：`FairTicketBase.sol`（型別、狀態、事件）、`FairTicket.sol`（抽選、候補、轉讓、入場）、`FairTicketSales.sol`（建立活動、分批搶購、管理與款項、查詢）、`FairTicketActions.sol`（粉絲操作的共用邏輯）、`FairTicketRelay.sol`（代付、取消後退手續費、分頁查詢）；`test/helpers.js` 的 `deployFixture` 提供 `makePass`、`setupDrawn`、`createBatch`、`order`、`settleAll` 等工具；`scripts/seed-demo.js` 依 `ai/data/scenario.json` 在本機鏈重播並建立搶購活動 #4、#5、#7（運動）、#8（講座）；`scripts/rush-sim.js` 搶票模擬
+- `contracts/`：`FairTicketBase.sol`（型別、狀態、事件）、`FairTicket.sol`（抽選、候補、轉讓、入場）、`FairTicketSales.sol`（建立活動、分批搶購、管理與款項、查詢）、`FairTicketActions.sol`（粉絲操作的共用邏輯）、`FairTicketRelay.sol`（代付、取消後退手續費、分頁查詢）；`test/helpers.js` 的 `deployFixture` 提供 `makePass`、`setupDrawn`、`createBatch`、`order`、`settleAll` 等工具；`scripts/seed-demo.js` 依 `ai/data/scenario.json` 在本機鏈重播並建立搶購活動 #4、#5、#7（運動）、#8（講座）、#9（候補示範：已售完，小貝、阿德在候補）；`scripts/rush-sim.js` 搶票模擬
 - `pass-service/src/`：`app.js`（路由，`createApp` 可注入 identity／store／chain／relayer 供測試；含申訴與代付 API）、`identity.js`（mock／mehub）、`store.js`（Supabase／記憶體）、`keeper.js`（分批搶購自動結算、候補池定時配對）、`relay.js`（手續費代付；與 keeper 共用 `KEEPER_KEY` 錢包與 NonceManager）
 - `ai/fairticket_ai/`：`simulate` → `features` → `models` → `explain` → `pipeline` → `api`；`indexer` 讀鏈（背景同步＋快取）；`llm` 共用的 Claude 呼叫；`posts` 轉賣貼文（AI-6）
 - `web/src/`：`lib/app.jsx`（provider、帳號、`send` 交易、鏈上時間）、`lib/chain.js`（`loadEvent` 含票區、`saleState`、`seatLabel`）、`pages/`（F1–F7、O1–O4、G1–G2、P1；`EventPage` 依售票方式分 `LotteryFlow`／`BatchSale`）
