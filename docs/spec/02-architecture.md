@@ -86,12 +86,13 @@ sequenceDiagram
   participant P as 身分驗證服務
   participant H as ME Hub
   participant C as 合約
-  W->>W: 錢包簽 passAuthMessage（30 分鐘內重複使用）
+  W->>W: 錢包簽 passAuthMessage v2（綁定錢包、部署、合約及期限；同部署可重用）
   W->>P: POST /v1/pass {address, eventId, auth, access?}
   P->>P: 驗本人簽章 → 限流（每地址每分鐘 5 次）
   P->>C: getEventInfo（活動存在？）
   P->>H: 查子帳戶 → 查不到再查主帳戶
   H-->>P: did、kycLevel、status
+  P->>P: 驗 ME ID／KYC 與所需無障礙資格，成功才簽發
   P->>P: nullifier = keccak(SALT, did, eventId)；expiry = 鏈上時間 + 600
   P-->>W: {nullifier, expiry, pass}
   W->>C: register／registerZones／order／joinQueue／acceptFriendOffer（附 pass＋票價）
@@ -170,7 +171,7 @@ sequenceDiagram
 | keeper 錢包沒錢或服務停 | 批次不會自動結算、沒有代付 | 網頁出現「立即配位」，粉絲自己送 |
 | AI 服務 | 沒有風險儀表板 | 不影響售票與入場 |
 | LLM | 沒有 AI 文字說明 | 自動退回模板與規則解析 |
-| Supabase | 活動名稱等顯示資訊 | 退回記憶體；票區顯示「A 區、B 區」 |
+| Supabase | 活動資訊、驗票備份與申訴可能無法讀寫 | 已設定 Supabase 時，這些儲存錯誤會回報給呼叫端。未設定 Supabase 時使用本機記憶體模式。 |
 | 主辦方失聯 | 抽選無法開獎 | 逾期任何人可取消，全員退款 |
 
 ## 9. 容量與已知瓶頸

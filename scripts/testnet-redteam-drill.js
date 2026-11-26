@@ -90,7 +90,7 @@ async function main() {
       const k = `reg:${ev.id}:${i}`;
       if (st.txs[k]) continue;
       const until = Math.floor(Date.now() / 1000) + 1800;
-      const p = (await http(PASS, "/v1/pass", { method: "POST", body: JSON.stringify({ address: f.address, eventId: ev.id, auth: { until, sig: await f.signMessage(passAuthMessage(f.address, until)) } }) })).body;
+      const p = (await http(PASS, "/v1/pass", { method: "POST", body: JSON.stringify({ address: f.address, eventId: ev.id, auth: { until, sig: await f.signMessage(passAuthMessage(f.address, until, cfg.deploymentId, cfg.contract)) } }) })).body;
       assert(p.pass, `通行證：${JSON.stringify(p)}`);
       const tx = await send(ft.connect(f), "register", [ev.id, p.nullifier, p.expiry, p.pass], { value: PRICE });
       await tx.wait(); keep(k, tx.hash);

@@ -42,7 +42,7 @@ async function signAccessPass(signer, fields) {
  * 格式必須與 web/src/lib/signing.js 的 passAuthMessage 相同（signing-web.test.js 交叉比對）。
  */
 const PASS_AUTH_MAX_SEC = 3600;
-const passAuthMessage = (address, until) =>
-  `FairTicket 申請購票通行證\n錢包：${address.toLowerCase()}\n有效到：${until}\n（只用來證明是本人申請，不會花費任何款項）`;
+const passAuthMessage = (address, until, deploymentId, contract) =>
+  `FairTicket 申請購票通行證 v2\n部署：${deploymentId}\n合約：${contract.toLowerCase()}\n錢包：${address.toLowerCase()}\n有效到：${until}\n（只用來證明是本人申請，不會花費任何款項）`;
 
 module.exports = { saltToBytes32, computeNullifier, passHash, signPass, accessPassHash, signAccessPass, passAuthMessage, PASS_AUTH_MAX_SEC };

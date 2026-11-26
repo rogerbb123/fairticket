@@ -125,11 +125,12 @@ function createApp({ cfg, identity, store, chain, chainNow, relayer = null, spon
 
   /** 申請通行證的本人證明：錢包對 passAuthMessage 的簽章，期限最長 PASS_AUTH_MAX_SEC */
   function passAuthOk(wallet, auth) {
+    if (typeof cfg.deploymentId !== "string" || !cfg.deploymentId.trim() || !isAddress(cfg.contractAddress || "")) return false;
     if (!auth || !Number.isSafeInteger(auth.until) || typeof auth.sig !== "string") return false;
     const t = now();
     if (auth.until < t || auth.until > t + PASS_AUTH_MAX_SEC) return false;
     try {
-      return verifyMessage(passAuthMessage(wallet, auth.until), auth.sig).toLowerCase() === wallet.toLowerCase();
+      return verifyMessage(passAuthMessage(wallet, auth.until, cfg.deploymentId, cfg.contractAddress), auth.sig).toLowerCase() === wallet.toLowerCase();
     } catch {
       return false;
     }
@@ -201,21 +202,9 @@ function createApp({ cfg, identity, store, chain, chainNow, relayer = null, spon
     }
   });
 
-  // ── GET /v1/identity/:address ──
-  app.get("/v1/identity/:address", async (req, res) => {
-    const { address } = req.params;
-    if (!isAddress(address)) return fail(res, "BAD_REQUEST");
-    try {
-      const id = await identity.lookup(getAddress(address));
-      res.json({ hasMeId: id.hasMeId, kycVerified: id.kycVerified, kycLevel: id.kycLevel || null });
-    } catch (e) {
-      log.warn?.(`[identity] 查詢失敗 ${address}: ${e.message}`);
-      fail(res, "CHAIN_UNAVAILABLE");
-    }
-  });
-
   // ── POST /v1/pass ──
   app.post("/v1/pass", async (req, res) => {
+    res.set("Cache-Control", "no-store");
     const { address, eventId: rawId, access } = req.body || {};
     const eventId = parseEventId(rawId);
     if (!isAddress(address) || !eventId) return fail(res, "BAD_REQUEST");
@@ -298,7 +287,8 @@ function createApp({ cfg, identity, store, chain, chainNow, relayer = null, spon
   app.get("/v1/events", async (_req, res) => {
     try {
       res.json({ events: await store.listEventMeta() });
-    } catch {
+    } catch (error) {
+      log.warn?.("[events] list failed: " + error.message);
       fail(res, "CHAIN_UNAVAILABLE");
     }
   });
@@ -335,7 +325,8 @@ function createApp({ cfg, identity, store, chain, chainNow, relayer = null, spon
       if (organizer.toLowerCase() !== recovered.toLowerCase()) return fail(res, "NOT_ORGANIZER");
       await store.upsertEventMeta(eventId, clean);
       res.json({ ok: true });
-    } catch {
+    } catch (error) {
+      log.warn?.("[events] update failed: " + error.message);
       fail(res, "CHAIN_UNAVAILABLE");
     }
   });

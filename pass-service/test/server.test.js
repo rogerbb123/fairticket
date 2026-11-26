@@ -9,6 +9,7 @@ const { passHash, computeNullifier, saltToBytes32, passAuthMessage } = require("
 const contractsSigning = require("../../contracts/lib/signing");
 
 const CONTRACT = "0x5FbDB2315678afecb367f032d93F642f64180aa3";
+const DEPLOYMENT = "synthetic-local";
 const organizer = Wallet.createRandom();
 const signerKey = Wallet.createRandom().privateKey;
 const fan = Wallet.createRandom();
@@ -37,7 +38,7 @@ function setup({ now, relayer, sponsor, cfg: extraCfg = {}, chain: extraChain = 
     rpc: async (body) => ({ jsonrpc: "2.0", id: body.id, result: "0x1" }),
     ...extraChain,
   };
-  const cfg = { corsOrigins: ["*"], passSignerKey: signerKey, secretSalt: "test-salt", contractAddress: CONTRACT, ...extraCfg };
+  const cfg = { corsOrigins: ["*"], passSignerKey: signerKey, secretSalt: "test-salt", contractAddress: CONTRACT, deploymentId: DEPLOYMENT, ...extraCfg };
   const app = createApp({ cfg, identity: mockIdentity({ identities, defaultKyc: false }), store, chain, relayer, sponsor, now, chainNow: now ? async () => now() : undefined, log: { info: (m) => logs.push(m), warn: (m) => logs.push(m) } });
   return { app, store, logs };
 }
@@ -58,7 +59,7 @@ const post = (base, path, body, headers = {}) =>
 /** 以錢包本人的簽章申請通行證；t 是服務端的「現在」（測試注入的 now） */
 async function passAuthOf(w, t = Math.floor(Date.now() / 1000)) {
   const until = t + 1800;
-  return { until, sig: await w.signMessage(passAuthMessage(w.address, until)) };
+  return { until, sig: await w.signMessage(passAuthMessage(w.address, until, DEPLOYMENT, CONTRACT)) };
 }
 const passPost = async (base, w, eventId, extra = {}, t) =>
   post(base, "/v1/pass", { address: w.address, eventId, ...extra, auth: await passAuthOf(w, t) });
@@ -361,8 +362,7 @@ test("C-10 無障礙資格通行證：只發給有資格的人，格式與合約
     const p = await ok.json();
     const signer = verifyMessage(getBytes(accessPassHash({ wallet: wheel.address, nullifier: p.nullifier, eventId: 1, expiry: p.expiry, chainId: 31337, contract: CONTRACT })), p.pass);
     assert.equal(signer, new Wallet(signerKey).address);
-    const idn = await (await fetch(`${base}/v1/identity/${wheel.address}`)).json();
-    assert.equal(Object.hasOwn(idn, "accessible"), false);
+    assert.deepEqual(Object.keys(p).sort(), ["expiry", "nullifier", "pass"]);
   });
 });
 
@@ -532,7 +532,7 @@ test("C-15：/v1/config 附部署代號與模組地址；部署紀錄沒有時�
     assert.equal(c.deploymentId, "localhost:abc");
     assert.deepEqual(c.modules, modules);
   });
-  const { app: old } = setup();
+  const { app: old } = setup({ cfg: { deploymentId: undefined } });
   await withServer(old, async (base) => {
     const c = await (await fetch(`${base}/v1/config`)).json();
     assert.equal(c.deploymentId, null);
@@ -552,7 +552,7 @@ test("資料庫暫時失敗：回 502「網路忙碌」，服務不會因未處�
     r = await fetch(base + "/v1/pass", { method: "POST", headers: { "content-type": "application/json" }, body: "{壞掉" });
     assert.equal(r.status, 400);
     // 服務仍然活著
-    r = await fetch(`${base}/v1/identity/${fan.address}`);
-    assert.ok(r.status < 500);
+    r = await fetch(`${base}/v1/config`);
+    assert.equal(r.status, 200);
   });
 });

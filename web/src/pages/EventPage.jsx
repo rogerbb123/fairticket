@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Minus, Plus } from "lucide-react";
 import { useApp, useLoad, useNow } from "../lib/app";
-import { getEventMeta, getIdentity, imageUrl, requestPass } from "../lib/api";
+import { getEventMeta, imageUrl, requestPass } from "../lib/api";
 import { fmtCountdown, fmtTime, loadEvent, loadMyOrders, loadQueue, loadTickets, mec, priceRange, refundOpen, saleState, seatLabel, waitlistRank, zoneInfo, zoneLabel, zoneStock } from "../lib/chain";
 import { explainError } from "../lib/errors";
 import { ErrorBox, Loading, ModeBadge, StatusBadge } from "../components/ui";
@@ -184,38 +184,20 @@ function SaleCard({ ev, meta, data }) {
 
 // ═════════════ 身分檢查（F2）：抽選與搶購共用 ═════════════
 
-function useIdentity() {
-  const { address, notify } = useApp();
-  const [state, setState] = useState({ status: "unknown", identity: null }); // unknown | checking | ok | missing
-  useEffect(() => setState({ status: "unknown", identity: null }), [address]);
-
-  async function check() {
-    if (!address) {
-      notify("error", "請先在右上角選擇帳號");
-      return false;
-    }
-    if (state.status === "ok") return true;
-    setState((s) => ({ ...s, status: "checking" }));
-    try {
-      const idn = await getIdentity(address);
-      const ok = idn.hasMeId && idn.kycVerified;
-      setState({ status: ok ? "ok" : "missing", identity: idn });
-      return ok;
-    } catch (e) {
-      notify("error", explainError(e));
-      setState({ status: "unknown", identity: null });
-      return false;
-    }
-  }
-  const markMissing = (code) => setState({ status: "missing", identity: { hasMeId: code !== "NO_ME_ID", kycVerified: false } });
-  return { ...state, check, markMissing };
+function useIdentityError(address) {
+  const [error, setError] = useState(null);
+  return {
+    error: error?.address === address ? error.code : null,
+    markMissing: (code) => setError({ address, code }),
+    clear: () => setError(null),
+  };
 }
 
-function IdentityCard({ identity, onRetry }) {
+function IdentityCard({ code, onRetry, retryLabel }) {
   return (
     <div className="card">
       <h2>先完成身分驗證</h2>
-      {!identity?.hasMeId ? (
+      {code === "NO_ME_ID" ? (
         <>
           <p>FairTicket 每位真人每場都有購買上限，所以需要一個 ME ID。</p>
           <ol className="small">
@@ -227,7 +209,7 @@ function IdentityCard({ identity, onRetry }) {
       ) : (
         <p>你的 ME ID 還沒完成「進階認證」。請在 ME Pass App 完成證件與本人驗證後再回來。</p>
       )}
-      <button className="btn ghost block" onClick={onRetry}>重新檢查</button>
+      <button className="btn ghost block" onClick={onRetry}>{retryLabel}</button>
     </div>
   );
 }
@@ -274,7 +256,7 @@ function PrefPicker({ ev, meta, pref1, pref2, setPref1, setPref2, allowSecond })
 function LotteryFlow({ ev, meta, mine, drawn }) {
   const { address, signer, send, notify } = useApp();
   const now = useNow();
-  const idn = useIdentity();
+  const idn = useIdentityError(address);
   const [flow, setFlow] = useState("idle"); // idle | confirm | paying | done
   const multi = ev.zones.length > 1;
   const [pref1, setPref1] = useState(0);
@@ -288,8 +270,10 @@ function LotteryFlow({ ev, meta, mine, drawn }) {
   const action = canRegister ? "登記抽選" : canJoinQueue ? "加入候補" : null;
   const joined = mine.length > 0;
 
-  async function start() {
-    if (await idn.check()) setFlow("confirm");
+  function start() {
+    if (!signer) return notify("error", "請先在右上角選擇帳號");
+    idn.clear();
+    setFlow("confirm");
   }
 
   async function pay() {
@@ -339,11 +323,11 @@ function LotteryFlow({ ev, meta, mine, drawn }) {
 
       {joined ? (
         <div className="notice ok">你已經參加這場活動了。<Link to="/me">到「我的票券」查看狀態</Link></div>
-      ) : action && flow === "idle" && idn.status !== "missing" ? (
-        <button className="btn block" disabled={idn.status === "checking"} onClick={start}>{idn.status === "checking" ? "正在確認你的 ME ID…" : action}</button>
+      ) : action && flow === "idle" && !idn.error ? (
+        <button className="btn block" onClick={start}>{action}</button>
       ) : null}
 
-      {idn.status === "missing" && <IdentityCard identity={idn.identity} onRetry={start} />}
+      {idn.error && <IdentityCard code={idn.error} onRetry={start} retryLabel="返回購票確認" />}
 
       {(flow === "confirm" || flow === "paying") && (
         <div className="card">
@@ -375,7 +359,7 @@ function LotteryFlow({ ev, meta, mine, drawn }) {
 function BatchSale({ ev, meta, data }) {
   const { address, signer, send, notify, refresh, chainNow } = useApp();
   const now = useNow();
-  const idn = useIdentity();
+  const idn = useIdentityError(address);
   const [zone, setZone] = useState(null);
   const [qty, setQty] = useState(1);
   const [busy, setBusy] = useState(false);
@@ -412,9 +396,10 @@ function BatchSale({ ev, meta, data }) {
 
   async function buy() {
     if (!z) return;
+    if (!signer) return notify("error", "請先在右上角選擇帳號");
+    idn.clear();
     setBusy(true);
     try {
-      if (!(await idn.check())) return;
       const p = await requestPass(signer, ev.id, { access: z.accessible });
       const batch = Math.floor((chainNow() - ev.regStart) / ev.batchSecs);
       await send((c) => c.order(ev.id, z.index, qty, p.nullifier, p.expiry, p.pass, { value: z.price * BigInt(qty) }), {
@@ -430,7 +415,8 @@ function BatchSale({ ev, meta, data }) {
   }
 
   async function joinWaitlist(zi) {
-    if (!(await idn.check())) return;
+    if (!signer) return notify("error", "請先在右上角選擇帳號");
+    idn.clear();
     try {
       const p = await requestPass(signer, ev.id, { access: ev.zones[zi].accessible });
       await send((c) => c.joinQueue(ev.id, zi, p.nullifier, p.expiry, p.pass, { value: ev.zones[zi].price }), {
@@ -486,19 +472,7 @@ function BatchSale({ ev, meta, data }) {
         )}
       </div>
 
-      {sale.key === "upcoming" && idn.status !== "missing" && (
-        <div className="notice" style={{ marginBottom: 14 }}>
-          {idn.status === "ok" ? (
-            <>✓ 已確認 ME ID。開賣後選好票區直接按「立即購買」。</>
-          ) : (
-            <div className="row between">
-              <span>開賣前先確認 ME ID，開賣時就能直接下單。</span>
-              <button className="btn small ghost" disabled={idn.status === "checking"} onClick={idn.check}>{idn.status === "checking" ? "確認中…" : "先確認身分"}</button>
-            </div>
-          )}
-        </div>
-      )}
-      {idn.status === "missing" && <IdentityCard identity={idn.identity} onRetry={idn.check} />}
+      {idn.error && <IdentityCard code={idn.error} onRetry={idn.clear} retryLabel="返回購票" />}
 
       {/* 選擇區域：價位卡＋區塊格子；售完的區可以選來加入候補 */}
       <div className="card pick-card">
@@ -564,7 +538,7 @@ function BatchSale({ ev, meta, data }) {
               <span aria-live="polite">{qty}</span>
               <button type="button" aria-label="增加" disabled={!z || qty >= maxQty} onClick={() => setQty((q) => q + 1)}><Plus size={16} /></button>
             </div>
-            <button className="btn block buy-btn" disabled={!selling || !z || maxQty < 1 || busy || idn.status === "checking" || needAck} onClick={buy}>
+            <button className="btn block buy-btn" disabled={!selling || !z || maxQty < 1 || busy || needAck} onClick={buy}>
               {sale.key === "upcoming" ? `${clock(ev.regStart - now)} 後開賣`
                 : !z ? "請先選擇區域"
                 : canBuyMore < 1 ? "已達限購張數"
