@@ -1,6 +1,11 @@
 // 紅隊攻防牆（W3）：評審不用跑程式，點開就看得到每種黃牛手法被哪一條規則擋下，並可到第三方區塊瀏覽器核對被拒的交易。
 // 資料在 data/redteam.json（從 docs/紅隊測試總表.md 精選；完整清單在專案文件）。
 import data from "../data/redteam.json";
+import RushRace from "../components/RushRace";
+
+// 搶票起跑線的資料：有測試網實測就用實測（rush:testnet 產生），否則用本機照真實時間跑的資料
+const rushFiles = import.meta.glob("../data/rush-*.json", { eager: true, import: "default" });
+const rush = rushFiles["../data/rush-metestnetdemo.json"] || rushFiles["../data/rush-localhost.json"];
 
 const RESULT = {
   blocked: ["擋下", "ok"],
@@ -32,6 +37,7 @@ export default function RedTeam() {
           <div className="rt-grid">
             {s.cards.map((c) => <AttackCard key={c.id} c={c} />)}
           </div>
+          {s.key === "speed" && rush && <div id="rush"><RushRace data={rush} /></div>}
         </section>
       ))}
 
@@ -52,6 +58,7 @@ function AttackCard({ c }) {
       <p className="rt-rule"><span className="rt-k">{c.result === "limit" ? "為什麼擋不住" : "怎麼擋"}</span>{c.rule}</p>
       <p className="rt-proof small">
         {c.tx ? <a href={c.tx} target="_blank" rel="noreferrer">鏈上證據：{c.proof} ↗</a> : <span className="muted">{c.proof}</span>}
+        {c.anchor && rush && <> · <a href={`#${c.anchor}`}>看動畫 ↓</a></>}
       </p>
     </article>
   );

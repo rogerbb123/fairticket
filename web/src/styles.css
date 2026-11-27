@@ -1397,3 +1397,32 @@ a.section-count:hover { color: var(--brand); text-decoration: none; }
 .rt-k { display: block; font-size: 0.8rem; color: var(--muted); }
 .rt-goal { font-weight: 600; }
 .rt-proof { margin-top: auto !important; padding-top: 6px; border-top: 1px dashed var(--line); }
+
+/* ── 搶票起跑線動畫（RushRace） ── */
+.rush { margin-top: 16px; }
+.rush-scroll { overflow-x: auto; }
+.rush-svg { width: 100%; min-width: 560px; height: auto; display: block; margin: 10px 0 4px; overflow: visible; }
+.rush-batch { fill: var(--surface-2); transition: fill .4s; }
+.rush-batch.alt { fill: var(--surface); }
+.rush-batch.done { fill: var(--brand-soft); fill-opacity: .25; }
+.rush-label { font-size: 11px; fill: var(--muted); }
+.rush-lane { font-size: 12px; fill: var(--text); dominant-baseline: middle; }
+.rush-open { stroke: var(--brand); stroke-width: 2; }
+.rush-cursor { stroke: var(--brand); stroke-dasharray: 4 3; }
+.rush-dot { stroke-width: 2; transition: fill .3s, stroke .3s; }
+.rush-dot.wait { fill: var(--muted); stroke: var(--muted); }
+.rush-dot.filled { fill: var(--ok); stroke: var(--ok); }
+.rush-dot.refunded { fill: transparent; stroke: var(--line-strong); }
+.rush-dot.failed { fill: var(--bad); stroke: var(--bad); }
+.rush-legend { flex-wrap: wrap; gap: 8px; }
+.rush-key { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin: 0 4px 0 10px; vertical-align: middle; border: 2px solid; }
+.rush-key.filled { background: var(--ok); border-color: var(--ok); }
+.rush-key.refunded { border-color: var(--line-strong); }
+.rush-key.wait { background: var(--muted); border-color: var(--muted); }
+.rush-sub { margin: 16px 0 8px; font-size: 0.95rem; }
+/* 兩列共用同一組欄寬，長條才能互相比較 */
+.rush-bars { display: grid; grid-template-columns: max-content minmax(80px, 1fr) 56px; align-items: center; gap: 8px 10px; font-size: 0.9rem; }
+.rush-bar { display: contents; }
+.rush-track { height: 12px; background: var(--surface-2); border: 1px solid var(--line); }
+.rush-fill { height: 100%; background: var(--ok); }
+.rush-fill.bot { background: var(--brand); }
