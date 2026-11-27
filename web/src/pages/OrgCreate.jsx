@@ -245,7 +245,7 @@ function Form() {
               <select value={f.batchSecs} onChange={set("batchSecs")}>
                 {BATCH_OPTIONS.map((s) => <option key={s} value={s}>{s} 秒</option>)}
               </select>
-              <div className="hint">同一批內公平隨機，早一批一定優先。訂單以「被包進的區塊時間」分批，建議至少是區塊時間的 2～3 倍（ME 測試網約 5 秒一塊 → 10～15 秒），否則批次尾端按下的人容易落到下一批。</div>
+              <div className="hint">同一批內公平隨機，早一批一定優先。訂單以「被包進的區塊時間」分批，建議至少是區塊時間的 2～3 倍（ME 測試網約 5 秒一塊 → 10～15 秒），否則批次尾端按下的人容易落到下一批。熱門場次建議 30～60 秒：批次越長，越不怕開賣瞬間的網路延遲與塞車。</div>
             </div>
             <div className="field"><label>活動開始</label><input type="datetime-local" value={f.batchStartTime} onChange={set("batchStartTime")} /></div>
           </div>
