@@ -41,3 +41,6 @@ web/screens/
 
 # 攻擊重播的測試錢包種子與交易日誌
 .attack/
+
+# 搶票實測錢包、接續日誌與排他鎖（含機密）
+deployments/rush-state.*

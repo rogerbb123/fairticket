@@ -9,6 +9,7 @@
 - `npm run setup`／`npm run dev`：安裝／一鍵啟動本機 demo（鏈、部署、種子、三個服務）
 - `npm test`：合約＋身分驗證服務＋AI 測試；改合約後一定要重跑
 - `npm run e2e`：端對端測試（需先 `npm run dev`）
+- `npm run rush:testnet`：W2c 體驗測試網真實時間搶票；`RUSH_RESUME=1` 接續、`RUSH_REFUND_ONLY=1` 回收（詳見 06-testing）。
 - `npm run rush`：搶票模擬（需先 `npm run dev`）：建立活動、模擬腳本與真人同時搶，印出中選率
 - `node web/scripts/screens.mjs`：Playwright 走過所有畫面截圖到 `web/screens/`，並列出瀏覽器錯誤；改前端後用它自己看畫面
 - `npm run dev:phone`：HTTPS 版（手機相機需要）；`npm run check-meid -- <地址>`：查 ME 測試網的 KYC 等級

@@ -13,6 +13,7 @@ const path = require("path");
 const hre = require("hardhat");
 const { computeNullifier, signPass } = require("../lib/signing");
 const { attachFairTicket } = require("../lib/deploy");
+const { report, writeReport } = require("../lib/rush");
 const { replayBatch } = require("../lib/batch");
 const { DEMO_ACCOUNTS } = require("../lib/demo-accounts");
 
@@ -143,6 +144,14 @@ async function main() {
   console.log(`  第 2 批之後：只能買第 1 批剩下的票`);
   console.log(`\n→ 腳本比真人快 0.25～3.25 秒，但落在同一批，中選率一樣；準時按下的人一定贏晚到的人。`);
   console.log(`  公開驗證：http://localhost:5173/verify/${eventId}`);
+  if (process.env.RUSH_OUT) {
+    const result = await report({ ft, provider, dep, source: "local-sim", network: network.name, chainId, eventId,
+      saleStart, batchSecs: BATCH_SECS, supply: SUPPLY, priceMec: ethers.formatEther(price),
+      people: people.map((p, i) => ({ id: `${p.tag === "fast" ? "sim" : p.tag === "slow" ? "late" : "bot"}-${i}`,
+        kind: p.tag === "fast" ? "sim" : p.tag === "slow" ? "late" : "bot", wallet: p.w.address,
+        pressAt: p.delay, txHash: p.tx?.hash, error: p.error ? "廣播失敗" : null })) });
+    writeReport(process.env.RUSH_OUT, result);
+  }
 }
 
 /** 以主辦方簽章寫入活動名稱（與網頁 putEventMeta 相同格式） */
