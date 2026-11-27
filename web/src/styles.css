@@ -1380,3 +1380,20 @@ a.section-count:hover { color: var(--brand); text-decoration: none; }
 .lightbox-close { margin-left: auto; }
 .lightbox-bar .num { min-width: 56px; text-align: center; font-family: var(--font-num); font-stretch: 62%; font-weight: 800; font-size: 1.1rem; }
 @media (prefers-reduced-motion: reduce) { .gallery-item img { transition: none; } .gallery-item:hover img { transform: none; } }
+
+/* ── 紅隊攻防牆（/redteam） ── */
+.rt-stats { margin: 18px 0 8px; }
+.rt-stats dd { margin: 0; }
+.rt-stage { margin-top: 28px; }
+.rt-stage h2 { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+.rt-step { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--brand); color: var(--brand-ink); font-size: 0.9rem; }
+.rt-layer { margin: 0 0 12px; color: var(--muted); }
+.rt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.rt-card { margin: 0; display: flex; flex-direction: column; gap: 8px; border-left: 4px solid var(--ok); }
+.rt-card.flagged { border-left-color: var(--warn); }
+.rt-card.limit { border-left-color: var(--bad); }
+.rt-card p { margin: 0; }
+.rt-id { font-weight: 700; }
+.rt-k { display: block; font-size: 0.8rem; color: var(--muted); }
+.rt-goal { font-weight: 600; }
+.rt-proof { margin-top: auto !important; padding-top: 6px; border-top: 1px dashed var(--line); }

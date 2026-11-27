@@ -71,7 +71,7 @@ function Form() {
   const setMediaVal = (k) => (v) => setMedia((m) => ({ ...m, [k]: v }));
   const [f, setF] = useState({
     title: "", description: "", venue: "", organizer_name: "", notice: "", category: "",
-    price: "0.005", supply: "100", maxPerPerson: "1", royalty: "5", transferLimit: "1", onePerHolder: true, batchSecs: "10",
+    price: "0.005", supply: "100", maxPerPerson: "1", royalty: "5", transferLimit: "1", onePerHolder: true, batchSecs: "15",
     ...timeDefaults(now),
   });
   // 以價位為單位設定；送出時攤平成合約的票區（系統配區 1 個、粉絲挑區每區 1 個）

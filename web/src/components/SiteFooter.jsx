@@ -32,6 +32,7 @@ export default function SiteFooter() {
             <li><Link to="/org">主辦方後台</Link></li>
             <li><Link to="/gate">驗票</Link></li>
             <li><Link to="/live">幕後看板</Link></li>
+            <li><Link to="/redteam">紅隊攻防牆</Link></li>
           </ul>
         </nav>
       </div>

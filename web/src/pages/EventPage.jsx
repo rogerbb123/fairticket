@@ -372,10 +372,17 @@ function LotteryFlow({ ev, meta, mine, drawn }) {
 
 // ═════════════ 分批搶購 ═════════════
 
+// 通行證有效 10 分鐘（pass-service PASS_TTL_SEC）；開賣前 9 分鐘內先拿，開賣後至少還有 1 分鐘可用
+const PREFETCH_SECS = 540;
+
 function BatchSale({ ev, meta, data }) {
-  const { address, signer, send, notify, refresh, chainNow } = useApp();
+  const { address, signer, contract, send, notify, refresh, chainNow } = useApp();
   const now = useNow();
   const idn = useIdentity();
+  // 開賣前先拿好的通行證（W2a）：腳本會在開賣前備好，真人也要，否則開賣瞬間大家一起擠身分驗證服務
+  const [ready, setReady] = useState(null); // { p, access, address }
+  const [preparing, setPreparing] = useState(false);
+  useEffect(() => setReady(null), [address]);
   const [zone, setZone] = useState(null);
   const [qty, setQty] = useState(1);
   const [busy, setBusy] = useState(false);
@@ -415,17 +422,35 @@ function BatchSale({ ev, meta, data }) {
     setBusy(true);
     try {
       if (!(await idn.check())) return;
-      const p = await requestPass(signer, ev.id, { access: z.accessible });
-      const batch = Math.floor((chainNow() - ev.regStart) / ev.batchSecs);
+      const usable = ready && ready.address === address && ready.access === z.accessible && ready.p.expiry - chainNow() > 30;
+      const p = usable ? ready.p : await requestPass(signer, ev.id, { access: z.accessible });
       await send((c) => c.order(ev.id, z.index, qty, p.nullifier, p.expiry, p.pass, { value: z.price * BigInt(qty) }), {
         pending: "送出訂單中…",
-        success: `已排入第 ${batch + 1} 批，電腦配位中…`,
+        // 實際批次看交易被包進的區塊時間，從合約的 Ordered 事件讀，不用按下時的時間推算
+        success: (rc) => {
+          const log = rc.logs.map((l) => { try { return contract.interface.parseLog(l); } catch { return null; } }).find((l) => l?.name === "Ordered");
+          return log ? `已排入第 ${Number(log.args.batch) + 1} 批，電腦配位中…` : "已送出訂單，電腦配位中…";
+        },
       });
     } catch (e) {
       if (e.code === "NO_ME_ID" || e.code === "KYC_INCOMPLETE") idn.markMissing(e.code);
       else notify("error", explainError(e));
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function prepare() {
+    setPreparing(true);
+    try {
+      if (!(await idn.check())) return;
+      const access = !!z?.accessible;
+      setReady({ p: await requestPass(signer, ev.id, { access }), access, address });
+    } catch (e) {
+      if (e.code === "NO_ME_ID" || e.code === "KYC_INCOMPLETE") idn.markMissing(e.code);
+      else notify("error", explainError(e));
+    } finally {
+      setPreparing(false);
     }
   }
 
@@ -468,7 +493,7 @@ function BatchSale({ ev, meta, data }) {
           <>
             <div className="sale-banner__k">販售中{currentBatch < 100 && ` · 現在是第 ${currentBatch + 1} 批`}</div>
             <div className="sale-banner__clock small-clock">{ev.supply - ev.sold} 張可購買</div>
-            <div className="small">{fmtTime(ev.regEnd)} 停售 · 每 {ev.batchSecs} 秒一批，早一批一定優先</div>
+            <div className="small">{currentBatch < 100 && `本批還剩 ${ev.batchSecs - ((now - ev.regStart) % ev.batchSecs)} 秒 · `}{fmtTime(ev.regEnd)} 停售 · 每 {ev.batchSecs} 秒一批，早一批一定優先</div>
           </>
         ) : sale.key === "soldout" ? (
           <>
@@ -488,8 +513,15 @@ function BatchSale({ ev, meta, data }) {
 
       {sale.key === "upcoming" && idn.status !== "missing" && (
         <div className="notice" style={{ marginBottom: 14 }}>
-          {idn.status === "ok" ? (
-            <>✓ 已確認 ME ID。開賣後選好票區直接按「立即購買」。</>
+          {ready && ready.address === address ? (
+            <>✓ 已準備好購票資格。開賣後選好票區按「立即購買」，只需要確認付款。</>
+          ) : idn.status === "ok" && ev.regStart - now <= PREFETCH_SECS ? (
+            <div className="row between">
+              <span>✓ 已確認 ME ID。現在先取得購票資格，開賣時就不用和大家一起排隊等。</span>
+              <button className="btn small ghost" disabled={preparing} onClick={prepare}>{preparing ? "準備中…" : "先取得購票資格"}</button>
+            </div>
+          ) : idn.status === "ok" ? (
+            <>✓ 已確認 ME ID。開賣前 {Math.round(PREFETCH_SECS / 60)} 分鐘可以先取得購票資格。</>
           ) : (
             <div className="row between">
               <span>開賣前先確認 ME ID，開賣時就能直接下單。</span>
