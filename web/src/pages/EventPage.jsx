@@ -514,14 +514,14 @@ function BatchSale({ ev, meta, data }) {
       {sale.key === "upcoming" && idn.status !== "missing" && (
         <div className="notice" style={{ marginBottom: 14 }}>
           {ready && ready.address === address ? (
-            <>✓ 已準備好購票資格。開賣後選好票區按「立即購買」，只需要確認付款。</>
+            <>✓ 購票驗證完成。開賣後選好票區按「立即購買」，只需要確認付款。</>
           ) : idn.status === "ok" && ev.regStart - now <= PREFETCH_SECS ? (
             <div className="row between">
-              <span>✓ 已確認 ME ID。現在先取得購票資格，開賣時就不用和大家一起排隊等。</span>
-              <button className="btn small ghost" disabled={preparing} onClick={prepare}>{preparing ? "準備中…" : "先取得購票資格"}</button>
+              <span>✓ 已確認 ME ID。現在先完成購票驗證，開賣時就不用和大家一起排隊等。</span>
+              <button className="btn small ghost" disabled={preparing} onClick={prepare}>{preparing ? "驗證中…" : "完成購票驗證"}</button>
             </div>
           ) : idn.status === "ok" ? (
-            <>✓ 已確認 ME ID。開賣前 {Math.round(PREFETCH_SECS / 60)} 分鐘可以先取得購票資格。</>
+            <>✓ 已確認 ME ID。開賣前 {Math.round(PREFETCH_SECS / 60)} 分鐘開放購票驗證。</>
           ) : (
             <div className="row between">
               <span>開賣前先確認 ME ID，開賣時就能直接下單。</span>
