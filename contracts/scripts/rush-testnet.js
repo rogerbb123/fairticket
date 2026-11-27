@@ -54,10 +54,13 @@ async function main({ runtime = hre, root = ROOT, env = process.env } = {}) {
         const w = ethers.Wallet.createRandom();
         return { id: `${kind}-${i}`, kind, wallet: w.address, key: w.privateKey, delay: kind === 'bot' ? 0.05 : kind === 'sim' ? 0.3 + Math.random() * 7.7 : 16 + Math.random() * 8 };
       }));
-      state = { network: network.name, contract: dep.address, deploymentId: dep.deploymentId, source: sourceAddress,
+      const count = integer('RUSH_FLOOD', 0, 0, 500);
+      const floodWallet = count ? ethers.Wallet.createRandom() : null;
+      state = { flood: count ? { count, wallet: floodWallet.address, key: floodWallet.privateKey, txs: [] } : null, network: network.name, contract: dep.address, deploymentId: dep.deploymentId, source: sourceAddress,
         run: ethers.hexlify(ethers.randomBytes(16)), price: String(price), supply: integer('RUSH_SUPPLY', 10, 1, 10000),
         batchSecs: integer('RUSH_BATCH_SECS', 15, 1, 3600), lead: integer('RUSH_LEAD_SECS', 600, 5, 86400), people, actions: {} };
     }
+    state.flood ??= null;
     const save = () => saveState(file, state); save();
     // 本機鏈每秒自然出塊，僅設定挖礦間隔，從不指定區塊時間。
     // 關掉「每筆交易立刻出塊」：否則同一秒內很多筆交易會各自出塊、每塊時間至少加 1 秒，鏈上時間跑得比真實時間快
@@ -110,10 +113,15 @@ async function main({ runtime = hre, root = ROOT, env = process.env } = {}) {
         if (receipt?.status) remaining--;
       }
       save();
-      const required = (price + reserve + fee * 21000n) * BigInt(remaining) + fee * 3000000n;
+      // 塞車交易出 10 倍手續費（模擬願意出價插隊的人；ME 測試網單價極低，成本仍可忽略）
+      const floodValue = state.flood ? up(fee * 10n * 21000n * BigInt(state.flood.count) + fee * 21000n * 3n) : 0n;
+      const floodAction = state.actions['fund:flood'];
+      const floodFunded = floodAction && (await recoverReceipt(provider, floodAction, sourceAddress))?.status;
+      const required = (price + reserve + fee * 21000n) * BigInt(remaining) + fee * 3000000n + (state.flood && !floodFunded ? floodValue + fee * 21000n : 0n);
       console.log(`預估需 ${ethers.formatEther(required)} MEC（手續費已留五成餘裕）`);
       if (await provider.getBalance(sourceAddress) < required) throw Error('來源餘額不足');
       for (const p of state.people) await transaction(`fund:${p.id}`, source, async () => ({ to: p.wallet, value: up(price + reserve) }));
+      if (state.flood) await transaction('fund:flood', source, async () => ({ to: state.flood.wallet, value: floodAction ? BigInt(floodAction.value) : floodValue }));
       if (!state.params) {
         state.saleStart = (await latest()).timestamp + state.lead;
         state.params = { mode: 1, maxPerPerson: 1, royaltyBps: 500, transferLimit: 1, onePerHolder: false, batchSecs: state.batchSecs,
@@ -139,7 +147,35 @@ async function main({ runtime = hre, root = ROOT, env = process.env } = {}) {
         p.raw = await w.signTransaction({ ...req, chainId, nonce: await provider.getTransactionCount(p.wallet), gasLimit: 600000n, gasPrice: fee * 3n / 2n + 1n, type: 0 });
         p.txHash = ethers.keccak256(p.raw); save();
       }
+      if (state.flood && !state.flood.txs.length) {
+        const w = wallet(state.flood), txs = [];
+        const nonce = await provider.getTransactionCount(w.address);
+        for (let i = 0; i < state.flood.count; i++) {
+          const raw = await w.signTransaction({ to: w.address, value: 0n, chainId, nonce: nonce + i,
+            type: 0, gasLimit: 21000n, gasPrice: fee * 10n });
+          txs.push({ raw, hash: ethers.keccak256(raw) });
+        }
+        state.flood.txs = txs; save();
+      }
       stage = '依真實時間下單';
+      const floodBroadcast = (async () => {
+        const pending = (state.flood?.txs || []).filter(tx => !tx.attempted);
+        if (!pending.length) return;
+        const target = (state.saleStart - state.clockOffset) * 1000;
+        if (target < Date.now()) {
+          for (const tx of pending) { tx.attempted = true; tx.skipped = true; tx.error = '接續時已錯過原定送出時間，未補送'; }
+          save(); return;
+        }
+        while (Date.now() < target) await sleep(Math.min(1000, target - Date.now()));
+        // 先一次保存所有嘗試紀錄，再同時廣播，避免逐筆寫檔拖慢下單。
+        for (const tx of pending) tx.attempted = true;
+        save();
+        await Promise.allSettled(pending.map(async tx => {
+          try { await provider.broadcastTransaction(tx.raw); tx.sent = true; }
+          catch (e) { tx.error = ['string', 'number'].includes(typeof e.code) ? e.code : '節點拒絕'; }
+        }));
+        save();
+      })();
       await Promise.all(state.people.map(async p => {
         if (p.attempted) return;
         const target = (state.saleStart + p.delay - state.clockOffset) * 1000;
@@ -151,6 +187,7 @@ async function main({ runtime = hre, root = ROOT, env = process.env } = {}) {
         catch (e) { p.error = `廣播未確認（${typeof e.code === 'string' ? e.code : '節點拒絕'}），將查核鏈上收據`; }
         save();
       }));
+      await floodBroadcast;
     }
     // 回收模式也先確認已廣播交易，避免回收與尚未入塊的下單爭用流水號。
     if (!state.ordersFinished || refundOnly) {
@@ -166,6 +203,15 @@ async function main({ runtime = hre, root = ROOT, env = process.env } = {}) {
       }
       state.ordersFinished = true; save();
     }
+    // 塞車收據共用等待上限；未入塊只記錄錯誤，不中止訂單結算。
+    await Promise.all((state.flood?.txs || []).filter(tx => tx.attempted && !tx.block && !tx.skipped).map(async tx => {
+      try {
+        const rc = await waitReceipt(provider, tx.hash);
+        tx.block = rc.blockNumber;
+        tx.blockAt = (await provider.getBlock(rc.blockNumber)).timestamp - state.saleStart;
+      } catch (e) { tx.error = ['string', 'number'].includes(typeof e.code) ? e.code : '沒有上鏈紀錄'; }
+    }));
+    save();
     if (state.eventId) {
       stage = '等待結束並結算';
       let block = await latest(), failures = 0;
@@ -178,13 +224,17 @@ async function main({ runtime = hre, root = ROOT, env = process.env } = {}) {
         }
         block = await nextBlock(block.number);
       }
-      state.result = await report({ ft, provider, dep, people: state.people, source: network.name === 'localhost' ? 'local-sim' : 'testnet', network: network.name, chainId,
+      state.result = await report({ ft, provider, dep, people: state.people, flood: state.flood, source: network.name === 'localhost' ? 'local-sim' : 'testnet', network: network.name, chainId,
         eventId: state.eventId, saleStart: state.saleStart, batchSecs: state.batchSecs, supply: state.supply, priceMec: ethers.formatEther(price) });
       save();
     }
     stage = '提領與回收';
-    for (const p of state.people) {
+    for (const p of [...state.people, ...(state.flood ? [{ ...state.flood, id: 'flood' }] : [])]) {
       const w = wallet(p);
+      if (p.id === 'flood' && await provider.getTransactionCount(p.wallet, 'pending') > await provider.getTransactionCount(p.wallet)) {
+        console.log('塞車錢包仍有待確認交易，暫緩回收；請稍後以 RUSH_REFUND_ONLY=1 接續');
+        continue;
+      }
       if (await ft.credits(p.wallet) > 0n) {
         if (await provider.getBalance(p.wallet) < reserve) await transaction(`topup:${p.id}`, source, async () => ({ to: p.wallet, value: reserve }));
         await call(`withdraw:${p.id}`, w, 'withdraw', []);
@@ -207,6 +257,12 @@ async function main({ runtime = hre, root = ROOT, env = process.env } = {}) {
       for (const kind of ['bot', 'sim', 'late', 'real']) {
         const rows = state.result.participants.filter(p => p.kind === kind);
         console.log(`  ${{ bot: '搶票腳本', sim: '模擬真人', late: '晚到者', real: '網頁隊員' }[kind]}：${rows.filter(p => p.status === 'filled').length}/${rows.length} 人拿到票；第 1 批模擬中選率 ${(100 * state.result.simulation.winRate[kind]).toFixed(1)}%`);
+      }
+      if (state.result.flood) {
+        const f = state.result.flood;
+        const first = state.result.participants.filter(p => p.batch === 1 && p.pressAt != null && p.blockAt != null);
+        const latency = first.length ? (first.reduce((sum, p) => sum + p.blockAt - p.pressAt, 0) / first.length).toFixed(3) : '無資料';
+        console.log(`  塞車：送出 ${f.sent}／上鏈 ${f.included} 筆；首末上鏈間隔 ${f.included ? f.lastBlockAt - f.firstBlockAt : '無資料'} 秒；分布 ${f.blocks} 個區塊；第 1 批訂單平均上鏈延遲 ${latency} 秒`);
       }
       for (const p of state.result.participants) if (p.txHash) console.log(`${p.id}：${{ filled: '中選', refunded: '退款', failed: '失敗' }[p.status]} ${chainId === 400n ? 'https://www.explorer-testnet.me/tx/' : '本機交易：'}${p.txHash}`);
       console.log(`已輸出 ${out}；保留示範票 ${state.result.sampleTicket?.tokenId ?? '無（本次沒有模擬真人中選）'}`);

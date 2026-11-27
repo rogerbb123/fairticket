@@ -1,6 +1,6 @@
 const { expect } = require('chai');
 const { ethers } = require('hardhat');
-const { up, down, summarize, simulate, queryEvents, waitReceipt } = require('../lib/rush');
+const { up, down, summarize, summarizeFlood, simulate, queryEvents, waitReceipt } = require('../lib/rush');
 const { validateNetwork } = require('../lib/attack-live');
 
 describe('C-2／W2c 搶票報告', function () {
@@ -17,6 +17,18 @@ describe('C-2／W2c 搶票報告', function () {
     expect(result.batches).to.deep.equal([{ batch: 1, orders: 2, filled: 1 }, { batch: 2, orders: 1, filled: 0 }]);
     expect(JSON.stringify(result)).not.to.include('不可公開');
     expect(result.participants[2].batch).to.equal(null);
+  });
+  it('W8b 塞車摘要只公開統計，含拒絕、未送及跨區塊收據', function () {
+    const result = summarizeFlood({ count: 5, key: '不可公開', txs: [
+      { sent: true, block: 10, blockAt: 2 }, { sent: true, block: 10, blockAt: 2 },
+      { sent: true, block: 12, blockAt: 4 }, { attempted: true, error: '節點拒絕' }, {}] });
+    expect(result).to.deep.equal({ count: 5, sent: 3, included: 3, firstBlockAt: 2, lastBlockAt: 4, blocks: 2 });
+    expect(summarizeFlood({ count: 1, txs: [] })).to.deep.equal({ count: 1, sent: 0, included: 0, firstBlockAt: null, lastBlockAt: null, blocks: 0 });
+  });
+  it('W8b 未啟用與舊狀態沒有塞車欄位皆為空值', function () {
+    expect(summarizeFlood({ count: 0, txs: [] })).to.equal(null);
+    expect(summarizeFlood(null)).to.equal(null);
+    expect(summarizeFlood({}.flood)).to.equal(null);
   });
   it('尚未結算不能假裝成退款', function () {
     expect(() => summarize([], [log(0)], [], [])).to.throw('尚未完成結算');
@@ -63,9 +75,9 @@ describe('C-2／W2c 搶票報告', function () {
 
 // 真實時間整合測試使用程序內的 Hardhat 鏈，避免依賴外部服務或設定檔。
 describe('C-2／W2c 真實時間整合', function () {
-  it('完成下單、結算、公開報告、回收，再接續不重複送交易', async function () {
+  for (const count of [0, 20]) it(`完成下單、結算、公開報告、回收，再接續不重複送交易（塞車 ${count} 筆）`, async function () {
     this.timeout(120000);
-    const fs = require('fs'), os = require('os'), path = require('path');
+    const fs = require('fs'), path = require('path');
     const hre = require('hardhat');
     const { deployFairTicket } = require('../lib/deploy');
     const { main } = require('../scripts/rush-testnet');
@@ -74,12 +86,12 @@ describe('C-2／W2c 真實時間整合', function () {
     const signer = new ethers.Wallet(ethers.id('fairticket-rush:local-pass'));
     const { ft, core } = await deployFairTicket(hre, source.address, signer.address, source);
     const receipt = await core.deploymentTransaction().wait();
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fairticket-rush-'));
+    const root = fs.mkdtempSync(path.join(path.resolve(__dirname, '../..'), '.rush-test-'));
     fs.mkdirSync(path.join(root, 'deployments'));
     fs.writeFileSync(path.join(root, 'deployments/localhost.json'), JSON.stringify({ chainId: 31337, address: await ft.getAddress(), deploymentId: receipt.blockHash, deployBlock: receipt.blockNumber }));
     const out = path.join(root, 'report.json');
     const env = { PASS_SIGNER_KEY: signer.privateKey, SECRET_SALT: ethers.id('fairticket-rush:local-salt'),
-      RUSH_LEAD_SECS: '20', RUSH_SIM: '3', RUSH_LATE: '1', RUSH_SUPPLY: '2', RUSH_OUT: out, PASS_URL: 'http://127.0.0.1:1' };
+      RUSH_FLOOD: String(count), RUSH_LEAD_SECS: '20', RUSH_SIM: '3', RUSH_LATE: '1', RUSH_SUPPLY: '2', RUSH_OUT: out, PASS_URL: 'http://127.0.0.1:1' };
     // 與 localhost 相同的鏈與網路參數，僅傳輸改成程序內 provider。
     const runtime = { ...hre, network: { name: 'localhost', config: { chainId: 31337 } } };
     try {
@@ -98,7 +110,7 @@ describe('C-2／W2c 真實時間整合', function () {
       expect(await ethers.provider.getTransactionCount(source.address)).to.equal(sourceNonce + 1);
       await main({ runtime, root, env: { ...env, RUSH_RESUME: '1' } });
       const result = JSON.parse(fs.readFileSync(out));
-      fs.copyFileSync(out, '/tmp/rush-inprocess-report.json');
+
       expect(result.source).to.equal('local-sim');
       expect(result.participants).to.have.length(5);
       expect(result.participants.filter(p => p.status === 'filled')).to.have.length(2);
@@ -110,6 +122,22 @@ describe('C-2／W2c 真實時間整合', function () {
       const file = path.join(root, 'deployments/rush-state.localhost.json');
       expect(fs.statSync(file).mode & 0o777).to.equal(0o600);
       const state = JSON.parse(fs.readFileSync(file));
+      if (count) {
+        expect(result.flood).to.include({ count, sent: count, included: count });
+        expect(state.flood.txs.every(tx => tx.attempted && tx.blockAt >= 0)).to.equal(true);
+        expect(state.actions['fund:flood']).to.exist;
+        expect(state.actions['sweep:flood']).to.exist;
+        expect(await ethers.provider.getBalance(state.flood.wallet)).to.be.lessThan(ethers.parseEther('0.001'));
+        const txs = state.flood.txs.map(tx => ethers.Transaction.from(tx.raw));
+        for (const [i, tx] of txs.entries()) {
+          expect(tx).to.include({ type: 0, gasLimit: 21000n, value: 0n, to: state.flood.wallet, nonce: txs[0].nonce + i });
+        }
+        expect(JSON.stringify(result)).not.to.include(state.flood.key);
+      } else {
+        expect(result.flood).to.equal(null);
+        delete state.flood;
+        fs.writeFileSync(file, JSON.stringify(state));
+      }
       expect(state.actions['fund:bot-0'].nonce).to.equal(sourceNonce);
       for (const p of state.people) {
         expect(await ft.credits(p.wallet)).to.equal(0n);
@@ -117,11 +145,10 @@ describe('C-2／W2c 真實時間整合', function () {
       }
       expect(await ft.ownerOf(result.sampleTicket.tokenId)).to.equal(result.sampleTicket.holder);
       const nonce = await ethers.provider.getTransactionCount(source.address);
-      await main({ runtime, root, env: { ...env, RUSH_RESUME: '1', RUSH_REFUND_ONLY: '1' } });
+      await main({ runtime, root, env: { ...env, RUSH_RESUME: '1', RUSH_REFUND_ONLY: '1', RUSH_FLOOD: '無效但接續不讀取' } });
       expect(await ethers.provider.getTransactionCount(source.address)).to.equal(nonce);
       expect(fs.existsSync(`${file}.lock`)).to.equal(false);
-      // 留下可供人工核對的公開報告，不保存測試錢包資料。
-      fs.copyFileSync(out, '/tmp/rush-inprocess-report.json');
+
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
       await hre.network.provider.send('evm_setIntervalMining', [0]);

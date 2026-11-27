@@ -58,7 +58,16 @@ async function queryEvents(ft, eventId, from, to) {
   return result;
 }
 
-async function report({ ft, provider, dep, people, source, network, chainId, eventId, saleStart, batchSecs, supply, priceMec }) {
+function summarizeFlood(flood) {
+  if (!flood?.count) return null;
+  const included = flood.txs.filter(tx => tx.block != null);
+  const times = included.map(tx => tx.blockAt);
+  return { count: flood.count, sent: flood.txs.filter(tx => tx.sent).length, included: included.length,
+    firstBlockAt: times.length ? Math.min(...times) : null, lastBlockAt: times.length ? Math.max(...times) : null,
+    blocks: new Set(included.map(tx => tx.block)).size };
+}
+
+async function report({ ft, provider, dep, people, source, network, chainId, eventId, saleStart, batchSecs, supply, priceMec, flood }) {
   const logs = await queryEvents(ft, eventId, dep.deployBlock, await provider.getBlockNumber());
   const blocks = new Map();
   for (const l of logs.Ordered) {
@@ -68,7 +77,7 @@ async function report({ ft, provider, dep, people, source, network, chainId, eve
   const summary = summarize(people, logs.Ordered, logs.OrderFilled, logs.OrderRefunded);
   const sample = summary.participants.find(p => p.kind === 'sim' && p.status === 'filled');
   return { source, network, chainId: Number(chainId), contract: dep.address, eventId, generatedAt: new Date().toISOString(),
-    saleStart, batchSecs, supply, priceMec, ...summary, simulation: simulate(summary.participants, logs.Ordered, supply, eventId),
+    saleStart, batchSecs, supply, priceMec, ...summary, flood: summarizeFlood(flood), simulation: simulate(summary.participants, logs.Ordered, supply, eventId),
     sampleTicket: sample ? { tokenId: sample.firstTokenId, holder: sample.wallet } : null };
 }
 // Hardhat 的 provider 沒有實作 waitForTransaction，使用收據輪詢支援測試網待確認交易。
@@ -85,4 +94,4 @@ function writeReport(file, result) {
   fs.mkdirSync(path.dirname(path.resolve(file)), { recursive: true });
   fs.writeFileSync(file, JSON.stringify(result, null, 2) + '\n');
 }
-module.exports = { UNIT, up, down, summarize, simulate, queryEvents, report, writeReport, waitReceipt };
+module.exports = { UNIT, up, down, summarize, summarizeFlood, simulate, queryEvents, report, writeReport, waitReceipt };
