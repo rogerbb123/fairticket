@@ -1,7 +1,7 @@
 import { imageUrl } from "../lib/api";
 
 // 示範活動的海報照片：資料庫存原始的 https 網址（主辦方欄位只接受 https），網站改讀 web/public/posters 的本機副本，
-// 避免 Wikimedia 限流；出處顯示在首頁頁尾。主辦方自己填的海報網址不在這張表裡，就直接用原網址。
+// 避免 Wikimedia 限流；出處集中列在「平台資訊」頁底部（CC BY-SA 須標示作者）。主辦方自己填的海報網址不在這張表裡，就直接用原網址。
 const W = "https://upload.wikimedia.org/wikipedia/commons/thumb/";
 const C = "https://commons.wikimedia.org/wiki/File:";
 
@@ -23,3 +23,6 @@ export const posterCredit = (url) => BY_URL.get(url) || null;
 
 /** 首頁主視覺照片 */
 export const HERO_PHOTO = { by: "PinkBeachPlanet", href: C + "Beach-Please-2022-crowd-stage-lights-night-performance.jpg", license: "CC BY-SA 4.0" };
+
+/** 網站用到的全部照片出處（平台資訊頁底部） */
+export const ALL_CREDITS = [HERO_PHOTO, ...PHOTOS];

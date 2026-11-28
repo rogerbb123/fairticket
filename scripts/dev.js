@@ -1,6 +1,7 @@
 // 一鍵啟動本機 demo：npm run dev
 // 本機鏈 → 部署合約 → 種子資料 → 身分驗證服務 → AI 服務 → 網頁
 const { spawn, spawnSync } = require("child_process");
+const fs = require("fs");
 const path = require("path");
 const { pythonPath } = require("./run-py");
 
@@ -29,11 +30,26 @@ function start(name, cmd, args, cwd, env = {}, { quiet = false } = {}) {
 }
 
 // 非同步執行：spawnSync 會卡住事件迴圈，讓其他子程序的輸出管線塞住
-function runStep(title, cmd, args, cwd) {
+// output：這個步驟最後寫出的檔案。Node 24 在 Windows 偶爾會在程式「做完、正要結束」時當掉
+// （Assertion failed: !(handle->flags & UV_HANDLE_CLOSING)），結束碼不是 0；
+// 這時只要檔案是這次剛寫出來的，就當作成功繼續。
+function runStep(title, cmd, args, cwd, output) {
   console.log(`\n▶ ${title}`);
+  const t0 = Date.now();
   return new Promise((resolve, reject) => {
     const p = spawn(cmd, args, { cwd, stdio: "inherit", shell: isWin });
-    p.on("exit", (code) => (code === 0 ? resolve() : reject(new Error(`${title} 失敗`))));
+    p.on("exit", (code) => {
+      if (code === 0) return resolve();
+      let fresh = false;
+      try {
+        fresh = !!output && fs.statSync(output).mtimeMs >= t0;
+      } catch {
+        /* 檔案不存在 */
+      }
+      if (!fresh) return reject(new Error(`${title} 失敗`));
+      console.log(`  （${title}已完成；結束時 Node 異常退出，可忽略）`);
+      resolve();
+    });
   });
 }
 
@@ -64,8 +80,10 @@ process.on("SIGTERM", shutdown);
   const contracts = path.join(ROOT, "contracts");
   start("chain", "npx", ["hardhat", "node"], contracts, {}, { quiet: true });
   await waitForRpc("http://127.0.0.1:8545");
-  await runStep("部署合約", "npx", ["hardhat", "run", "scripts/deploy.js", "--network", "localhost"], contracts);
-  await runStep("寫入 demo 種子資料（約 10 秒）", "npx", ["hardhat", "run", "scripts/seed-demo.js", "--network", "localhost"], contracts);
+  const dep = (f) => path.join(ROOT, "deployments", f);
+  await runStep("部署合約", "npx", ["hardhat", "run", "scripts/deploy.js", "--network", "localhost"], contracts, dep("localhost.json"));
+  // sim-truth 在種子腳本的最後才寫
+  await runStep("寫入 demo 種子資料（約 10 秒）", "npx", ["hardhat", "run", "scripts/seed-demo.js", "--network", "localhost"], contracts, dep("sim-truth.localhost.json"));
 
   // 本機 demo 一律用本機鏈與模擬身分；.env 裡測試網用的 keeper 私鑰在本機鏈上沒有錢，改用 Hardhat 測試帳號 #19（留空字串，dotenv 不會覆蓋）
   const env = { FT_NETWORK: "localhost", IDENTITY_MODE: process.env.IDENTITY_MODE_LOCAL || "mock", KEEPER_KEY: "" };

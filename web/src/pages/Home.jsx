@@ -1,139 +1,148 @@
-// F1 首頁：照片主視覺（右邊浮著主打活動的票）＋功能標籤列＋「怎麼做到公平」四段＋一人一票示意動畫＋節目單式活動列表
-import { lazy, Suspense, useEffect, useRef } from "react";
-import { Link, useLocation } from "react-router-dom";
+// F1 首頁：像一般售票網站——主打活動海報輪播、分類捷徑、「販售中」「即將開賣」兩排活動。
+// 防黃牛的說明不放這裡，在「平台資訊」頁（About.jsx）。
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useNow } from "../lib/app";
-import { zoneInfo } from "../lib/chain";
-import { byPhase, isOpen, useEventList } from "../lib/events";
-import { CATEGORIES } from "../lib/categories";
+import { fmtCountdown, priceRange } from "../lib/chain";
+import { byPhase, eventPhase, useEventList } from "../lib/events";
+import { CATEGORIES, categoryLabel } from "../lib/categories";
+import { markFlip, useReducedMotion } from "../lib/motion";
 import { ErrorBox, Loading } from "../components/ui";
 import EventCard from "../components/EventCard";
-import Mascot from "../components/Mascot";
-import Ticket from "../components/Ticket";
-import { markFlip } from "../lib/motion";
-import { HERO_PHOTO, posterCredit, posterSrc } from "../data/photos";
+import { posterSrc } from "../data/photos";
 
-// 動畫元件較大，延後載入，不拖慢活動列表
-const OneIdDemo = lazy(() => import("../stageshow/OneIdDemo"));
-const HOME_EVENTS = 6;
-
-const TAGS = ["實名登記", "鏈上亂數抽選", "分批搶購", "電腦配位", "原價轉讓", "原價候補", "會更新的入場碼", "離線驗票", "手續費代付"];
+const SLIDES = 5;     // 輪播最多幾場
+const ROW = 4;        // 每排最多幾場
+const AUTO_MS = 6000; // 自動換下一張
 
 export default function Home() {
   const now = useNow();
-  const loc = useLocation();
   const { data, error, loading } = useEventList();
 
-  // 主打：第一場開放中的活動（沒有就用最新一場），放在主視覺的票上；列表依售票階段排序，首頁只放 6 場
-  const featured = data?.find((e) => isOpen(e, now)) || data?.[0];
-  const ordered = data ? [...data].sort(byPhase(now)).slice(0, HOME_EVENTS) : [];
-
-  // 從活動頁「回活動列表」回來時捲到列表
-  useEffect(() => {
-    if (loc.hash === "#events" && data) document.getElementById("events")?.scrollIntoView({ block: "start" });
-  }, [loc.hash, data]);
+  const sorted = data ? [...data].sort(byPhase(now)) : [];
+  const open = sorted.filter((e) => eventPhase(e, now) === "open");
+  const soon = sorted.filter((e) => eventPhase(e, now) === "soon");
+  // 輪播：開放中與即將開賣的優先，有海報的優先；都沒有就放最新幾場
+  const live = [...open, ...soon];
+  const pool = live.length ? live : sorted;
+  const slides = [...pool.filter((e) => e.meta?.poster_url), ...pool.filter((e) => !e.meta?.poster_url)].slice(0, SLIDES);
 
   return (
     <div className="page home">
-      <section className="hero">
-        <img className="hero-photo" src="/hero-crowd.webp" alt="" width="1280" height="854" fetchpriority="high" />
-        <div className="hero-grid wrap">
-          <div className="hero-copy">
-            <h1 className="hero-title">買票公平，<br />黃牛搶不到。</h1>
-            <p className="hero-lead">主辦方可以選擇抽選或分批搶購。不管哪一種，一個真人就只有一份額度，票只能原價轉讓，賣完還能排原價候補。</p>
-            <div className="hero-cta">
-              <a className="btn press" href="#events">看現在的活動</a>
-              <Link className="btn ghost on-photo press" to="/check">查一張票</Link>
-            </div>
-          </div>
-          <div className="hero-feature">
-            <Mascot follow className="hero-mascot" label="FairTicket 吉祥物" />
-            {featured ? (
-              <FeaturedTicket e={featured} />
-            ) : (
-              <div className="hero-ticket-slot" aria-hidden />
-            )}
-          </div>
-        </div>
-        <ul className="tags wrap" aria-label="FairTicket 的功能">
-          {TAGS.map((t) => <li key={t}>{t}</li>)}
-        </ul>
-      </section>
+      {slides.length > 0 ? <Spotlight slides={slides} now={now} /> : <div className="spot spot-empty" aria-hidden />}
 
-      <section className="fair wrap" aria-label="怎麼做到公平">
-        <article className="fair-part">
-          <h2>一人一次機會</h2>
-          <p>用 ME ID 實名登記，開再多錢包也只算一次。</p>
-        </article>
-        <article className="fair-part">
-          <h3>抽選、搶購都可驗證</h3>
-          <p>抽選用鏈上亂數；搶購每幾秒一批，同批公平隨機，腳本快幾毫秒沒用。</p>
-        </article>
-        <article className="fair-part">
-          <p className="fair-big">票只能原價轉讓</p>
-          <p>賣完還能排原價候補</p>
-        </article>
-        <article className="fair-part">
-          <h2>截圖無效的入場碼</h2>
-          <p>入場碼會自動更新，截圖或轉傳都進不了場。</p>
-        </article>
-      </section>
+      <div className="wrap home-body">
+        <nav className="cat-links home-cats" aria-label="依分類找活動">
+          <Link to="/events" className="cat-chip">全部活動</Link>
+          {CATEGORIES.map((c) => <Link key={c.key} to={`/events?cat=${c.key}`} className="cat-chip">{c.label}</Link>)}
+        </nav>
 
-      <section className="demo-band wrap">
-        <h2 className="demo-title">換錢包<br />也只算一次</h2>
-        <div className="hero-demo">
-          <Suspense fallback={<div className="hero-demo-placeholder" />}>
-            <OneIdDemo />
-          </Suspense>
-        </div>
-      </section>
+        <ErrorBox error={error} />
+        {loading && !data && <Loading />}
+        {data?.length === 0 && <div className="notice">目前沒有活動。</div>}
 
-      <section className="events-band">
-        <div className="wrap">
-          <div className="events-top">
-            <div className="section-head" id="events">
-              <h2>活動</h2>
-              {data?.length > 0 && <Link to="/events" className="section-more">看全部 {data.length} 場</Link>}
-            </div>
-            <nav className="cat-links" aria-label="依分類找活動">
-              {CATEGORIES.map((c) => <Link key={c.key} to={`/events?cat=${c.key}`} className="cat-chip">{c.label}</Link>)}
-            </nav>
-          </div>
-          <ErrorBox error={error} />
-          {loading && !data && <Loading />}
-          {data?.length === 0 && <div className="notice">目前沒有活動。</div>}
-          <div className="event-list">
-            {ordered.map((e) => <EventCard key={e.id} e={e} now={now} />)}
-          </div>
-          {data?.length > HOME_EVENTS && <p className="events-more"><Link to="/events" className="btn ghost press">看全部 {data.length} 場活動</Link></p>}
-        </div>
-      </section>
+        <EventRow title="販售中" list={open} more="/events?phase=open" now={now} />
+        <EventRow title="即將開賣" list={soon} more="/events?phase=soon" now={now} />
+        {data && !open.length && !soon.length && <EventRow title="最新活動" list={sorted} more="/events" now={now} />}
 
-      <PhotoCredits events={data} />
+        {data?.length > 0 && <p className="events-more"><Link to="/events" className="btn ghost press">看全部 {data.length} 場活動</Link></p>}
+
+        <Link to="/about" className="about-strip press">
+          <span>一個真人一份額度，票只能原價轉讓</span>
+          <b>平台資訊</b>
+        </Link>
+      </div>
     </div>
   );
 }
 
-function FeaturedTicket({ e }) {
-  const ref = useRef(null);
+function EventRow({ title, list, more, now }) {
+  if (!list.length) return null;
   return (
-    <Link ref={ref} to={`/e/${e.id}`} className="hero-ticket" onClick={() => markFlip(e.id, ref.current)} aria-label={`${e.meta?.title || `活動 #${e.id}`} 活動頁`}>
-      <Ticket
-        title={e.meta?.title || `活動 #${e.id}`} start={e.startTime} venue={e.meta?.venue}
-        zone={e.zones?.length > 1 ? `${e.zones.length} 個票區` : zoneInfo(e.meta, e, 0).name}
-        seat={e.mode === "batch" ? "電腦配位" : "抽選"} holder="你的名字" ribbon={e.mode === "batch" ? "搶購" : "抽選"} poster={posterSrc(e.meta?.poster_url)}
-      />
-    </Link>
+    <section className="home-row" aria-labelledby={`row-${title}`}>
+      <div className="section-head">
+        <h2 id={`row-${title}`}>{title}</h2>
+        {list.length > ROW && <Link to={more} className="section-more">看全部 {list.length} 場</Link>}
+      </div>
+      <div className="event-list">
+        {list.slice(0, ROW).map((e) => <EventCard key={e.id} e={e} now={now} />)}
+      </div>
+    </section>
   );
 }
 
-/** 照片出處：主視覺＋列表裡用到的示範海報 */
-function PhotoCredits({ events }) {
-  const used = [...new Map((events || []).map((e) => posterCredit(e.meta?.poster_url)).filter(Boolean).map((p) => [p.url, p])).values()];
+/** 主打活動輪播：海報滿版、活動名、日期、場地、票價、一顆按鈕；下面一排活動名當切換鈕 */
+function Spotlight({ slides, now }) {
+  const [i, setI] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const reduce = useReducedMotion();
+  const n = slides.length;
+  const cur = slides[Math.min(i, n - 1)];
+  const go = (k) => setI(((k % n) + n) % n);
+
+  useEffect(() => {
+    if (reduce || paused || n < 2) return;
+    const id = setTimeout(() => setI((k) => (k + 1) % n), AUTO_MS);
+    return () => clearTimeout(id);
+  }, [i, n, reduce, paused]);
+
   return (
-    <p className="photo-credit wrap">
-      照片：<a href={HERO_PHOTO.href} target="_blank" rel="noreferrer">{HERO_PHOTO.by}</a>（{HERO_PHOTO.license}）
-      {used.map((p) => <span key={p.url}>、<a href={p.href} target="_blank" rel="noreferrer">{p.by}</a>（{p.license}）</span>)}
-      ，皆來自 Wikimedia Commons。
-    </p>
+    <section className="spot" aria-roledescription="輪播" aria-label="主打活動"
+      onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>
+      {slides.map((e, k) => {
+        const poster = posterSrc(e.meta?.poster_url);
+        return poster
+          ? <img key={e.id} className={`spot-bg${k === i ? " on" : ""}`} src={poster} alt="" fetchpriority={k === 0 ? "high" : undefined} loading={k === 0 ? undefined : "lazy"} />
+          : <img key={e.id} className={`spot-bg${k === i ? " on" : ""}`} src="/hero-crowd.webp" alt="" />;
+      })}
+      <div className="spot-inner wrap">
+        <SpotSlide key={cur.id} e={cur} now={now} />
+        {n > 1 && (
+          <div className="spot-arrows">
+            <button type="button" className="spot-arrow press" onClick={() => go(i - 1)} aria-label="上一個活動"><ChevronLeft size={22} aria-hidden /></button>
+            <button type="button" className="spot-arrow press" onClick={() => go(i + 1)} aria-label="下一個活動"><ChevronRight size={22} aria-hidden /></button>
+          </div>
+        )}
+      </div>
+      {n > 1 && (
+        <div className="spot-tabs wrap" role="tablist" aria-label="選擇主打活動">
+          {slides.map((e, k) => (
+            <button key={e.id} type="button" role="tab" aria-selected={k === i} className={`spot-tab${k === i ? " on" : ""}${paused || reduce ? "" : " run"}`} onClick={() => go(k)}>
+              <span className="spot-tab-date">{md(e.startTime)}</span>
+              <span className="spot-tab-title">{e.meta?.title || `活動 #${e.id}`}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </section>
   );
 }
+
+function SpotSlide({ e, now }) {
+  const ref = useRef(null);
+  const d = new Date(e.startTime * 1000);
+  const phase = eventPhase(e, now);
+  const status = phase === "open"
+    ? (e.mode === "batch" ? "販售中" : "抽選登記中")
+    : phase === "soon" ? `${fmtCountdown(e.regStart - now)} 後${e.mode === "batch" ? "開賣" : "開放登記"}` : null;
+  const cta = phase === "open" ? (e.mode === "batch" ? "立即購票" : "前往登記") : "查看活動";
+  return (
+    <div ref={ref} className="spot-slide">
+      <p className="spot-kind">
+        {e.meta?.category && <span>{categoryLabel(e.meta.category)}</span>}
+        {status && <span className="spot-status">{status}</span>}
+      </p>
+      <h1 className="spot-title">{e.meta?.title || `活動 #${e.id}`}</h1>
+      <p className="spot-meta">
+        <span>{d.getFullYear()}/{d.getMonth() + 1}/{d.getDate()}（{d.toLocaleString("zh-TW", { weekday: "short" })}）{d.toLocaleString("zh-TW", { hour: "2-digit", minute: "2-digit", hour12: false })}</span>
+        {e.meta?.venue && <span>{e.meta.venue}</span>}
+        <span>{priceRange(e)}</span>
+      </p>
+      <Link to={`/e/${e.id}`} className="btn spot-cta press" onClick={() => markFlip(e.id, ref.current)}>{cta}</Link>
+    </div>
+  );
+}
+
+const md = (unix) => { const d = new Date(unix * 1000); return `${d.getMonth() + 1}/${d.getDate()}`; };

@@ -93,7 +93,7 @@ export function AccountPicker() {
                 <button type="button" className={siteMode() === "demo" ? "on" : ""} onClick={() => siteMode() !== "demo" && setSiteMode("demo")}>體驗模式</button>
                 <button type="button" className={siteMode() === "real" ? "on" : ""} onClick={() => siteMode() !== "real" && setSiteMode("real")}>真實 ME ID</button>
               </div>
-              <p className="hint">{siteMode() === "demo" ? "模擬身分＋自動發測試幣，不用裝錢包就能玩。" : "需要 ME Pass 錢包與測試網 ME ID。"}</p>
+              <p className="hint">{siteMode() === "demo" ? "不用裝錢包就能玩" : "需要 ME Pass 錢包"}</p>
             </div>
           )}
           {demoMode && (
@@ -121,7 +121,7 @@ export function AccountPicker() {
           {!isLocal && (
             <div style={{ padding: 8 }}>
               <div className="group" style={{ padding: "0 0 4px" }}>匯入測試子帳戶私鑰</div>
-              <p className="hint">僅供測試網 demo；正式版會改用 ME Pass 簽章，網頁不會接觸私鑰。私鑰只存在這個分頁，關閉即清除。</p>
+              <p className="hint">僅供測試，關閉分頁即清除。</p>
               <input type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder="0x…" />
               <button className="btn small block" style={{ marginTop: 6 }} onClick={() => { chooseAccount({ kind: "key", key: key.trim() }); setKey(""); setOpen(false); }}>
                 使用此帳戶

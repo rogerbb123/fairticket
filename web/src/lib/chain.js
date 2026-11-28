@@ -204,6 +204,25 @@ export function fmtCountdown(sec) {
  * 分段查詢合約事件。ME 測試網的 eth_getLogs 一次最多 10,000 個區塊，所以從部署區塊開始每 9,000 塊查一次。
  * 用法：queryLogs(contract, contract.filters.Registered(id), cfg.deployBlock)
  */
+/**
+ * 我轉出去的票：轉讓給朋友（TicketTransferred）或釋出後被候補者原價接手（TicketMatched）。
+ * eventId 不給時查全部活動；之後又轉回自己手上的票由呼叫端用「目前持有」排除。
+ */
+export async function loadTransfersOut(contract, fromBlock, address, eventId = null) {
+  const me = address.toLowerCase();
+  const [sent, matched] = await Promise.all([
+    queryLogs(contract, contract.filters.TicketTransferred(eventId), fromBlock),
+    queryLogs(contract, contract.filters.TicketMatched(eventId), fromBlock),
+  ]);
+  const out = new Map(); // 同一張票轉出多次只留最後一次
+  for (const l of [...sent, ...matched].sort((a, b) => a.blockNumber - b.blockNumber || a.index - b.index)) {
+    const from = (l.eventName === "TicketTransferred" ? l.args.from : l.args.seller).toLowerCase();
+    const to = l.eventName === "TicketTransferred" ? l.args.to : l.args.buyer;
+    if (from === me) out.set(Number(l.args.tokenId), { eventId: Number(l.args.eventId), tokenId: Number(l.args.tokenId), to, viaPool: l.eventName === "TicketMatched" });
+  }
+  return [...out.values()];
+}
+
 export async function queryLogs(contract, filter, fromBlock = 0, step = 9000) {
   const latest = await contract.runner.provider.getBlockNumber();
   const out = [];

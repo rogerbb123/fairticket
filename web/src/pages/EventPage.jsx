@@ -5,7 +5,7 @@ import { Link, useParams } from "react-router-dom";
 import { Minus, Plus } from "lucide-react";
 import { useApp, useLoad, useNow } from "../lib/app";
 import { getEventMeta, getIdentity, imageUrl, requestPass } from "../lib/api";
-import { fmtCountdown, fmtTime, loadEvent, loadMyOrders, loadQueue, loadTickets, mec, priceRange, refundOpen, saleState, seatLabel, waitlistRank, zoneInfo, zoneLabel, zoneStock } from "../lib/chain";
+import { fmtCountdown, fmtTime, loadEvent, loadMyOrders, loadQueue, loadTickets, loadTransfersOut, mec, priceRange, refundOpen, saleState, seatLabel, waitlistRank, zoneInfo, zoneLabel, zoneStock } from "../lib/chain";
 import { explainError } from "../lib/errors";
 import { ErrorBox, Loading, ModeBadge, StatusBadge } from "../components/ui";
 import Ticket from "../components/Ticket";
@@ -20,7 +20,7 @@ import Gallery from "../components/Gallery";
 /** buy：選位購買頁（/e/:id/buy）；否則是活動介紹頁 */
 export default function EventPage({ buy = false }) {
   const { id } = useParams();
-  const { contract, address } = useApp();
+  const { contract, address, cfg } = useApp();
 
   const { data, error, loading } = useLoad(async () => {
     const [ev, meta] = await Promise.all([loadEvent(contract, id), getEventMeta(id)]);
@@ -31,17 +31,25 @@ export default function EventPage({ buy = false }) {
       if (ev.status === "Drawn" && out.mine.length) {
         const q = await loadQueue(contract, id, 0);
         out.drawn = out.mine.map((p) => ({ en: q[p], rank: waitlistRank(q, ev, p) }));
+        // 領過票、但票已經不在手上又轉出過：顯示「已轉讓」而不是「已領票」
+        if (out.drawn.some((d) => d.en.settled)) {
+          const me = address.toLowerCase();
+          const [tickets, sent] = await Promise.all([loadTickets(contract), loadTransfersOut(contract, cfg.deployBlock, address, ev.id)]);
+          out.transferred = sent.length > 0 && !tickets.some((t) => t.eventId === ev.id && t.owner.toLowerCase() === me);
+        }
       }
       return out;
     }
     // 分批搶購：我的訂單、我的座位、我在各票區候補名單的位置
     if (address) {
-      const [orders, tickets, [pz, pp]] = await Promise.all([
+      const [orders, tickets, [pz, pp], sent] = await Promise.all([
         loadMyOrders(contract, id, address),
         loadTickets(contract),
         contract.positionsAll(id, address),
+        loadTransfersOut(contract, cfg.deployBlock, address, ev.id),
       ]);
       out.orders = orders;
+      out.transferredOut = sent.length > 0;
       out.tickets = tickets.filter((t) => t.eventId === ev.id && t.owner.toLowerCase() === address.toLowerCase());
       // C-20：累計買到的張數（每人上限以每場累計計算）。匿名代號從自己的訂單或票券取得，都沒有時當 0，由合約把關
       const nullifier = orders[0]?.nullifier || out.tickets[0]?.holder;
@@ -87,7 +95,7 @@ export default function EventPage({ buy = false }) {
             <SeatMap image={imageUrl(meta?.seatmap_url)} zones={zoneItems(ev, meta)} />
           </div>
           <div className="buy-panel">
-            {ev.mode === "batch" ? <BatchSale ev={ev} meta={meta} data={data} /> : <LotteryFlow ev={ev} meta={meta} mine={data.mine} drawn={data.drawn} />}
+            {ev.mode === "batch" ? <BatchSale ev={ev} meta={meta} data={data} /> : <LotteryFlow ev={ev} meta={meta} mine={data.mine} drawn={data.drawn} transferred={data.transferred} />}
           </div>
         </div>
       </div>
@@ -128,10 +136,10 @@ export default function EventPage({ buy = false }) {
           <EventDetail ev={ev} meta={meta} />
           <Rules ev={ev} meta={meta} />
           {ev.mode === "lottery" && (ev.status === "Drawn" || ev.status === "Drawing") && (
-            <Link className="verify-link" to={`/verify/${ev.id}`}>自己驗證這場抽選結果、看透明度報告</Link>
+            <Link className="verify-link" to={`/verify/${ev.id}`}>驗證抽選結果</Link>
           )}
           {ev.mode === "batch" && ev.orders > 0 && (
-            <Link className="verify-link" to={`/verify/${ev.id}`}>自己驗證每一批的配位結果、看透明度報告</Link>
+            <Link className="verify-link" to={`/verify/${ev.id}`}>驗證配位結果</Link>
           )}
         </div>
       </div>
@@ -217,7 +225,6 @@ function IdentityCard({ identity, onRetry }) {
       <h2>先完成身分驗證</h2>
       {!identity?.hasMeId ? (
         <>
-          <p>FairTicket 每位真人每場都有購買上限，所以需要一個 ME ID。</p>
           <ol className="small">
             <li>下載 ME Pass App，建立 ME ID</li>
             <li>完成「進階認證」（證件＋本人驗證）</li>
@@ -225,7 +232,7 @@ function IdentityCard({ identity, onRetry }) {
           </ol>
         </>
       ) : (
-        <p>你的 ME ID 還沒完成「進階認證」。請在 ME Pass App 完成證件與本人驗證後再回來。</p>
+        <p>請先在 ME Pass App 完成「進階認證」。</p>
       )}
       <button className="btn ghost block" onClick={onRetry}>重新檢查</button>
     </div>
@@ -271,7 +278,7 @@ function PrefPicker({ ev, meta, pref1, pref2, setPref1, setPref2, allowSecond })
   );
 }
 
-function LotteryFlow({ ev, meta, mine, drawn }) {
+function LotteryFlow({ ev, meta, mine, drawn, transferred }) {
   const { address, signer, send, notify } = useApp();
   const now = useNow();
   const idn = useIdentity();
@@ -320,8 +327,8 @@ function LotteryFlow({ ev, meta, mine, drawn }) {
     <>
       {first ? (
         <DrawReveal storageKey={`reveal-l-${ev.id}-${address}`} won={!!won} number={first.en.position + 1}
-          title={won ? (won.en.settled ? "中籤，已領票" : "中籤！") : first.en.withdrawn ? "已退出候補，款項已退回" : `候補第 ${first.rank} 位`}
-          detail={won ? (won.en.settled ? "到「我的票券」看你的票" : "到「我的票券」領票") : "有人釋出票時，依候補順序以原價配給你"} />
+          title={won ? (won.en.settled ? (transferred ? "中籤，票已轉讓" : "中籤，已領票") : "中籤！") : first.en.withdrawn ? "已退出候補，款項已退回" : `候補第 ${first.rank} 位`}
+          detail={won ? (won.en.settled ? (transferred ? "這張票已經轉給別人，紀錄在「我的票券」" : "到「我的票券」看你的票") : "到「我的票券」領票") : "有人釋出票時，依候補順序以原價配給你"} />
       ) : (
         <PreviewTicket ev={ev} meta={meta} zone={pref1} seat="抽選" />
       )}
@@ -350,14 +357,8 @@ function LotteryFlow({ ev, meta, mine, drawn }) {
           <h2>確認{canRegister ? "登記" : "加入候補"}</h2>
           {multi && <PrefPicker ev={ev} meta={meta} pref1={pref1} pref2={pref2} setPref1={setPref1} setPref2={setPref2} allowSecond={canRegister} />}
           <ul className="small">
-            <li>現在先預付票價 <b>{mec(canRegister ? payNow : ev.zones[pref1].price)}</b>，另需少量手續費。{multi && canRegister && pref2 !== 255 && "（兩個志願中較高的票價；配到較便宜的票區時，領票會退回差額）"}</li>
-            {canRegister ? (
-              <li>登記截止後在鏈上公開抽選，任何人都能驗證結果沒被動手腳。</li>
-            ) : (
-              <li>有人釋出票時，系統依候補順序以原價配給下一位。</li>
-            )}
-            <li>未中籤會自動留在候補名單，隨時可以退出並<b>全額退款</b>。</li>
-            <li>票只能以原價轉讓，入場時用你的手機出示動態入場碼。</li>
+            <li>預付 <b>{mec(canRegister ? payNow : ev.zones[pref1].price)}</b>{multi && canRegister && pref2 !== 255 && "（較高的志願票價，配到較便宜的會退差額）"}</li>
+            <li>沒中籤自動候補，隨時可退出並<b>全額退款</b></li>
           </ul>
           <button className="btn block" disabled={flow === "paying"} onClick={pay}>
             {flow === "paying" ? "處理中…" : `確認並付款 ${mec(canRegister ? payNow : ev.zones[pref1].price)}`}
@@ -462,25 +463,20 @@ function BatchSale({ ev, meta, data }) {
           <>
             <div className="sale-banner__k">開賣倒數</div>
             <div className="sale-banner__clock">{clock(ev.regStart - now)}</div>
-            <div className="small">{fmtTime(ev.regStart)} 開賣 · 每 {ev.batchSecs} 秒一批</div>
+            <div className="small">{fmtTime(ev.regStart)} 開賣</div>
           </>
         ) : selling ? (
           <>
             <div className="sale-banner__k">販售中{currentBatch < 100 && ` · 現在是第 ${currentBatch + 1} 批`}</div>
             <div className="sale-banner__clock small-clock">{ev.supply - ev.sold} 張可購買</div>
-            <div className="small">{fmtTime(ev.regEnd)} 停售 · 每 {ev.batchSecs} 秒一批，早一批一定優先</div>
+            <div className="small">{fmtTime(ev.regEnd)} 停售</div>
           </>
         ) : sale.key === "soldout" ? (
           <>
             <div className="sale-banner__k">全部售完</div>
-            <div className="small">售完的票區可以加入原價候補，有人釋出票時依順序配給你。</div>
           </>
         ) : sale.key === "ended" ? (
-          <>
-            <div className="sale-banner__k">{now < ev.startTime ? "已停售" : "活動已結束"}</div>
-            {now < ev.startTime ? <div className="small">可以加入原價候補，有人釋出票時依順序配給你。</div>
-              : <div className="small">有買到票的人，票都在「我的票券」。</div>}
-          </>
+          <div className="sale-banner__k">{now < ev.startTime ? "已停售" : "活動已結束"}</div>
         ) : (
           <div className="sale-banner__k">活動已取消，已付款的人都能全額退款</div>
         )}
@@ -489,10 +485,10 @@ function BatchSale({ ev, meta, data }) {
       {sale.key === "upcoming" && idn.status !== "missing" && (
         <div className="notice" style={{ marginBottom: 14 }}>
           {idn.status === "ok" ? (
-            <>✓ 已確認 ME ID。開賣後選好票區直接按「立即購買」。</>
+            <>✓ 已確認 ME ID</>
           ) : (
             <div className="row between">
-              <span>開賣前先確認 ME ID，開賣時就能直接下單。</span>
+              <span>開賣前先確認 ME ID</span>
               <button className="btn small ghost" disabled={idn.status === "checking"} onClick={idn.check}>{idn.status === "checking" ? "確認中…" : "先確認身分"}</button>
             </div>
           )}
@@ -522,7 +518,7 @@ function BatchSale({ ev, meta, data }) {
             return selling ? (left > 0 ? `剩餘 ${left}` : "已售完") : zoneTag(ev, sale, now, ev.zones.find((x) => x.index === g.zones[0].index)).label;
           }} />
 
-        {z && (zInfo.obstructed || z.accessible || zWait || zInfo.areas.length > 0) && (
+        {z && (zInfo.obstructed || z.accessible || zWait) && (
           <div className="zone-detail" style={{ "--zone": zInfo.color }}>
             <div className="zone-detail-head">
               <b>{zoneLabel(meta, ev, z.index)}</b>
@@ -530,14 +526,12 @@ function BatchSale({ ev, meta, data }) {
               {zInfo.obstructed && <span className="badge warn">視線部分受限</span>}
               {z.accessible && <span className="badge ok">無障礙席，可帶 1 位陪同</span>}
             </div>
-            {zInfo.areas.length > 0 && <p className="hint">系統配區：依序配到 {areaSummary(zInfo.areas.map((a) => a.name))}，配到哪一區、幾號會寫在票上。</p>}
             {zInfo.obstructed && (
               <label className="check obs-ack">
                 <input type="checkbox" checked={ackObstructed} onChange={(e) => setAckObstructed(e.target.checked)} />
                 <span>我已了解視線部分受限：{zInfo.note || "部分座位視線受限"}。</span>
               </label>
             )}
-            {z.accessible && <p className="hint">無障礙席需要先通過無障礙資格確認。最多 2 張：第 2 張是陪同票，陪同者和你一起入場；無障礙席不能轉讓給別人。</p>}
             {zWait && (
               <div className="zone-wait">
                 {inWaitlist.has(z.index) ? (
@@ -574,7 +568,6 @@ function BatchSale({ ev, meta, data }) {
             </button>
           </div>
         )}
-        <p className="hint">同一批（{ev.batchSecs} 秒內）送出的訂單公平隨機配位，早一批一定優先。沒搶到會全額退款到「錢包」。</p>
       </div>
 
       {/* 我的訂單與座位 */}
@@ -588,7 +581,7 @@ function BatchSale({ ev, meta, data }) {
             {waiting.map((w) => (
               <li key={`w${w.zone}-${w.entry.position}`} className="row between">
                 <span>{zoneLabel(meta, ev, w.zone)} 候補</span>
-                {w.entry.settled ? <span className="badge ok">已配到票</span> : w.entry.withdrawn ? <span className="badge">已退出並退款</span> : <span className="badge warn">候補第 {w.rank} 位</span>}
+                {w.entry.settled ? (tickets.length || !data.transferredOut ? <span className="badge ok">已配到票</span> : <span className="badge">已轉讓</span>) : w.entry.withdrawn ? <span className="badge">已退出並退款</span> : <span className="badge warn">候補第 {w.rank} 位</span>}
               </li>
             ))}
           </ul>
@@ -602,7 +595,7 @@ function BatchSale({ ev, meta, data }) {
                   </Link>
                 ))}
               </div>
-              {ev.onePerHolder && tickets.filter((t) => !t.companion).length > 1 && <p className="hint">本場一人只能入場一張：多買的 {tickets.filter((t) => !t.companion).length - 1} 張請在活動前到「我的票券」分給朋友。</p>}
+              {ev.onePerHolder && tickets.filter((t) => !t.companion).length > 1 && <p className="hint">本場一人只能入場一張，多的請在活動前分給朋友。</p>}
             </>
           )}
         </div>
@@ -691,7 +684,7 @@ function EventDetail({ ev, meta }) {
                 return (
                   <tr key={g.key}>
                     <td><span className="zone-swatch inline" style={{ background: z0.color }} aria-hidden /> {g.name}
-                      {areas.length > 0 && <span className="muted small">（{g.zones.length > 1 ? "粉絲挑區" : "系統配區"}：{areaSummary(areas)}）</span>}
+                      {areas.length > 0 && <span className="muted small">（{areaSummary(areas)}）</span>}
                       {g.zones.some((x) => x.obstructed) && <span className="badge warn" style={{ marginLeft: 8 }}>視線部分受限</span>}
                       {z0.accessible && <span className="badge ok" style={{ marginLeft: 8 }}>無障礙席</span>}</td>
                     <td className="num">{mec(g.price)}</td>
@@ -703,7 +696,6 @@ function EventDetail({ ev, meta }) {
             </tbody>
           </table>
         </div>
-        <p className="hint">每人限購 {ev.maxPerPerson} 張。票只能原價轉讓，賣完可以排原價候補。</p>
       </section>
     </>
   );
@@ -765,7 +757,7 @@ function RefundBanner({ ev }) {
   return (
     <div className="notice warn" style={{ marginBottom: 14 }}>
       <b>主辦方開放退票</b>：{fmtTime(ev.refundUntil)} 前，持票人可以到「我的票券」自行退票，
-      {ev.refundFeeBps === 0 ? "全額退款" : `退回原價扣 ${ev.refundFeeBps / 100}% 手續費`}。退出的票會以原價配給候補的人。
+      {ev.refundFeeBps === 0 ? "全額退款" : `退回原價扣 ${ev.refundFeeBps / 100}% 手續費`}。
     </div>
   );
 }
@@ -779,24 +771,22 @@ function Rules({ ev, meta }) {
       <h2>購票須知</h2>
       <ul className="small rules">
         {ev.mode === "batch" ? (
-          <li><b>分批搶購：</b>開賣後每 {ev.batchSecs} 秒為一批。早一批一定先配位；同一批之內用鏈上亂數公平洗牌，搶票程式快幾毫秒、或出較高手續費都沒有好處。</li>
+          <li><b>分批搶購：</b>每 {ev.batchSecs} 秒一批，早一批優先，同批隨機配位。</li>
         ) : (
-          <li><b>抽選：</b>登記期間誰先誰後都一樣，截止後用鏈上亂數公開抽選。沒中籤自動候補，可隨時全額退款。{ev.zones.length > 1 && "多個票區時依抽選順序配位：第一志願滿了改配第二志願，配到較便宜的票區會退差額。"}</li>
+          <li><b>抽選：</b>截止後公開抽選，沒中籤自動候補，可隨時全額退款。</li>
         )}
-        <li><b>限購：</b>每位真人（ME ID）每場累計最多 {ev.maxPerPerson} 張，換錢包也一樣。轉給朋友的票仍算在額度內；釋出的票被別人接手後、或在退票期內退票後，可以再買；被主辦方取消的票不退還額度。</li>
+        <li><b>限購：</b>每人每場最多 {ev.maxPerPerson} 張，換錢包也一樣。</li>
         <li>
           <b>轉讓：</b>
           {ev.transferLimit === 0 && ev.maxPerPerson <= 1
-            ? "本場不開放指定轉讓（防止私下轉賣）。不能去的話可以釋出到候補池，系統以原價配給下一位。"
-            : <>只能以原價以下轉給有 ME ID 的朋友，{ev.transferLimit === 0 ? "本場不開放一般轉讓" : `每人 ${ev.transferLimit} 次`}
-              {ev.maxPerPerson > 1 && "；買多張的人另外可以分票（張數 − 1 次）"}，主辦方抽成 {royalty}%。也可以釋出到候補池，系統以原價配給下一位。</>}
+            ? "不開放指定轉讓，可釋出給候補的人。"
+            : <>只能原價轉給朋友，{ev.transferLimit === 0 ? "不開放一般轉讓" : `每人 ${ev.transferLimit} 次`}，主辦方抽成 {royalty}%。</>}
         </li>
-        {ev.onePerHolder && <li><b>一人一張入場：</b>同一位持票人只能用一張票入場，多買的票必須在活動前分給朋友。</li>}
-        {ev.mode === "batch" && ev.zones.some((z) => z.accessible) && <li><b>無障礙席：</b>需通過無障礙資格確認，與一般票同時開賣、同樣分批；每人可買本人＋1 位陪同。</li>}
-        {ev.mode === "batch" && <li><b>售完或停售後：</b>可以加入該票區的原價候補。售完後被釋出的票只配給候補的人，不會放回去讓人搶；還沒人接手的票可以隨時取回。</li>}
+        {ev.onePerHolder && <li><b>一人一張入場：</b>多買的票要在活動前分給朋友。</li>}
+        {ev.mode === "batch" && ev.zones.some((z) => z.accessible) && <li><b>無障礙席：</b>需資格確認，可帶 1 位陪同。</li>}
+        {ev.mode === "batch" && <li><b>售完後：</b>可排原價候補。</li>}
       </ul>
       {meta?.notice && <p className="small" style={{ whiteSpace: "pre-wrap", marginBottom: 0 }}>{meta.notice}</p>}
-      {ev.mode === "batch" && <p className="hint">票價 {priceRange(ev)}。</p>}
     </div>
   );
 }
