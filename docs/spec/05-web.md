@@ -48,7 +48,7 @@
 | `key`（匯入私鑰） | 測試網 | `sessionStorage`，關分頁即消失 |
 | `injected` | 有 `window.ethereum` | 錢包擴充功能 |
 
-入場金鑰存在 `sessionStorage`，依網路、合約、票號、持有人區分。驗票待補送清單、離線名單與入口分流設定存在 `localStorage`，依網路、合約、活動區分。
+入場金鑰存在 `sessionStorage`，依網路、合約、票號、持有人區分。驗票待補送清單、離線名單、已放行紀錄與入口分流設定存在 `localStorage`，依部署代號（`deploymentId`，含部署區塊）與活動區分：本機鏈重開後合約地址相同，只用地址會沿用上一次 demo 的已放行紀錄（2026-11-28）。
 
 ## 4. 交易與資料
 
