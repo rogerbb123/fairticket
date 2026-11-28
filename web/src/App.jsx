@@ -22,6 +22,7 @@ const VerifyDraw = lazy(() => import("./pages/VerifyDraw"));
 const CheckTicket = lazy(() => import("./pages/CheckTicket"));
 const Live = lazy(() => import("./pages/Live"));
 const About = lazy(() => import("./pages/About"));
+const AttackLab = lazy(() => import("./pages/AttackLab"));
 
 export default function App() {
   const { cfg, bootError, isLocal, chainNow } = useApp();
@@ -83,6 +84,7 @@ export default function App() {
             <Route path="/check" element={<CheckTicket />} />
             <Route path="/live" element={<Live />} />
             <Route path="/about" element={<About />} />
+            <Route path="/lab" element={<AttackLab />} />
             <Route path="/check/:tokenId" element={<CheckTicket />} />
             <Route path="*" element={<p className="page">找不到這個頁面。</p>} />
           </Routes>
