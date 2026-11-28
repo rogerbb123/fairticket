@@ -28,3 +28,55 @@ jobs:
       - run: npm run setup
       - run: npm test
       - run: npm --prefix web run build
+
+  # 端對端：起本機 demo（鏈、部署、種子、三個服務）再跑 npm run e2e（22 項，網頁會用到的同一組 API 與合約）。
+  # 原本只在本機手動跑，隊友改到候補、驗票、AI 流程時不會被擋下（2026-11-28 漏網檢查）。不需要機密：setup 會產生本機用的隨機金鑰。
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            contracts/package-lock.json
+            pass-service/package-lock.json
+            web/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: ai/requirements.txt
+      - run: npm run setup
+      - name: 啟動本機 demo
+        run: |
+          nohup npm run dev > dev.log 2>&1 &
+          for i in $(seq 1 180); do
+            if grep -q "鏈上同步：新事件" dev.log && curl -sf http://localhost:8787/v1/config > /dev/null && curl -sf http://localhost:8100/v1/health > /dev/null; then
+              echo "demo 已就緒（${i}×2 秒）"; exit 0
+            fi
+            if grep -qE "Traceback|EADDRINUSE|Error: " dev.log; then break; fi
+            sleep 2
+          done
+          echo "demo 沒有起來"; tail -80 dev.log; exit 1
+      - run: npm run e2e
+      - name: 失敗時印出服務紀錄
+        if: failure()
+        run: tail -150 dev.log
+
+  # Windows：hardhat test 只收 *.test.js（2026-11-25 修正 102 項假失敗），在 Windows 上持續確認
+  contracts-windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: contracts/package-lock.json
+      - run: npm --prefix contracts ci
+      - run: npm --prefix contracts test

@@ -6,6 +6,7 @@ import Home from "./pages/Home";
 import EventPage from "./pages/EventPage";
 import EventSearch from "./components/EventSearch";
 import SiteFooter from "./components/SiteFooter";
+import Inbox from "./components/Inbox";
 
 // 首頁與活動頁直接打包（粉絲最常開）；其他頁面用到才載入，手機第一次開啟比較快
 const Events = lazy(() => import("./pages/Events"));
@@ -62,6 +63,7 @@ export default function App() {
       <main className={`shell area-${area}`}>
         {bootError && <div className="notice bad" style={{ marginTop: 16 }}>無法連線到 FairTicket 服務：{bootError}。請確認身分驗證服務已啟動。</div>}
         {!cfg && !bootError && <Loading text="連線中…" />}
+        {cfg && <Inbox />}
         {cfg && (
           <Suspense fallback={<Loading />}>
           <Routes>

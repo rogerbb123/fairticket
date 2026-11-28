@@ -16,6 +16,8 @@
 
 `npm test` 依序跑前三項，任何一項失敗就停。
 
+**CI（`.github/workflows/test.yml`，每次 push 與 PR）**：三個工作平行跑，都不需要機密。`test`：`npm test`＋前端建置；`e2e`：`npm run setup` → 背景 `npm run dev` → `npm run e2e`（失敗時印出服務紀錄）；`contracts-windows`：在 Windows 上跑合約測試（確認只收 `*.test.js`，2026-11-28 加入）。
+
 ## 2. 什麼時候跑什麼
 
 | 改了什麼 | 必跑 |
