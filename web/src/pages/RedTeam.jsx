@@ -46,8 +46,17 @@ export default function RedTeam() {
   );
 }
 
+// 連到起跑線動畫的卡片，數字直接取自同一份搶票資料，免得卡片寫的和動畫顯示的不一致（換成測試網實測時也會跟著換）
+function proofOf(c) {
+  const w = c.anchor === "rush" && rush?.simulation?.winRate;
+  if (!w) return c.proof;
+  const pct = (x) => `${(x * 100).toFixed(1)}%`;
+  return `第 1 批重新洗牌 ${rush.simulation.runs} 次：腳本中選率 ${pct(w.bot)}，同一批真人平均 ${pct(w.sim)}`;
+}
+
 function AttackCard({ c }) {
   const [label, tone] = RESULT[c.result];
+  const proof = proofOf(c);
   return (
     <article className={`card rt-card ${c.result}`}>
       <div className="row between">
@@ -57,7 +66,7 @@ function AttackCard({ c }) {
       <p className="rt-goal"><span className="rt-k">黃牛想</span>{c.goal}</p>
       <p className="rt-rule"><span className="rt-k">{c.result === "limit" ? "為什麼擋不住" : "怎麼擋"}</span>{c.rule}</p>
       <p className="rt-proof small">
-        {c.tx ? <a href={c.tx} target="_blank" rel="noreferrer">鏈上證據：{c.proof} ↗</a> : <span className="muted">{c.proof}</span>}
+        {c.tx ? <a href={c.tx} target="_blank" rel="noreferrer">鏈上證據：{proof} ↗</a> : <span className="muted">{proof}</span>}
         {c.anchor && rush && <> · <a href={`#${c.anchor}`}>看動畫 ↓</a></>}
       </p>
     </article>
