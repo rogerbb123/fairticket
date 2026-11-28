@@ -77,6 +77,10 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: contracts/package-lock.json
+          cache-dependency-path: |
+            contracts/package-lock.json
+            web/package-lock.json
       - run: npm --prefix contracts ci
+      # 抽選驗證測試會載入網頁的 drawVerification.js（用到 web 的 ethers）
+      - run: npm --prefix web ci
       - run: npm --prefix contracts test

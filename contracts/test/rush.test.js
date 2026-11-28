@@ -120,7 +120,7 @@ describe('C-2／W2c 真實時間整合', function () {
       expect(result.participants.filter(p => p.batch === 1)).to.have.length(4);
       expect(JSON.stringify(result)).not.to.match(/privateKey|nullifier|did:me|raw|salt/);
       const file = path.join(root, 'deployments/rush-state.localhost.json');
-      expect(fs.statSync(file).mode & 0o777).to.equal(0o600);
+      if (process.platform !== 'win32') expect(fs.statSync(file).mode & 0o777).to.equal(0o600); // Windows 沒有 Unix 檔案權限，讀出來一律 666
       const state = JSON.parse(fs.readFileSync(file));
       if (count) {
         expect(result.flood).to.include({ count, sent: count, included: count });

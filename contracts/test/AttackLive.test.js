@@ -29,7 +29,7 @@ describe('真實時間重播的邊界', function () {
   });
   it('原子保存且權限為 600', function () {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ft-state-'));
-    try { const file = path.join(dir, 'state.json'); saveState(file, {actions:{a:{done:true}}}); expect(fs.statSync(file).mode & 0o777).equal(0o600); expect(JSON.parse(fs.readFileSync(file)).actions.a.done).equal(true); }
+    try { const file = path.join(dir, 'state.json'); saveState(file, {actions:{a:{done:true}}}); if (process.platform !== 'win32') expect(fs.statSync(file).mode & 0o777).equal(0o600); /* Windows 沒有 Unix 檔案權限，讀出來一律 666 */ expect(JSON.parse(fs.readFileSync(file)).actions.a.done).equal(true); }
     finally { fs.rmSync(dir, {recursive:true, force:true}); }
   });
   it('並行數受限且失敗時等待正在執行的工作結束', async function () {
