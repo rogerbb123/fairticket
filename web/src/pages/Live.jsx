@@ -1,4 +1,5 @@
 // 幕後直播：證明系統真的在跑——服務狀態、最新區塊，以及合約即時發出的鏈上事件（每筆附區塊瀏覽器連結）
+import { Link } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "../lib/app";
 import { getAiHealth, getHealth } from "../lib/api";
@@ -124,6 +125,7 @@ export default function Live() {
     <div className="page wide">
       <h1>幕後直播</h1>
       <p className="muted small">這一頁直接讀區塊鏈：任何人在網站上的登記、開獎、轉讓、驗票，幾秒內都會出現在下面，每一筆都能點開到第三方區塊瀏覽器核對。畫面不是預錄的。</p>
+      <p className="small"><Link to="/lab">到黃牛攻擊實驗室發動攻擊</Link>，被擋下的交易也會留在鏈上。</p>
 
       <section className="live-board" aria-label={`最近 ${WINDOW} 個區塊起的即時數字`}>
         <dl className="live-nums">

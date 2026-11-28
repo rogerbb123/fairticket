@@ -106,7 +106,7 @@ process.on("SIGTERM", shutdown);
       console.log("    請改用手機熱點或家裡的 Wi-Fi，測完立刻按 Ctrl+C；Windows 問是否允許 Node.js 連網時請按「取消」。");
     }
   }
-  console.log("  右上角「選擇帳號」可切換粉絲、主辦方（學生會）、驗票人員與紅隊帳號。按 Ctrl+C 結束。\n");
+  console.log("  右上角「選擇帳號」可切換粉絲、主辦方、驗票人員與紅隊帳號。按 Ctrl+C 結束。\n");
 })().catch((e) => {
   console.error(e.message);
   shutdown();

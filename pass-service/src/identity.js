@@ -3,12 +3,18 @@ const { hexToMe } = require("./bech32");
 
 /** 本機開發與 demo：讀 deployments/mock-identities.json */
 function mockIdentity({ identities = {}, defaultKyc = true } = {}) {
+  // 小號 → 主帳號：模擬「在 ME Pass 把另一個錢包綁成同一個 ME ID 的子帳戶」（黃牛攻擊實驗室用，只存在記憶體）
+  const links = new Map();
   return {
     mode: "mock",
+    link(alt, main) {
+      links.set(alt.toLowerCase(), main.toLowerCase());
+    },
     async lookup(address) {
-      const hit = identities[address.toLowerCase()];
+      const key = links.get(address.toLowerCase()) || address.toLowerCase(); // 只綁一層：主帳號本身不會是小號
+      const hit = identities[key];
       if (hit) return { hasMeId: !!hit.hasMeId, kycVerified: !!hit.kyc, did: hit.did, kycLevel: hit.kyc ? "KYC_LEVEL_TWO" : "KYC_LEVEL_ONE", accessible: !!hit.accessible };
-      if (defaultKyc) return { hasMeId: true, kycVerified: true, did: `did:me:mock:${address.toLowerCase()}`, kycLevel: "KYC_LEVEL_TWO" };
+      if (defaultKyc) return { hasMeId: true, kycVerified: true, did: `did:me:mock:${key}`, kycLevel: "KYC_LEVEL_TWO" };
       return { hasMeId: false, kycVerified: false, did: null, kycLevel: null };
     },
   };
