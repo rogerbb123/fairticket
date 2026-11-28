@@ -352,9 +352,11 @@ function Scanner({ active, onScan }) {
   );
 }
 
-// 驗票手機的本機儲存（localStorage）：依網路、合約、活動區分
+// 驗票手機的本機儲存（localStorage）：依部署、活動區分。
+// 用部署代號（含部署區塊）而不是只用合約地址：本機鏈每次重開，合約地址都一樣，
+// 只用地址的話，手機會拿上一次 demo 的「已放行」紀錄判斷這次的票（2026-11-28 實測：沒用過的票顯示已使用）。
 function gateStore(cfg, eventId) {
-  const prefix = `fairticket.gate.${cfg.chainId}.${cfg.contract}.${eventId}.`.toLowerCase();
+  const prefix = `fairticket.gate.${cfg.deploymentId || `${cfg.chainId}.${cfg.contract}`}.${eventId}.`.toLowerCase();
   return {
     get(k) {
       try {
