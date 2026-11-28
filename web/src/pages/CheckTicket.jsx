@@ -39,7 +39,7 @@ export default function CheckTicket() {
 }
 
 function Result({ tokenId }) {
-  const { contract, address, signer, send, notify, chainNow } = useApp();
+  const { contract, address, signer, send, notify, chainNow, cfg } = useApp();
   const [busy, setBusy] = useState(false);
   const { data, error, loading } = useLoad(async () => {
     if (!/^\d+$/.test(tokenId)) return { notFound: true };
@@ -85,7 +85,7 @@ function Result({ tokenId }) {
   async function accept() {
     setBusy(true);
     try {
-      const p = await requestPass(signer, ev.id);
+      const p = await requestPass(signer, ev.id, { config: cfg });
       await send((c) => c.acceptFriendOffer(tokenId, p.nullifier, p.expiry, p.pass, { value: offer.price }), { pending: "接收票券中…", success: "已收到票券！到「我的票券」查看" });
     } catch (e) {
       notify("error", explainError(e));

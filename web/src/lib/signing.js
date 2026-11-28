@@ -3,8 +3,8 @@ import { getBytes, solidityPackedKeccak256, verifyMessage } from "ethers";
 
 /** 申請通行證的本人證明（與 pass-service/src/signing.js 相同） */
 export const PASS_AUTH_TTL = 30 * 60;
-export const passAuthMessage = (address, until) =>
-  `FairTicket 申請購票通行證\n錢包：${address.toLowerCase()}\n有效到：${until}\n（只用來證明是本人申請，不會花費任何款項）`;
+export const passAuthMessage = (address, until, deploymentId, contract) =>
+  `FairTicket 申請購票通行證 v2\n部署：${deploymentId}\n合約：${contract.toLowerCase()}\n錢包：${address.toLowerCase()}\n有效到：${until}\n（只用來證明是本人申請，不會花費任何款項）`;
 
 export const CHECKIN_WINDOW = 30;
 export const windowOf = (unix) => Math.floor(unix / CHECKIN_WINDOW);

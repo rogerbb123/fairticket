@@ -189,7 +189,7 @@ function Lab({ ev, cfg, contract, provider, signer, address, txLink }) {
   // 對照組：正常買票
   const buy = () => run("buy", async (step) => {
     step("申請購票資格…");
-    const p = await requestPass(signer, ev.id);
+    const p = await requestPass(signer, ev.id, { config: cfg });
     step("送出訂單…");
     const r = await attempt(signer, "order", [ev.id, zone.index, qty, p.nullifier, p.expiry, p.pass], zone.price * BigInt(qty));
     return { ...r, text: r.ok ? `訂單已送出（${qty} 張），電腦配位中，等這一批結束…` : null };
@@ -206,7 +206,7 @@ function Lab({ ev, cfg, contract, provider, signer, address, txLink }) {
     step("把小號綁到你的 ME ID…");
     await linkAltWallet(signer, alt);
     step("小號申請購票資格…");
-    const p = await requestPass(alt, ev.id);
+    const p = await requestPass(alt, ev.id, { config: cfg });
     step(`小號下單 ${qty} 張…`);
     return { ...(await attempt(alt, "order", [ev.id, zone.index, qty, p.nullifier, p.expiry, p.pass], zone.price * BigInt(qty))), from: alt.address };
   });

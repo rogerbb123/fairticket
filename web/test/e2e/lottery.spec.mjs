@@ -289,7 +289,7 @@ async function lotteryScenario({ caseName, title, lateFanIndex }) {
         Number(entry.assigned) === none ? "候補" : `中籤：${zoneNames[Number(entry.assigned)]}`]);
     }
     if (lateWallet) {
-      await visitor.getByText("另有 1 人在抽選後加入候補，排在名單尾端，不影響抽選。", { exact: true }).waitFor();
+      await visitor.getByText("另有 1 人在抽選後加入候補", { exact: true }).waitFor();
       assert.ok(!(await visitor.locator("table tbody").innerText()).toLowerCase().includes(short(lateWallet).toLowerCase()));
     }
     console.log("Anonymous verification passed: browser order, preferences and results match the chain");

@@ -76,7 +76,7 @@ function Content() {
 
   async function acceptOffer(ev, t) {
     try {
-      const p = await requestPass(signer, ev.id);
+      const p = await requestPass(signer, ev.id, { config: cfg });
       await send((c) => c.acceptFriendOffer(t.tokenId, p.nullifier, p.expiry, p.pass, { value: t.offerPrice }), {
         pending: "接收票券中…", success: "已收到票券",
       });

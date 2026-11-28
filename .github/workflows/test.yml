@@ -27,4 +27,6 @@ jobs:
           cache-dependency-path: ai/requirements.txt
       - run: npm run setup
       - run: npm test
+      - name: KYC 與隱私稽核
+        run: node --test tests/privacy/identity-audit.cjs
       - run: npm --prefix web run build
