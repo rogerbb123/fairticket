@@ -12,7 +12,7 @@
 | 事件（event） | 合約執行時留下的公開紀錄，例如「某匿名代號登記了活動 #2」。AI 就是讀這些事件 |
 | 區塊 | 一批交易打包在一起。ME 測試網約 5 秒一個區塊 |
 | gas／手續費 | 送交易要付的費用。ME 測試網極便宜（實測一筆部署不到 0.0000001 MEC） |
-| ME 測試網 | 我們的合約跑在這裡：EVM（chain ID 400），網址 `http://118.175.0.249:8545` |
+| ME 測試網 | 我們的合約跑在這裡：EVM（chain ID 400），網址 `https://beta-hub-8545.explorer-testnet.me` |
 | ME Hub | ME Network 存放 ME ID 與 KYC 等級的地方（同一條鏈的另一側，用 REST API 查詢） |
 | ME ID | 完成 KYC 的真人身分。ME Pass App 裡的 ETH 子帳戶綁在 ME ID 底下 |
 | 匿名代號（nullifier） | 我們用「鹽值＋ME ID＋活動編號」算出的代號。同一人同一場永遠一樣，不同場不一樣，從代號反推不出 ME ID |

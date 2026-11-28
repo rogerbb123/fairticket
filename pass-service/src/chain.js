@@ -11,6 +11,8 @@ function retryable(body) {
 function createChain({ rpcUrl, contractAddress, abi, deployBlock = 0, timeoutMs = RPC_TIMEOUT_MS, fetchImpl = fetch }) {
   const req = new FetchRequest(rpcUrl);
   req.timeout = timeoutMs;
+  // ME 測試網的 HTTPS 閘道會擋「沒有 User-Agent」的請求（403），ethers 在 Node 預設不帶（2026-11-28 實測）
+  req.setHeader("user-agent", "FairTicket");
   const provider = new JsonRpcProvider(req, undefined, { staticNetwork: true, batchMaxCount: 1 });
   const contract = contractAddress && abi.length ? new Contract(contractAddress, abi, provider) : null;
   let cachedChainId = null;

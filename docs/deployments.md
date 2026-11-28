@@ -6,9 +6,10 @@
 
 | 項目 | 值 |
 | --- | --- |
-| EVM RPC | `http://118.175.0.249:8545`（只有 http，瀏覽器一律走身分驗證服務的 `/v1/rpc`） |
+| EVM RPC | `https://beta-hub-8545.explorer-testnet.me`（主辦方 11/28 提供的 HTTPS 版；舊的 `http://118.175.0.249:8545` 是同一條鏈，可當備用。瀏覽器仍走身分驗證服務的 `/v1/rpc`） |
 | chain ID | `400` |
-| ME Hub REST | `http://118.175.0.249:1317` |
+| ME Hub REST | `https://beta-hub-1317.explorer-testnet.me`（備用 `http://118.175.0.249:1317`） |
+| 交易上限 | 單筆交易 1 MB 以內、手續費額度上限 3 億（主辦方 11/28 回覆；代付服務上限 2,500 萬） |
 | 區塊瀏覽器 | <https://www.explorer-testnet.me> |
 
 ## 合約（2026-11-27 重新部署，含 11/24 的 `zoneQueues`／`positionsAll` 與審查修正）

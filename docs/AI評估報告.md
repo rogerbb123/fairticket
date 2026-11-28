@@ -160,7 +160,7 @@ node scripts/run-py.js -m fairticket_ai.evaluate --seeds 10 --mode both   # 第 
 node scripts/run-py.js -m fairticket_ai.redteam                           # 第 5 節
 node scripts/run-py.js -m fairticket_ai.posts --eval 1                    # 第 7 節
 node scripts/run-py.js -m fairticket_ai.evaluate --chain                  # 第 9 節（需先 npm run dev）
-FT_NETWORK=metestnetdemo ME_EVM_RPC_URL=http://118.175.0.249:8545 KNOWN_EXCHANGE_WALLETS=<資金來源錢包> \
+FT_NETWORK=metestnetdemo ME_EVM_RPC_URL=https://beta-hub-8545.explorer-testnet.me KNOWN_EXCHANGE_WALLETS=<資金來源錢包> \
   node scripts/run-py.js -m fairticket_ai.chain_report                   # 第 9 節測試網（只讀，需要 deployments/metestnetdemo.json）
 node scripts/run-py.js -m pytest -q tests                                 # AI 單元測試（86 項）
 ```

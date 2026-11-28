@@ -1,7 +1,9 @@
 // node scripts/verify-draw.js <eventId> [--network <deployment>] [--rpc <url>]
 const fs = require("node:fs");
 const path = require("node:path");
-const { Contract, JsonRpcProvider } = require("ethers");
+const { Contract, FetchRequest, JsonRpcProvider } = require("ethers");
+// ME 測試網的 HTTPS 閘道會擋沒有 User-Agent 的請求（403），ethers 在 Node 預設不帶（2026-11-28 實測）
+const rpcReq = (url) => { const r = new FetchRequest(url); r.setHeader("user-agent", "FairTicket"); return r; };
 
 const ROOT = path.join(__dirname, "..");
 
@@ -41,8 +43,8 @@ async function main() {
   const deployments = path.join(ROOT, "deployments");
   const deployment = JSON.parse(fs.readFileSync(path.join(deployments, `${network}.json`), "utf8"));
   const abi = JSON.parse(fs.readFileSync(path.join(deployments, "FairTicket.abi.json"), "utf8"));
-  const rpc = arg("--rpc", network === "localhost" ? "http://127.0.0.1:8545" : "http://118.175.0.249:8545");
-  const provider = new JsonRpcProvider(rpc);
+  const rpc = arg("--rpc", network === "localhost" ? "http://127.0.0.1:8545" : "https://beta-hub-8545.explorer-testnet.me");
+  const provider = new JsonRpcProvider(rpcReq(rpc));
   try {
     const contract = new Contract(deployment.address, abi, provider);
     process.exitCode = await runVerification({

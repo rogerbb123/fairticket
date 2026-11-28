@@ -13,14 +13,16 @@ const req = (m) => require(require.resolve(m, { paths: [path.join(ROOT, "pass-se
 const dotenv = req("dotenv");
 dotenv.config({ path: path.join(ROOT, ".env.metestnetdemo"), quiet: true });
 dotenv.config({ path: path.join(ROOT, ".env"), quiet: true });
-const { Contract, JsonRpcProvider, Wallet, NonceManager, parseEther, formatEther, keccak256, toUtf8Bytes } = req("ethers");
+const { Contract, FetchRequest, JsonRpcProvider, Wallet, NonceManager, parseEther, formatEther, keccak256, toUtf8Bytes } = req("ethers");
+// ME 測試網的 HTTPS 閘道會擋沒有 User-Agent 的請求（403），ethers 在 Node 預設不帶（2026-11-28 實測）
+const rpcReq = (url) => { const r = new FetchRequest(url); r.setHeader("user-agent", "FairTicket"); return r; };
 const relaySigning = require("../contracts/lib/relay");
 const { passAuthMessage } = require("../pass-service/src/signing");
 const { findCosmosTx, explorerTxUrl } = require("../pass-service/src/explorer");
 
 const PASS = process.env.PASS_URL || "http://localhost:8787";
-const RPC = process.env.ME_EVM_RPC_URL || "http://118.175.0.249:8545";
-const REST = process.env.ME_HUB_REST_URL || "http://118.175.0.249:1317";
+const RPC = process.env.ME_EVM_RPC_URL || "https://beta-hub-8545.explorer-testnet.me";
+const REST = process.env.ME_HUB_REST_URL || "https://beta-hub-1317.explorer-testnet.me";
 const EXPLORER = "https://www.explorer-testnet.me";
 const STATE = process.env.FLOW_STATE || path.join(os.tmpdir(), "ft-testnet-flows.json");
 const PRICE = parseEther("0.001");
@@ -41,7 +43,7 @@ async function main() {
   // 本機鏈預演：npm run dev 後直接跑（資金來源用 Hardhat 公開測試帳號 #0，只能用在本機鏈）
   const LOCAL = cfg.chainId === 31337;
   assert(LOCAL || (cfg.chainId === 400 && cfg.network === "metestnetdemo"), `身分驗證服務不是體驗模式（${cfg.network}／${cfg.chainId}）`);
-  const provider = new JsonRpcProvider(LOCAL ? "http://127.0.0.1:8545" : RPC, cfg.chainId, { staticNetwork: true, cacheTimeout: -1 });
+  const provider = new JsonRpcProvider(rpcReq(LOCAL ? "http://127.0.0.1:8545" : RPC), cfg.chainId, { staticNetwork: true, cacheTimeout: -1 });
   const ft = new Contract(cfg.contract, cfg.abi, provider);
   const sourceKey = LOCAL ? Wallet.fromPhrase("test test test test test test test test test test test junk").privateKey : process.env.DEPLOYER_KEY;
   const source = new NonceManager(new Wallet(sourceKey, provider));

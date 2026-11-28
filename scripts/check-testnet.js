@@ -1,7 +1,9 @@
 // ID-4／DM-3：只讀測試網健康檢查；所有失敗均隱藏原始例外。
 const fs = require('fs');
 const path = require('path');
-const { Contract, JsonRpcProvider, Wallet, formatEther, parseEther } = require('ethers');
+const { Contract, FetchRequest, JsonRpcProvider, Wallet, formatEther, parseEther } = require('ethers');
+// ME 測試網的 HTTPS 閘道會擋沒有 User-Agent 的請求（403），ethers 在 Node 預設不帶（2026-11-28 實測）
+const rpcReq = (url) => { const r = new FetchRequest(url); r.setHeader("user-agent", "FairTicket"); return r; };
 const { hexToMe } = require('../pass-service/src/bech32');
 const ROOT = path.resolve(__dirname, '..');
 const equal = (a, b) => typeof a === 'string' && typeof b === 'string' && a.toLowerCase() === b.toLowerCase();
@@ -35,7 +37,7 @@ async function checkTestnet({ network = 'metestnet', deployment: d, provider, fe
     log(`${address} ${hexToMe(address)}：${formatEther(balance)} MEC`);
     if (balance < parseEther('0.1')) log('警告：餘額低於 0.1 MEC'); return true;
   });
-  await check('ME Hub REST', async () => { await json(fetchImpl, `${env.ME_HUB_REST_URL || 'http://118.175.0.249:1317'}/cosmos/base/tendermint/v1beta1/node_info`); return true; });
+  await check('ME Hub REST', async () => { await json(fetchImpl, `${env.ME_HUB_REST_URL || 'https://beta-hub-1317.explorer-testnet.me'}/cosmos/base/tendermint/v1beta1/node_info`); return true; });
   if (env.PASS_URL) {
     await check('身分服務設定與資金', async () => {
       const h = await json(fetchImpl, `${env.PASS_URL}/v1/health`);
@@ -59,7 +61,7 @@ if (require.main === module) (async () => {
   let deployment, artifact;
   try { deployment = JSON.parse(fs.readFileSync(path.join(ROOT, 'deployments', `${network}.json`))); } catch { /* 交由檢查回報 */ }
   try { artifact = JSON.parse(fs.readFileSync(path.join(ROOT, 'contracts/artifacts/contracts/FairTicket.sol/FairTicket.json'))); } catch { /* 編譯提示 */ }
-  const provider = new JsonRpcProvider(process.env.ME_EVM_RPC_URL || 'http://118.175.0.249:8545');
+  const provider = new JsonRpcProvider(rpcReq(process.env.ME_EVM_RPC_URL || 'https://beta-hub-8545.explorer-testnet.me'));
   try { process.exitCode = (await checkTestnet({ network, deployment, artifact, provider, env: process.env })) ? 1 : 0; }
   finally { provider.destroy(); }
 })().catch(() => { console.error('✗ 健康檢查設定階段失敗'); process.exitCode = 1; });
