@@ -30,6 +30,7 @@ export default function About() {
             <div className="hero-cta">
               <Link className="btn press" to="/events">看現在的活動</Link>
               <Link className="btn ghost on-photo press" to="/check">查一張票</Link>
+              <Link className="btn ghost on-photo press" to="/lab">當一次黃牛試試</Link>
             </div>
           </div>
           <div className="hero-feature">

@@ -194,6 +194,7 @@ function createApp({ cfg, identity, store, chain, chainNow, relayer = null, spon
         explorer: cfg.explorerUrl || null,
         identityMode: identity.mode, // mock＝體驗模式（模擬身分），mehub＝真實 ME ID
         demoTools: demoToolsOn(),
+        demoLink: linkOn(), // 黃牛攻擊實驗室可以綁小號
         faucet: faucetOn(),
       });
     } catch {
@@ -509,6 +510,30 @@ function createApp({ cfg, identity, store, chain, chainNow, relayer = null, spon
 活動:${eventId}
 時間:${ts}`;
   let sybilBusy = false;
+  // POST /v1/demo/link { alt, altSig }：黃牛攻擊實驗室——把小號綁到同一個 ME ID（模擬在 ME Pass 綁子帳戶）。
+  // 只在體驗模式（模擬身分）開放；主帳號用標頭簽章、小號在 body 簽同一段文字，證明兩個錢包都在同一人手上。
+  // 綁好之後小號申請的通行證會拿到和主帳號相同的匿名代號，合約依代號擋下超買（LimitReached）。
+  const linkOn = () => !!(cfg.demoTools && identity.mode === "mock" && typeof identity.link === "function");
+  app.post("/v1/demo/link", async (req, res) => {
+    if (!linkOn()) return fail(res, "METHOD_NOT_ALLOWED");
+    const alt = req.body?.alt;
+    if (!isAddress(alt || "") || typeof req.body?.altSig !== "string") return fail(res, "BAD_REQUEST");
+    const main = signedBy(req, (ts) => linkMessage(getAddress(alt), ts));
+    if (!main) return fail(res, "AUTH_INVALID");
+    let altOk = false;
+    try {
+      altOk = verifyMessage(linkMessage(getAddress(alt), Number(req.get("x-ft-timestamp"))), req.body.altSig).toLowerCase() === alt.toLowerCase();
+    } catch {
+      altOk = false;
+    }
+    if (!altOk) return fail(res, "AUTH_INVALID");
+    if (main.toLowerCase() === alt.toLowerCase()) return fail(res, "BAD_REQUEST");
+    if (over(`link:${main}`, 600_000, 10)) return fail(res, "RATE_LIMITED");
+    identity.link(getAddress(alt), main);
+    log.info?.(`[lab] 小號 ${short(alt)} 綁到 ${short(main)}`);
+    res.json({ ok: true });
+  });
+
   // GET /v1/demo/sybils/:eventId：這場的演練進度（沒有演練過回傳 drill: null）。資料都是鏈上看得到的地址與數量
   // eventStatus 是當下的鏈上狀態：開在別的分頁的風險頁靠它得知已經開獎（背景處理最多晚 5 秒才開始）
   app.get("/v1/demo/sybils/:eventId", async (req, res) => {
@@ -799,6 +824,10 @@ const myAppealsMessage = (ts) => `FairTicket 我的申訴\n時間:${ts}`;
 
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+/** 黃牛攻擊實驗室：主帳號與小號都簽這段文字（web/src/lib/api.js 相同） */
+const linkMessage = (alt, ts) => `FairTicket 綁定小號
+小號:${alt}
+時間:${ts}`;
 const imageMessage = (eventId, ts, hash) => `FairTicket 上傳圖片\n活動:${eventId}\n時間:${ts}\n檔案:${hash}`;
 /** 用檔頭判斷圖片格式，不相信瀏覽器給的類型 */
 function imageType(b) {
@@ -887,4 +916,4 @@ function sanitizeMeta(meta) {
   return out;
 }
 
-module.exports = { createApp, imageMessage, metaMessage, gateMessage, appealMessage, replyMessage, organizerAppealsMessage, myAppealsMessage, rpcAllowed, PASS_TTL_SEC };
+module.exports = { createApp, linkMessage, imageMessage, metaMessage, gateMessage, appealMessage, replyMessage, organizerAppealsMessage, myAppealsMessage, rpcAllowed, PASS_TTL_SEC };

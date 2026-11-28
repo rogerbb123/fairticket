@@ -49,6 +49,18 @@ export async function runSybilDrill(signer, eventId, count, tactic) {
     headers: { "x-ft-address": await signer.getAddress(), "x-ft-timestamp": String(ts), "x-ft-signature": sig },
   });
 }
+/** 黃牛攻擊實驗室：主帳號與小號都簽這段文字（pass-service/src/app.js 的 linkMessage 相同） */
+export const linkMessage = (alt, ts) => `FairTicket 綁定小號\n小號:${alt}\n時間:${ts}`;
+/** 把小號綁到主帳號的 ME ID（只在體驗模式開放，模擬在 ME Pass 綁子帳戶） */
+export async function linkAltWallet(mainSigner, altWallet) {
+  const ts = Math.floor(Date.now() / 1000);
+  const msg = linkMessage(altWallet.address, ts);
+  const [sig, altSig] = await Promise.all([mainSigner.signMessage(msg), altWallet.signMessage(msg)]);
+  return request(PASS_URL, "/v1/demo/link", {
+    method: "POST", body: { alt: altWallet.address, altSig },
+    headers: { "x-ft-address": await mainSigner.getAddress(), "x-ft-timestamp": String(ts), "x-ft-signature": sig },
+  });
+}
 export const getIdentity = (address) => request(PASS_URL, `/v1/identity/${address}`);
 // 申請通行證的本人證明：錢包簽一次，30 分鐘內重複使用（存在這個分頁）
 const passAuthKey = (address) => `fairticket.passauth.${address.toLowerCase()}`;

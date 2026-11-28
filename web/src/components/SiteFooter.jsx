@@ -10,6 +10,7 @@ export default function SiteFooter() {
         <div className="site-foot-brand">
           <b>FairTicket</b>
           <p><Link to="/about">平台資訊</Link></p>
+          <p><Link to="/lab">黃牛攻擊實驗室</Link></p>
         </div>
         <nav aria-labelledby="foot-find">
           <h2 id="foot-find">找活動</h2>

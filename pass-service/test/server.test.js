@@ -556,3 +556,36 @@ test("資料庫暫時失敗：回 502「網路忙碌」，服務不會因未處�
     assert.ok(r.status < 500);
   });
 });
+
+test("黃牛攻擊實驗室：小號綁到同一個 ME ID 後，通行證的匿名代號和主帳號相同；兩邊都要簽章、只在體驗模式開放", async () => {
+  const { linkMessage } = require("../src/app");
+  const t = Math.floor(Date.now() / 1000);
+  const linkHeaders = async (main, alt, ts = t) => ({
+    "x-ft-address": main.address, "x-ft-timestamp": String(ts), "x-ft-signature": await main.signMessage(linkMessage(alt.address, ts)),
+  });
+  // 關閉時（真實模式、或沒有開 demoTools）一律拒絕
+  const { app: off } = setup();
+  await withServer(off, async (base) => {
+    const alt = Wallet.createRandom();
+    const r = await post(base, "/v1/demo/link", { alt: alt.address, altSig: await alt.signMessage(linkMessage(alt.address, t)) }, await linkHeaders(fan, alt));
+    assert.equal(r.status, 403);
+    assert.equal((await (await fetch(`${base}/v1/config`)).json()).demoLink, false);
+  });
+  const { app } = setup({ cfg: { demoTools: true } });
+  await withServer(app, async (base) => {
+    assert.equal((await (await fetch(`${base}/v1/config`)).json()).demoLink, true);
+    const alt = Wallet.createRandom();
+    // 綁定前：小號沒有 ME ID（測試的模擬身分 defaultKyc=false）
+    assert.equal((await passPost(base, alt, 1)).status, 403);
+    // 小號沒簽、或簽的是別的錢包 → 拒絕
+    assert.equal((await post(base, "/v1/demo/link", { alt: alt.address, altSig: "0x" }, await linkHeaders(fan, alt))).status, 401);
+    const other = Wallet.createRandom();
+    assert.equal((await post(base, "/v1/demo/link", { alt: alt.address, altSig: await other.signMessage(linkMessage(alt.address, t)) }, await linkHeaders(fan, alt))).status, 401);
+    // 兩邊都簽 → 綁定成功，小號拿到和主帳號相同的匿名代號（合約會依代號擋下超買）
+    const ok = await post(base, "/v1/demo/link", { alt: alt.address, altSig: await alt.signMessage(linkMessage(alt.address, t)) }, await linkHeaders(fan, alt));
+    assert.equal(ok.status, 200);
+    const mine = await (await passPost(base, fan, 1)).json();
+    const theirs = await (await passPost(base, alt, 1)).json();
+    assert.equal(theirs.nullifier, mine.nullifier);
+  });
+});
