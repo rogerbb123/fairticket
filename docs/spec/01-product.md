@@ -54,7 +54,7 @@
 | 單人驗票時間 | ≤ 2 秒 | `npm run e2e`；測試網手機實測 10 次平均 |
 | 抽選可重現 | 任何人可驗證 | `/verify/:id`、`npm run verify-draw` |
 | AI 精確率、召回率 | 各 ≥ 80%（模擬資料） | `fairticket_ai.evaluate --seeds 10` |
-| 轉賣貼文比對 | 10 則對 ≥ 8 則 | `fairticket_ai.posts --eval 1` |
+| 轉賣貼文比對 | 10 則對 ≥ 8 則；反例（收票、閒聊、原價讓票、假票號、別場的票）全對 | `fairticket_ai.posts --eval 1` |
 | 正常人被標高風險 | 0 | `fairticket_ai.redteam` |
 
 AI 數字來自模擬資料，對外一律註明。

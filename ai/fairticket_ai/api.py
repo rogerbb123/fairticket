@@ -177,6 +177,9 @@ def list_posts(event_id: int, x_ft_address: str | None = Header(None), x_ft_time
 @app.get("/v1/posts/{event_id}/samples")
 def post_samples(event_id: int, x_ft_address: str | None = Header(None), x_ft_timestamp: str | None = Header(None),
                  x_ft_signature: str | None = Header(None)):
-    """demo 用的自製假貼文（依鏈上票券產生），不爬真實平台"""
+    """demo 用的自製假貼文（依鏈上票券產生），不爬真實平台。
+    前面是轉賣貼文；最後 3 則是不該抓的反例（收票、原價讓票、假票號），demo 時展示 AI 不會亂抓。"""
     require_organizer(event_id, x_ft_address, x_ft_timestamp, x_ft_signature, "post-samples")
-    return {"samples": [p["text"] for p in posts.sample_posts(event_id, risk_rows=store.load(event_id))]}
+    resale = [p["text"] for p in posts.sample_posts(event_id, risk_rows=store.load(event_id))]
+    negatives = [n["text"] for n in posts.sample_negatives(event_id) if n["kind"] in ("buy", "face", "fake")]
+    return {"samples": resale + negatives, "negatives": len(negatives)}

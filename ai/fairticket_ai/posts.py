@@ -70,9 +70,12 @@ def rule_parse(text: str) -> dict:
         if m:
             ids.append(int(m.group(1)))
     price, currency = None, ""
-    m = re.search(r"(\d+(?:\.\d+)?)\s*(?:MEC|mec)", text)
-    if m:
-        price, currency = float(m.group(1)), "MEC"
+    # 「原價 0.01 MEC 現在 0.05 MEC」要取開價，不是原價：有好幾個 MEC 價格時跳過前面寫「原價」的
+    # （2026-11-28 瀏覽器實測：demo 第一則貼文被判成原價讓票，取消按鈕沒出現）
+    mec = [(float(m.group(1)), "原價" in text[max(0, m.start() - 4):m.start()]) for m in re.finditer(r"(\d+(?:\.\d+)?)\s*(?:MEC|mec)", text)]
+    asking = [v for v, face in mec if not face] or [v for v, _ in mec]
+    if asking:
+        price, currency = asking[0], "MEC"
     else:
         m = re.search(r"(?:NT\$?|\$)\s*([\d,]+)|([\d,]+)\s*元", text)
         if m:
@@ -81,9 +84,23 @@ def rule_parse(text: str) -> dict:
     m = re.search(r"(?i)(line\s*(?:id)?|ig|tg|dc)\s*[:：]?\s*(@?[\w.#-]+)", text) or re.search(r"@[\w.]+", text)
     if m:
         contact = m.group(0)
-    resale = bool(re.search(r"售|賣|讓|出清|轉手|selling|(?<!收)出\b", text, re.I))
+    # 寫了票號又開價、不是在收票，也當成轉賣（例如「A 區 第 12 號 限時 0.025 MEC」）
+    resale = _looks_like_resale(text) or (price is not None and bool(ids) and not _BUY.search(text))
     return {"is_resale": resale, "event_name": "", "event_date": "", "price": price, "currency": currency,
             "quantity": max(1, len(ids)), "ticket_ids": ids, "seat": "", "contact": contact}
+
+
+_SELL = re.compile(r"售|賣|讓|出清|轉手|selling|(?<!收)出\b|誰要.{0,12}票|我這有", re.I)
+_SELL_EXPLICIT = re.compile(r"售|讓售|轉讓|selling", re.I)
+# 想買票的貼文（收票、徵票、求票、想買、有人要賣嗎）：含「賣」字，但不是在賣
+_BUY = re.compile(r"收票|徵票|求票|求一張|求兩張|想買|有人要賣|有沒有人要賣|有人.{0,4}讓嗎|wtb|buying", re.I)
+
+
+def _looks_like_resale(text: str) -> bool:
+    """「收／售」同時寫算轉賣；只有想買（收票、有人要賣嗎）不算（2026-11-28 規劃審查發現）"""
+    if not _SELL.search(text):
+        return False
+    return not _BUY.search(text) or bool(_SELL_EXPLICIT.search(text))
 
 
 def parse_post(text: str, mode: str | None = None) -> tuple[dict, str]:
@@ -197,10 +214,57 @@ def sample_posts(event_id: int, n: int = 10, risk_rows: list[dict] | None = None
     return posts
 
 
-def evaluate(event_id: int, mode: str | None = None) -> dict:
+# 不該抓的貼文（反例）：kind 是要檢查的地方
+#   buy／chat：不是轉賣（is_resale 要是 false）
+#   face：是轉賣但用原價（倍數 1，不該建議取消）
+#   fake：票號鏈上不存在；other：別場活動的票
+def sample_negatives(event_id: int) -> list[dict]:
+    from .indexer import connect
+    _, contract, _ = connect()
+    total = contract.functions.nextTokenId().call()
+    rows = contract.functions.getTickets(1, total).call() if total > 1 else []
+    mine = [int(t[0]) for t in rows if int(t[1]) == event_id]
+    other = next((int(t[0]) for t in rows if int(t[1]) != event_id), None)
+    title = event_title(event_id) or f"活動 {event_id}"
+    short = title.replace("資管系", "資管")
+    tid = mine[0] if mine else 1
+    out = [
+        {"kind": "buy", "text": f"收票 {short} 一張 原價收 有人要賣嗎 私訊 LINE: want_ticket"},
+        {"kind": "face", "text": f"{title} 臨時不能去 票號 #{tid} 原價 0.01 MEC 讓 用官方轉讓"},
+        {"kind": "fake", "text": f"【售】{title} 票號#{total + 1000} 0.05 MEC LINE: ticket_king88"},
+        {"kind": "chat", "text": f"昨天{short}好好玩 #1 號舞台的燈光超讚 下次還要去"},
+    ]
+    if other is not None:
+        out.append({"kind": "other", "text": f"【售】{title} 票號#{other} 0.05 MEC 私訊"})
+    return out
+
+
+def _negative_ok(kind: str, parsed: dict, match: dict | None) -> bool:
+    if kind in ("buy", "chat"):
+        return not parsed.get("is_resale")
+    if kind == "face":
+        return bool(parsed.get("is_resale")) and (match or {}).get("markup") == 1.0
+    tickets = (match or {}).get("tickets") or []
+    if kind == "fake":
+        return bool(tickets) and all(not t["found"] for t in tickets)
+    if kind == "other":
+        return bool(tickets) and all(t["found"] and not t["sameEvent"] for t in tickets)
+    return False
+
+
+def evaluate(event_id: int, mode: str | None = None, price_wei: int | None = None) -> dict:
     from .store import Store
-    posts = sample_posts(event_id, risk_rows=Store().load(event_id))
-    res = {"llm_or_rules": 0, "rules": 0, "total": len(posts), "details": []}
+    risk_rows = Store().load(event_id)
+    posts = sample_posts(event_id, risk_rows=risk_rows)
+    res = {"llm_or_rules": 0, "rules": 0, "total": len(posts), "details": [], "negatives": []}
+    for n in sample_negatives(event_id):
+        parsed, used = parse_post(n["text"], mode=mode)
+        rules = rule_parse(n["text"])
+        res["negatives"].append({
+            "kind": n["kind"], "text": n["text"], "method": used,
+            "ok": _negative_ok(n["kind"], parsed, match_post(event_id, parsed, risk_rows, price_wei=price_wei)),
+            "ok_rules": _negative_ok(n["kind"], rules, match_post(event_id, rules, risk_rows, price_wei=price_wei)),
+        })
     for p in posts:
         parsed, used = parse_post(p["text"], mode=mode)
         rules = rule_parse(p["text"])
@@ -216,12 +280,19 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="AI-6 轉賣貼文比對評估")
     ap.add_argument("--eval", type=int, metavar="EVENT_ID", required=True)
     ap.add_argument("--mode", choices=["claude-cli", "opencode", "api", "template"], default=None)
+    ap.add_argument("--price-wei", type=int, default=10**16, help="這場的票價（算加價倍數用，預設 0.01 MEC）")
     args = ap.parse_args()
-    r = evaluate(args.eval, mode=args.mode)
+    r = evaluate(args.eval, mode=args.mode, price_wei=args.price_wei)
     for d in r["details"]:
         mark = "✓" if d["got"] and d["got"][0] == d["expected"] else "✗"
         print(f"{mark} 應為 #{d['expected']}，{d['method']} 抽到 {d['got']}（只用規則：{d['rules_got']}）\n   {d['text']}")
     print(f"\n正確比對：{r['llm_or_rules']}／{r['total']}（驗收門檻 8）；只用規則：{r['rules']}／{r['total']}")
+    label = {"buy": "收票（不是轉賣）", "chat": "閒聊（不是轉賣）", "face": "原價讓票（不加價）", "fake": "假票號（鏈上沒有）", "other": "別場的票"}
+    print("\n不該抓的貼文：")
+    for d in r["negatives"]:
+        print(f"{'✓' if d['ok'] else '✗'} {label[d['kind']]}：{d['method']}{'' if d['ok_rules'] else '（只用規則會錯）'}\n   {d['text']}")
+    neg = r["negatives"]
+    print(f"\n反例判斷正確：{sum(d['ok'] for d in neg)}／{len(neg)}；只用規則：{sum(d['ok_rules'] for d in neg)}／{len(neg)}")
 
 
 if __name__ == "__main__":
