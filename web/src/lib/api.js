@@ -72,14 +72,18 @@ async function passAuth(signer, address, { deploymentId, contract }, fresh) {
   return a;
 }
 
+function requirePassConfig(cfg) {
+  if (typeof cfg?.deploymentId !== "string" || !cfg.deploymentId.trim() || !isAddress(cfg.contract || "")) {
+    throw new ApiError("PASS_CONFIG_INVALID", "無法確認通行證服務的部署設定，請稍後再試", 502);
+  }
+  return cfg;
+}
+
 /** 通行證；access=true 時申請無障礙資格通行證（購買無障礙席）。需要錢包簽章證明是本人申請。 */
-export async function requestPass(signer, eventId, { access = false } = {}) {
+export async function requestPass(signer, eventId, { config, access = false } = {}) {
+  const cfg = requirePassConfig(config);
   const address = await signer.getAddress();
   const send = async (fresh) => {
-    const cfg = await getConfig();
-    if (typeof cfg.deploymentId !== "string" || !cfg.deploymentId.trim() || !isAddress(cfg.contract || "")) {
-      throw new ApiError("PASS_CONFIG_INVALID", "無法確認通行證服務的部署設定，請稍後再試", 502);
-    }
     return request(PASS_URL, "/v1/pass", {
       method: "POST",
       body: { address, eventId: Number(eventId), ...(access ? { access: true } : {}), auth: await passAuth(signer, address, cfg, fresh) },
@@ -89,7 +93,12 @@ export async function requestPass(signer, eventId, { access = false } = {}) {
     return await send(false);
   } catch (e) {
     if (e.code !== "AUTH_INVALID") throw e;
-    return send(true); // 存著的證明過期或電腦時間有落差：重新簽一次
+    // 服務可能已切換部署。畫面與交易仍使用原設定，請重新載入後再簽章。
+    const current = requirePassConfig(await getConfig());
+    if (current.deploymentId !== cfg.deploymentId || current.contract.toLowerCase() !== cfg.contract.toLowerCase()) {
+      throw new ApiError("PASS_CONFIG_CHANGED", "通行證服務的部署已變更，請重新整理頁面後再試", 409);
+    }
+    return send(true);
   }
 }
 export const listEventMeta = () => request(PASS_URL, "/v1/events").then((r) => r.events);

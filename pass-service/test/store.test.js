@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const { supabaseStore, memoryStore } = require("../src/store");
 
 /** C-8：只實作 store.js 用到的假查詢與寫入介面。 */
-function fakeSupabase({ columns, legacy = [], missingTable, keys = {} }) {
+function fakeSupabase({ columns, legacy = [], missingTable, keys = {}, queryError, upsertError }) {
   const tables = { events_meta: [], pass_requests: [], gate_sessions: [], appeals: [] };
   const operations = [];
   function query(table) {
@@ -14,9 +14,11 @@ function fakeSupabase({ columns, legacy = [], missingTable, keys = {} }) {
     let patch;
     const run = () => {
       operations.push({ table, cols, filters: [...filters] });
+      const failure = queryError?.(table, cols);
+      if (failure) return { data: null, error: failure };
       if (missingTable === table) return { error: { message: "schema missing table " + table } };
       const bad = missing([...cols, ...filters.map(([key]) => key)]);
-      if (bad) return { data: null, error: { message: `column ${table}.${bad} does not exist` } };
+      if (bad) return { data: null, error: { code: "42703", message: `column ${table}.${bad} does not exist` } };
       const rows = tables[table].filter((r) => filters.every(([k, v]) => r[k] === v));
       if (patch) rows.forEach((r) => Object.assign(r, patch));
       return { data: rows, error: null };
@@ -31,6 +33,8 @@ function fakeSupabase({ columns, legacy = [], missingTable, keys = {} }) {
       then(res, rej) { return Promise.resolve(run()).then(res, rej); },
       async upsert(row, { onConflict = "event_id", ignoreDuplicates = false } = {}) {
         operations.push({ table, row, onConflict });
+        const failure = upsertError?.(table, row);
+        if (failure) return { error: failure };
         if (keys[table] && keys[table] !== onConflict) return { error: { message: "no unique constraint for " + onConflict } };
         const bad = missing(Object.keys(row));
         if (bad) return { error: { message: `column ${bad} does not exist` } };
@@ -70,6 +74,25 @@ test("種子資訊不覆蓋主辦方之後的修改", async () => {
   const s2 = supabaseStore({ client, deploymentId: "d1", seedMeta: { 1: meta("種子") } }); // 服務重開
   assert.equal((await s2.getEventMeta(1)).title, "主辦方改過");
 });
+
+for (const [reason, columns, error] of [
+  ["缺少部署欄位", COLS, null],
+  ["缺少讀取權限", [...COLS, "deployment"], { code: "42501", message: "permission denied" }],
+]) {
+  test(`${reason}時，不建立儲存桶或上傳圖片`, async () => {
+    const client = fakeSupabase({ columns, queryError: () => error });
+    const calls = [];
+    client.storage = {
+      createBucket() { calls.push("createBucket"); },
+      from() { calls.push("from"); },
+    };
+    const store = supabaseStore({ client, deploymentId: "test-deployment" });
+    await assert.rejects(() => store.uploadImage(1, Buffer.from("test"), "image/png", "test-hash"), {
+      code: error?.code ?? "SUPABASE_SCHEMA_INCOMPATIBLE",
+    });
+    assert.deepEqual(calls, []);
+  });
+}
 
 const EXTRA = ["gate_wallet", "device_id", "pending_checkins", "updated_at", "address", "result",
   "nullifier_prefix", "token_id", "wallet", "status", "message", "reply", "replied_at"];
@@ -118,7 +141,7 @@ const APPEAL_KEY = "deployment,event_id,token_id,wallet";
 const gate = { event_id: 1, gate_wallet: WALLET, device_id: "synthetic-device" };
 const pass = { event_id: 1, address: WALLET, result: "ok" };
 const appeal = { event_id: 1, token_id: 7, wallet: WALLET, message: "synthetic appeal" };
-const schemaError = /schema|deployment|appeals/i;
+const schemaError = { code: "SUPABASE_SCHEMA_INCOMPATIBLE" };
 
 function fixture({ legacy = [], missingTable, keys = {}, demoSeed } = {}) {
   const client = fakeSupabase({
@@ -156,7 +179,7 @@ test("B: legacy metadata cannot be read without a deployment", async () => {
     statuses: results.map(({ status }) => status),
     unscopedReads: unscoped.length,
   }, { titles: [], statuses: ["rejected", "rejected"], unscopedReads: 0 });
-  for (const { reason } of results) assert.match(reason.message, schemaError);
+  for (const { reason } of results) assert.equal(reason.code, schemaError.code);
 });
 
 test("B: legacy metadata blocks unscoped seed and explicit writes", async () => {
@@ -167,7 +190,7 @@ test("B: legacy metadata blocks unscoped seed and explicit writes", async () => 
   const unscoped = client.operations.filter(({ table, row }) => table === "events_meta" && row && !row.deployment);
   assert.deepEqual({ status: result.status, unscopedWrites: unscoped.length, rows: client.tables.events_meta.length },
     { status: "rejected", unscopedWrites: 0, rows: 0 });
-  assert.match(result.reason.message, schemaError);
+  assert.equal(result.reason.code, schemaError.code);
 });
 
 test("C: pass and gate records isolate identical event, wallet and device", async () => {
@@ -223,7 +246,7 @@ test("D: appeal conflict key is independent of the gate schema", async () => {
 
 test("D: missing appeals table cannot report a successful in-memory write", async () => {
   const { real } = fixture({ missingTable: "appeals" });
-  await assert.rejects(() => real.upsertAppeal(appeal), { message: schemaError });
+  await assert.rejects(() => real.upsertAppeal(appeal), schemaError);
 });
 
 test("Supabase requires a deployment ID before initiating queries", () => {
@@ -235,4 +258,101 @@ test("Supabase requires a deployment ID before initiating queries", () => {
 test("event writes report a missing deployment-aware unique constraint", async () => {
   const { demo } = fixture({ keys: { events_meta: "event_id" } });
   await assert.rejects(() => demo.upsertEventMeta(1, meta("Demo")), { code: "SUPABASE_SCHEMA_INCOMPATIBLE" });
+});
+
+test("單筆種子寫入失敗不影響其他活動，失敗資料可由主辦方修復", async (t) => {
+  const warn = t.mock.method(console, "warn", () => {});
+  const client = fakeSupabase({
+    columns: [...COLS, "deployment"],
+    upsertError: (_, row) => row.title === "失敗種子" && { code: "23514", message: "測試約束拒絕寫入" },
+  });
+  const store = supabaseStore({ client, deploymentId: DEMO, seedMeta: { 1: meta("失敗種子"), 2: meta("合法種子") } });
+  await assert.rejects(store.getEventMeta(1), { code: "23514" });
+  assert.equal((await store.getEventMeta(2)).title, "合法種子");
+  assert.deepEqual((await store.listEventMeta()).map(({ event_id }) => event_id), [2]);
+  assert.equal(warn.mock.calls[0].arguments[1].eventId, 1);
+  assert.equal(warn.mock.calls[0].arguments[1].code, "23514");
+  await store.upsertEventMeta(1, meta("主辦方修復"));
+  assert.equal((await store.getEventMeta(1)).title, "主辦方修復");
+  assert.ok(client.tables.events_meta.every(({ deployment }) => deployment === DEMO));
+});
+
+test("只降級明確缺少的選用欄位，升級後自動恢復", async () => {
+  const columns = [...COLS.filter((name) => name !== "gallery"), "deployment"];
+  const client = fakeSupabase({ columns });
+  let time = 0;
+  const store = supabaseStore({ client, deploymentId: REAL, now: () => time });
+  const detail = { ...meta("活動"), category: "concert", gallery: ["合成圖片"], sections: [] };
+  await store.upsertEventMeta(1, detail);
+  assert.equal((await store.getEventMeta(1)).category, "concert");
+  assert.equal(Object.hasOwn(await store.getEventMeta(1), "gallery"), false);
+  columns.push("gallery");
+  time = 60_000;
+  await store.upsertEventMeta(1, detail);
+  assert.deepEqual((await store.getEventMeta(1)).gallery, ["合成圖片"]);
+});
+
+test("暫時性查詢故障共用初始化與退避，且恢復後保留選用欄位", async () => {
+  let time = 0;
+  let failures = 2;
+  let optionalAttempts = 0;
+  const client = fakeSupabase({
+    columns: [...COLS, "deployment"],
+    queryError: (_, cols) => {
+      if (!cols.includes("gallery")) return;
+      optionalAttempts++;
+      if (failures-- > 0) return { message: "網路暫時中斷" };
+    },
+  });
+  const store = supabaseStore({ client, deploymentId: REAL, now: () => time });
+  const manyReads = () => Promise.all(Array.from({ length: 20 }, () =>
+    assert.rejects(store.listEventMeta(), /網路暫時中斷/)));
+  await manyReads();
+  await manyReads();
+  assert.equal(optionalAttempts, 1);
+  time = 1000;
+  await manyReads();
+  time = 2999;
+  await manyReads();
+  assert.equal(optionalAttempts, 2);
+  time = 3000;
+  await Promise.all(Array.from({ length: 20 }, () => store.listEventMeta()));
+  assert.equal(optionalAttempts, 3);
+  await store.upsertEventMeta(1, { ...meta("活動"), gallery: ["合成圖片"] });
+  assert.deepEqual((await store.getEventMeta(1)).gallery, ["合成圖片"]);
+});
+
+test("必要 deployment 缺失在冷卻期間只探測一次，修復後可重新驗證", async () => {
+  const columns = [...COLS];
+  const client = fakeSupabase({ columns });
+  let time = 0;
+  const store = supabaseStore({ client, deploymentId: DEMO, now: () => time });
+  const manyReads = () => Promise.all(Array.from({ length: 20 }, () =>
+    assert.rejects(store.listEventMeta(), { code: "SUPABASE_SCHEMA_INCOMPATIBLE" })));
+  await manyReads();
+  time = 59_999;
+  await manyReads();
+  assert.equal(client.operations.length, 1);
+  assert.deepEqual(client.operations[0].filters, [["deployment", DEMO]]);
+  columns.push("deployment");
+  time = 60_000;
+  await store.upsertEventMeta(1, meta("部署修復"));
+  assert.equal((await store.getEventMeta(1)).deployment, DEMO);
+});
+
+test("權限錯誤保留原錯誤碼，冷卻後恢復且未丟棄欄位", async () => {
+  let time = 0;
+  let denied = true;
+  const client = fakeSupabase({
+    columns: [...COLS, "deployment"],
+    queryError: (_, cols) => denied && cols.includes("gallery")
+      ? { code: "42501", message: "permission denied for schema public" } : undefined,
+  });
+  const store = supabaseStore({ client, deploymentId: REAL, now: () => time });
+  await assert.rejects(store.upsertEventMeta(1, meta("禁止寫入")), { code: "42501" });
+  assert.equal(client.tables.events_meta.length, 0);
+  denied = false;
+  time = 60_000;
+  await store.upsertEventMeta(1, { ...meta("活動"), gallery: ["合成圖片"] });
+  assert.deepEqual((await store.getEventMeta(1)).gallery, ["合成圖片"]);
 });

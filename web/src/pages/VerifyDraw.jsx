@@ -35,7 +35,7 @@ export default function VerifyDraw() {
   return (
     <div className="page mid">
       <h1>抽選驗證</h1>
-      <p className="muted">{meta?.title || `活動 #${ev.id}`} · 這頁在你的瀏覽器裡重算抽選，不依賴 FairTicket 的伺服器說法。</p>
+      <p className="muted">{meta?.title || `活動 #${ev.id}`}</p>
       <div className={`notice ${data.status === "verified" ? "ok" : ["failed", "unavailable"].includes(data.status) ? "bad" : ""}`} style={{ marginBottom: 14 }} role="status">
         {data.message}
       </div>
@@ -49,7 +49,6 @@ export default function VerifyDraw() {
               <li>開獎區塊 #{data.drawBlock} 的區塊雜湊<br /><code>{data.chainBlockHash}</code></li>
               <li>亂數 R = keccak256(種子, 區塊雜湊)<br /><code>{data.randomness}</code></li>
             </ul>
-            <p className="hint">主辦方在看到登記名單前就承諾了種子；開獎區塊在登記截止後才產生，所以沒有人能事先算出結果。</p>
           </div>
           <div className="card">
             <h2>中籤與候補名單</h2>
@@ -73,12 +72,11 @@ export default function VerifyDraw() {
                 {showAll ? "只顯示前 20 名" : `顯示全部 ${data.order.length} 名`}
               </button>
             )}
-            {data.lateJoins > 0 && <p className="hint">另有 {data.lateJoins} 人在抽選後加入候補，排在名單尾端，不影響抽選。</p>}
+            {data.lateJoins > 0 && <p className="hint">另有 {data.lateJoins} 人在抽選後加入候補</p>}
           </div>
         </>
       )}
       <button className="btn ghost block" onClick={refresh}>重新驗證</button>
-      <p className="hint center">也可以用命令列驗證：<code>node scripts/verify-draw.js {ev.id} --network {cfg.network}</code></p>
       <TransparencyReport eventId={ev.id} />
       <p className="center small"><Link to={`/e/${ev.id}`}>← 回到活動頁</Link></p>
     </div>
@@ -147,7 +145,7 @@ function BatchVerify({ ev, meta, result, refresh }) {
   return (
     <div className="page mid">
       <h1>配位驗證</h1>
-      <p className="muted">{meta?.title || `活動 #${ev.id}`} · 這頁在你的瀏覽器裡重算每一批的配位順序，不依賴 FairTicket 的伺服器說法。</p>
+      <p className="muted">{meta?.title || `活動 #${ev.id}`}</p>
       <div className={`notice ${checked.length === 0 ? "" : allOk ? "ok" : "bad"}`} style={{ marginBottom: 14 }}>
         {checked.length === 0
           ? "還沒有已結算的批次。"
@@ -170,7 +168,6 @@ function BatchVerify({ ev, meta, result, refresh }) {
             {!r.settled ? <span className="badge brand">尚未結算</span> : r.randOk && r.orderOk ? <span className="badge ok">✓ 一致</span> : <span className="badge bad">✗ 不一致</span>}
           </div>
           {r.blockHash && <p className="small muted" style={{ marginTop: 6 }}>錨定區塊 #{r.anchorBlock}<br /><code>{r.randomness}</code></p>}
-          {r.n === 1 && r.settled && <p className="small muted" style={{ marginTop: 6 }}>只有一筆訂單，不需要洗牌。</p>}
           {r.settled && (
             <div className="scroll-x">
               <table className="table">

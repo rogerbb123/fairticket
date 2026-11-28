@@ -50,7 +50,6 @@ function Content() {
           onClick={() => act(KIND.withdraw, {}, (c) => c.withdraw(), { pending: "提領中…", success: "已提領到你的錢包" })}>
           {data.credits === 0n ? "目前沒有可提領的款項" : `提領 ${mec(data.credits)}`}
         </button>
-        <p className="hint">退款、轉讓收入都會先記在這裡，由你自己提領，確保款項安全。{cfg.relay && "提領、領票、釋出、轉讓、退票都只需要簽名，手續費由平台代付。"}</p>
       </div>
       <div className="wallet-cols">
       <div className="card">
@@ -58,7 +57,7 @@ function Content() {
         <div className="share-link">
           <QRCodeSVG value={address} size={110} marginSize={1} />
           <div style={{ minWidth: 0 }}>
-            <p className="small" style={{ marginTop: 0 }}>朋友要把票轉給你時，把這個地址給他。之後他會傳一個轉讓連結，你打開確認付款就完成了。</p>
+            <p className="small" style={{ marginTop: 0 }}>朋友轉票給你時，把這個地址給他。</p>
             <code className="small">{address}</code>
             <div><button type="button" className="btn small ghost" style={{ marginTop: 6 }} onClick={() => navigator.clipboard?.writeText(address)}>複製地址</button></div>
           </div>

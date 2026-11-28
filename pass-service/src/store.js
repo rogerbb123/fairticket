@@ -65,100 +65,127 @@ function memoryStore(seedMeta = {}, deploymentId = "") {
 
 function storageError(table, error) {
   const schemaMismatch = ["42P01", "42703", "42P10", "PGRST204", "PGRST205"].includes(error.code) ||
-    /column .*does not exist|schema|no unique constraint/i.test(error.message);
-  if (!schemaMismatch) return error instanceof Error ? error : new Error(error.message, { cause: error });
-  return Object.assign(new Error("Incompatible Supabase schema for " + table + ": " + error.message, { cause: error }), {
+    (!error.code && /column .*does not exist|schema missing table|no unique constraint/i.test(error.message));
+  if (!schemaMismatch) return error instanceof Error ? error : Object.assign(new Error(error.message, { cause: error }), { code: error.code });
+  return Object.assign(new Error("Supabase 資料表結構不相容（" + table + "）：" + error.message, { cause: error }), {
     code: "SUPABASE_SCHEMA_INCOMPATIBLE",
   });
 }
 
-function supabaseStore({ url, key, seedMeta = {}, deploymentId = "", client }) {
+function supabaseStore({ url, key, seedMeta = {}, deploymentId = "", client, now = Date.now }) {
   if (typeof deploymentId !== "string" || !deploymentId.trim()) {
-    throw Object.assign(new Error("Supabase deploymentId is required"), { code: "SUPABASE_DEPLOYMENT_REQUIRED" });
+    throw Object.assign(new Error("Supabase 需要設定部署識別碼（deploymentId）"), { code: "SUPABASE_DEPLOYMENT_REQUIRED" });
   }
   const sb = client || createClient(url, key, { auth: { persistSession: false } });
-  const schema = { zones: true, media: true, browse: true };
   const BUCKET = "event-images";
-  const strip = (m) => {
-    let out = m;
-    if (!schema.media) { const { seatmap_url, sections, ...rest } = out; out = rest; }
-    if (!schema.browse) { const { category, gallery, ...rest } = out; out = rest; }
-    if (schema.zones) return out;
-    const { zones, notice, ...rest } = out;
-    return rest;
-  };
-  const row = (eventId, m) => ({ ...strip(m), deployment: deploymentId, event_id: Number(eventId) });
+  const optionalColumns = ["seatmap_url", "sections", "category", "gallery", "zones", "notice"];
+  const schemaRefreshMs = 60_000;
+  let missingColumns = new Set();
+  const row = (eventId, m) => ({
+    ...Object.fromEntries(Object.entries(m).filter(([key]) => !missingColumns.has(key))),
+    deployment: deploymentId,
+    event_id: Number(eventId),
+  });
   const scope = (q) => q.eq("deployment", deploymentId);
   const eventKey = "deployment,event_id";
   const appealKey = "deployment,event_id,token_id,wallet";
   const gateKey = "deployment,event_id,gate_wallet,device_id";
 
-  async function prepareEventMeta() {
-    let { error } = await scope(sb.from("events_meta").select("seatmap_url,sections")).limit(1);
-    if (error) {
-      schema.media = false;
-      console.warn("[store] events_meta 缺少 seatmap_url／sections 欄位（第七版），座位圖與分段介紹不會儲存，請重新執行 supabase/schema.sql");
+  async function probeEventSchema() {
+    const { error } = await scope(sb.from("events_meta").select("deployment,event_id")).limit(1);
+    if (error) throw storageError("events_meta", error);
+
+    const missing = new Set();
+    let remaining = optionalColumns;
+    while (remaining.length) {
+      const { error: optionalError } = await scope(sb.from("events_meta").select(remaining.join(","))).limit(1);
+      if (!optionalError) break;
+      const message = optionalError.message || "";
+      const column = optionalError.code === "42703"
+        ? message.match(/column (?:[\w"]+\.)?"?(\w+)"? does not exist/i)?.[1]
+        : optionalError.code === "PGRST204" ? message.match(/find the '(\w+)' column/i)?.[1] : undefined;
+      if (!remaining.includes(column)) throw storageError("events_meta", optionalError);
+      missing.add(column);
+      remaining = remaining.filter((name) => name !== column);
     }
-    ({ error } = await scope(sb.from("events_meta").select("category,gallery")).limit(1));
-    if (error) {
-      schema.browse = false;
-      console.warn("[store] events_meta 缺少 category／gallery 欄位（第九版），活動分類與相簿不會儲存，請重新執行 supabase/schema.sql");
-    }
-    // 圖片 bucket（第七版 schema 也會建立；這裡再補一次，已存在就略過）
-    try {
-      await sb.storage?.createBucket(BUCKET, { public: true, fileSizeLimit: 5 * 1024 * 1024, allowedMimeTypes: ["image/jpeg", "image/png", "image/webp"] });
-    } catch {
-      /* 已存在或沒有權限：上傳時再回報 */
-    }
-    ({ error } = await scope(sb.from("events_meta").select("zones,notice")).limit(1));
-    if (error && /zones|notice/.test(error.message)) {
-      schema.zones = false;
-      console.warn("[store] events_meta 缺少 zones／notice 欄位，請重新執行 supabase/schema.sql");
-    }
-    // 本機種子活動的展示資訊：這次部署還沒有才寫入（不覆蓋主辦方之後的修改）
+    missingColumns = missing;
+  }
+
+  const seedErrors = new Map();
+  async function seedEvents() {
     for (const [id, m] of Object.entries(seedMeta)) {
-      const { data, error: readError } = await scope(sb.from("events_meta").select("event_id").eq("event_id", Number(id))).maybeSingle();
-      if (readError) throw storageError("events_meta", readError);
-      if (data) continue;
-      let { error: e } = await sb.from("events_meta").upsert(row(id, m), { onConflict: eventKey, ignoreDuplicates: true });
-      if (e && /seatmap_url_check/.test(e.message)) {
-        // 第八版之前的資料庫只接受 https 座位圖：先不存內建示範座位圖，活動頁會改畫自動示意圖
-        console.warn(`[store] 種子活動 #${id} 的示範座位圖需要第八版 schema，暫不儲存座位圖，請重新執行 supabase/schema.sql`);
-        ({ error: e } = await sb.from("events_meta").upsert(row(id, { ...m, seatmap_url: "" }), { onConflict: eventKey, ignoreDuplicates: true }));
+      try {
+        let { error } = await sb.from("events_meta").upsert(row(id, m), { onConflict: eventKey, ignoreDuplicates: true });
+        if (error && /seatmap_url_check/.test(error.message)) {
+          // 舊版 schema 只接受 https 座位圖，改用前端示意圖。
+          ({ error } = await sb.from("events_meta").upsert(row(id, { ...m, seatmap_url: "" }), { onConflict: eventKey, ignoreDuplicates: true }));
+        }
+        if (error) throw error;
+      } catch (cause) {
+        const error = storageError("events_meta", cause);
+        console.warn("[store] 種子活動寫入失敗", { eventId: Number(id), code: error.code ?? cause.code, message: error.message });
+        if (error.code === "SUPABASE_SCHEMA_INCOMPATIBLE") throw error;
+        seedErrors.set(Number(id), error);
       }
-      if (e) throw storageError("events_meta", e);
     }
   }
 
+  let seedsReady = false;
   let ready;
+  let readyUntil = 0;
+  let failures = 0;
+  async function prepareEventMeta() {
+    await probeEventSchema();
+    if (!seedsReady) {
+      await seedEvents();
+      seedsReady = true;
+    }
+    failures = 0;
+    readyUntil = missingColumns.size ? now() + schemaRefreshMs : Infinity;
+  }
+
   function eventMetaPreparation() {
-    ready ??= prepareEventMeta().catch((error) => {
-      ready = undefined;
-      return error;
-    });
+    if (!ready || now() >= readyUntil) {
+      // 設定有效期前，併發請求共用同一個進行中的 Promise。
+      readyUntil = Infinity;
+      ready = prepareEventMeta().catch((cause) => {
+        const error = storageError("events_meta", cause);
+        const incompatible = ["SUPABASE_SCHEMA_INCOMPATIBLE", "42501", "PGRST301", "PGRST302"].includes(error.code);
+        readyUntil = now() + (incompatible ? schemaRefreshMs : Math.min(1000 * 2 ** Math.min(failures++, 5), 30_000));
+        return error;
+      });
+    }
     return ready;
   }
-  eventMetaPreparation();
 
   async function requireEventSchema() {
     const error = await eventMetaPreparation();
     if (error) throw error;
   }
 
+  let bucketReady;
+  function prepareBucket() {
+    bucketReady ??= Promise.resolve().then(() => sb.storage?.createBucket(BUCKET, {
+      public: true, fileSizeLimit: 5 * 1024 * 1024, allowedMimeTypes: ["image/jpeg", "image/png", "image/webp"],
+    })).catch(() => {});
+    return bucketReady;
+  }
+
   return {
     kind: "supabase",
     deploymentId,
-    schema,
     async getEventMeta(eventId) {
       await requireEventSchema();
       const { data, error } = await scope(sb.from("events_meta").select("*").eq("event_id", Number(eventId))).maybeSingle();
       if (error) throw storageError("events_meta", error);
+      if (!data && seedErrors.has(Number(eventId))) throw seedErrors.get(Number(eventId));
       return data;
     },
     async upsertEventMeta(eventId, m) {
       await requireEventSchema();
       const { error } = await sb.from("events_meta").upsert(row(eventId, m), { onConflict: eventKey });
       if (error) throw storageError("events_meta", error);
+      seedErrors.delete(Number(eventId));
     },
     async listEventMeta() {
       await requireEventSchema();
@@ -167,7 +194,8 @@ function supabaseStore({ url, key, seedMeta = {}, deploymentId = "", client }) {
       return data;
     },
     async uploadImage(eventId, buf, type, hash) {
-      await eventMetaPreparation();
+      await requireEventSchema();
+      await prepareBucket();
       const folder = (deploymentId || "dev").replace(/[^0-9A-Za-z_-]/g, "-");
       const path = `${folder}/${Number(eventId)}/${hash}.${type.split("/")[1].replace("jpeg", "jpg")}`;
       const { error } = await sb.storage.from(BUCKET).upload(path, buf, { contentType: type, upsert: true, cacheControl: "31536000" });

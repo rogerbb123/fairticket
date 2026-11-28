@@ -288,7 +288,7 @@ function createApp({ cfg, identity, store, chain, chainNow, relayer = null, spon
     try {
       res.json({ events: await store.listEventMeta() });
     } catch (error) {
-      log.warn?.("[events] list failed: " + error.message);
+      log.warn?.("[events] 讀取活動清單失敗：" + error.message);
       fail(res, "CHAIN_UNAVAILABLE");
     }
   });
@@ -326,7 +326,7 @@ function createApp({ cfg, identity, store, chain, chainNow, relayer = null, spon
       await store.upsertEventMeta(eventId, clean);
       res.json({ ok: true });
     } catch (error) {
-      log.warn?.("[events] update failed: " + error.message);
+      log.warn?.("[events] 更新活動資料失敗：" + error.message);
       fail(res, "CHAIN_UNAVAILABLE");
     }
   });

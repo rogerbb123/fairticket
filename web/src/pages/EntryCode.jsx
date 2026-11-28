@@ -95,12 +95,7 @@ function Content() {
     return (
       <div className="card">
         <h2>{data.title || `活動 #${data.eventId}`}</h2>
-        <p>請在<strong>到了驗票口、準備入場時</strong>再授權。入場碼每 30 秒更新一次；授權後由這支手機代你產生，錢包不會每 30 秒跳出簽章視窗。</p>
-        <ul className="small muted">
-          <li>只需要用錢包簽一次，不會花費任何款項</li>
-          <li>授權只對票券 #{tokenId} 有效，約 13 分鐘後失效（防止把入場資格事先轉給別人）；票轉手後也會失效</li>
-          <li>授權存在這個瀏覽器分頁，關掉分頁就要重新授權</li>
-        </ul>
+        <p>請在<strong>到了驗票口</strong>再授權，約 13 分鐘後失效，不會花費任何款項。</p>
         {keyState?.error && <div className="notice warn" style={{ marginBottom: 10 }}>{keyState.error}</div>}
         <button className="btn block" onClick={authorizeDevice}>授權這支手機產生入場碼</button>
       </div>
@@ -115,7 +110,7 @@ function Content() {
       <div className="pass-head">
       <h2>{data.title || `活動 #${data.eventId}`}</h2>
       <div className="seat-big" style={bright ? { color: "#111" } : undefined}>{data.seat}{data.obstructed && <span className="badge warn" style={{ marginLeft: 8, verticalAlign: "middle" }}>視線部分受限</span>}</div>
-      <p className="pass-meta" style={bright ? { color: "#333" } : undefined}><span>票券 #{tokenId}</span><span>出示給驗票人員掃描</span>{data.onePerHolder && <span>本場一人限入場一張</span>}</p>
+      <p className="pass-meta" style={bright ? { color: "#333" } : undefined}><span>票券 #{tokenId}</span>{data.onePerHolder && <span>本場一人限入場一張</span>}</p>
       </div>
       <div className="pass-body">
       <div className="qr-wrap">
@@ -128,13 +123,13 @@ function Content() {
             strokeDasharray={c} strokeDashoffset={c * (1 - left / CHECKIN_WINDOW)} transform="rotate(-90 32 32)" />
           <text x="32" y="38" textAnchor="middle" fontSize="18" fontWeight="800" fill="currentColor">{left}</text>
         </svg>
-        <span className="small">秒後自動更新。截圖或轉傳的入場碼會過期。</span>
+        <span className="small">秒後更新</span>
       </div>
       <button className="btn ghost block" style={{ marginTop: 12 }} onClick={() => setBright((b) => !b)}>
         {bright ? "恢復一般顯示" : "調亮螢幕（入場時使用）"}
       </button>
       <details className="small" style={{ marginTop: 10, textAlign: "left" }}>
-        <summary>沒有相機時，可複製入場碼文字給驗票人員</summary>
+        <summary>入場碼文字</summary>
         <code>{code}</code>
       </details>
       </div>

@@ -98,8 +98,10 @@ test("legacy metadata client rejects scoped reads when deployment is missing", a
         limit() { return q; },
         eq(key, value) { filters.push([key, value]); return q; },
         then(resolve) {
+          reads.push({ table, columns, filters });
           return Promise.resolve(columns?.includes("deployment")
-            ? { error: { message: "deployment column missing" } } : { data: [], error: null }).then(resolve);
+            ? { error: { code: "42703", message: "column events_meta.deployment does not exist" } }
+            : { data: [], error: null }).then(resolve);
         },
         async maybeSingle() {
           reads.push({ table, filters });
@@ -117,7 +119,7 @@ test("legacy metadata client rejects scoped reads when deployment is missing", a
     await assert.rejects(() => store.getEventMeta(1), { code: "SUPABASE_SCHEMA_INCOMPATIBLE" });
   }
   assert.deepEqual(reads, ["synthetic-real", "synthetic-demo"].map((deployment) => ({
-    table: "events_meta", filters: [["event_id", 1], ["deployment", deployment]],
+    table: "events_meta", columns: "deployment,event_id", filters: [["deployment", deployment]],
   })));
 });
 
