@@ -444,6 +444,8 @@ textarea { min-height: 90px; resize: vertical; }
 .tk-flip.is-flipped { transform: rotateY(180deg); }
 .tilt .tk-flip.is-flipped { transform: rotateX(var(--rx, 0deg)) rotateY(calc(180deg + var(--ry, 0deg))); }
 .tk-flip.is-flipped, .tilt .tk-flip.is-flipped { transition: transform 0.75s var(--ease-bounce); }
+/* 翻面進行中：兩個方向都用同樣的慢速，滑鼠在票上移動（data-tilting 的 0.12 秒）也不會讓翻回正面變快；時間與 Ticket.jsx 的 FLIP_MS 一致 */
+.tk-flip.is-turning, .tilt .tk-flip.is-turning, .tilt[data-tilting] .tk-flip.is-turning { transition: transform 1.1s cubic-bezier(0.25, 1.15, 0.4, 1); }
 /* 撕線兩端的半圓缺口：用遮罩挖掉，背後的底色或照片直接透出來（--notch-x 是撕線的位置） */
 .tk {
   -webkit-mask: radial-gradient(circle 9px at var(--notch-x) 0, transparent 97%, var(--ink-on-light)) top / 100% 51% no-repeat,
@@ -458,8 +460,14 @@ textarea { min-height: 90px; resize: vertical; }
   min-height: 236px; color: var(--ink-on-light); border-radius: var(--r-tk);
   backface-visibility: hidden; -webkit-backface-visibility: hidden;
 }
-.tk-front { cursor: default; }
-.tk-flip:has(.tk-back) .tk-front { cursor: pointer; }
+/* 兩面各往自己朝外的方向推 1px：滑鼠傾斜時票面不會和外層容器落在同一平面，點擊才不會被容器搶走（背面的「出示入場碼」點了只會翻面） */
+.tk-front { cursor: default; transform: translateZ(1px); }
+.tk-flip:has(.tk-back) .tk { cursor: pointer; }
+.tk-flip .tk:focus-visible { outline: 2px solid var(--st-3); outline-offset: 4px; }
+/* 正反兩面疊在同一個平面：翻完之後看不到的那一面要退出點擊判定，否則背面左半部會被藏起來的正面擋住，
+   「出示入場碼」點了只會翻面（2026-11-28 瀏覽器實測）。翻面動畫進行中兩面都保留 */
+.tk-flip.is-flipped:not(.is-turning) > .tk-front, .tk-flip:not(.is-flipped):not(.is-turning) > .tk-back { visibility: hidden; }
+.tk-back a, .tk-back button { cursor: pointer; }
 .tk-main {
   position: relative; overflow: hidden; isolation: isolate; padding: 22px 24px 20px; display: grid; align-content: start; gap: 4px;
   background: var(--g-ticket); border-radius: var(--r-tk) 0 0 var(--r-tk);
@@ -498,13 +506,12 @@ textarea { min-height: 90px; resize: vertical; }
   background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), var(--white-70) 0%, transparent 52%); mix-blend-mode: soft-light; }
 .tilt[data-tilting] .tk-glare { opacity: 1; }
 .tk-back {
-  transform: rotateY(180deg); display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 20px; padding: 22px;
+  transform: rotateY(180deg) translateZ(1px); display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 20px; padding: 22px;
   background: var(--g-ticket-stub); -webkit-mask: none; mask: none;
 }
 .tk-back-qr { padding: 6px; background: var(--qr-paper); line-height: 0; }
 .tk-back-body { display: grid; gap: 4px; min-width: 0; font-size: 0.92rem; }
 .tk-back-body b { font-size: 1.25rem; font-weight: 900; }
-.tk-flipbtn svg { flex: none; }
 .tk-wrap.is-compact .tk { min-height: 200px; }
 .tk-wrap.is-compact .tk-title { font-size: 1.4rem; }
 .tk-wrap.is-compact .tk-day { font-size: 2.1rem; }
@@ -730,7 +737,6 @@ textarea { min-height: 90px; resize: vertical; }
 .my-ticket { display: grid; gap: 10px; }
 .my-ticket .tk-wrap { grid-template-columns: minmax(0, 1fr); }
 .my-ticket-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.my-ticket .tk-flipbtn { justify-self: start; }
 
 /* 入場碼：通行證造型 */
 .pass { position: relative; margin-top: 16px; overflow: hidden; background: var(--surface); border: 1px solid var(--line); text-align: center; }

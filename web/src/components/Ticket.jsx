@@ -1,12 +1,13 @@
 // 實體票券：左邊主圖（舞台燈漸層、角花、外框線、斜角緞帶）＋中間打孔撕線＋右邊存根（持票人、區／座號、票號、條碼）
-// flip：點票券或「翻面」按鈕 3D 翻到背面（查票 QR code＋操作）；tilt：跟著滑鼠傾斜，表面反光跟著移動
-import { useState } from "react";
+// flip：點票券正面翻到背面（查票 QR code＋操作），再點背面翻回來；tilt：跟著滑鼠傾斜，表面反光跟著移動
+import { useEffect, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
-import { RotateCw, UserRound } from "lucide-react";
+import { UserRound } from "lucide-react";
 import Mascot from "./Mascot";
 import { useTilt } from "../lib/motion";
 
 const pad = (n) => String(n).padStart(2, "0");
+const FLIP_MS = 1100; // 翻面時間，與 styles.css 的 .tk-flip.is-turning 一致
 
 /** 條碼：由票號決定粗細（同一張票每次都一樣），只是票面裝飾，入場用的是入場碼 */
 function Barcode({ seed }) {
@@ -27,18 +28,39 @@ export default function Ticket({
   flip = false, tilt = true, back = null, compact = false,
 }) {
   const [flipped, setFlipped] = useState(false);
+  // 翻面期間用固定的慢速轉場（is-turning），不被滑鼠傾斜的 0.12 秒轉場蓋掉；時間與 styles.css 的 .is-turning 一致
+  const [turning, setTurning] = useState(false);
+  const turnTimer = useRef(null);
+  useEffect(() => () => clearTimeout(turnTimer.current), []);
   const t = useTilt(10);
   const tiltProps = tilt ? t : {};
   const d = start ? new Date(start * 1000) : null;
-  const toggle = () => flip && setFlipped((f) => !f);
+  const turn = () => {
+    setFlipped((f) => !f);
+    setTurning(true);
+    clearTimeout(turnTimer.current);
+    turnTimer.current = setTimeout(() => setTurning(false), FLIP_MS);
+  };
+  // 點票面任何地方都翻面；背面的連結與按鈕照常作用，不觸發翻面
+  const toggle = (e) => {
+    if (!flip || e.target.closest("a, button")) return;
+    turn();
+  };
+  const onKey = (e) => {
+    if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
+    e.preventDefault();
+    turn();
+  };
+  // 點擊掛在外層：翻到背面後，3D 旋轉的票面有一塊點擊會落在外層而不是背面（2026-11-28 瀏覽器實測背面左側點了翻不回來）
+  const faceProps = (label) => (flip ? { onKeyDown: onKey, tabIndex: 0, "aria-label": label } : {});
   const no = tokenId != null ? `No.${String(tokenId).padStart(6, "0")}` : "No.——";
 
   return (
     <div className={`tk-wrap${compact ? " is-compact" : ""}`}>
       <div className={`tk-tilt${tilt ? " tilt" : ""}`} {...tiltProps}>
-        <div className={`tk-flip${flipped ? " is-flipped" : ""}`}>
-          <article className="tk tk-front" style={color ? { "--zone": color } : undefined} onClick={toggle}
-            aria-hidden={flipped || undefined} inert={flipped ? "" : undefined}>
+        <div className={`tk-flip${flipped ? " is-flipped" : ""}${turning ? " is-turning" : ""}`} onClick={flip ? toggle : undefined}>
+          <article className="tk tk-front" style={color ? { "--zone": color } : undefined}
+            {...faceProps(`${title || "票券"}，點一下翻到背面`)} aria-hidden={flipped || undefined} inert={flipped ? "" : undefined}>
             <div className={`tk-main${poster ? " has-art" : ""}`}>
               {poster && <img className="tk-art" src={poster} alt="" loading="lazy" decoding="async" />}
               <span className="tk-corner tl" aria-hidden /><span className="tk-corner tr" aria-hidden />
@@ -71,7 +93,7 @@ export default function Ticket({
             <i className="tk-glare" aria-hidden />
           </article>
           {flip && (
-            <div className="tk tk-back" aria-hidden={!flipped || undefined} inert={!flipped ? "" : undefined}>
+            <div className="tk tk-back" {...faceProps("票券背面，點一下翻回正面")} aria-hidden={!flipped || undefined} inert={!flipped ? "" : undefined}>
               <div className="tk-back-body">{back}</div>
               {tokenId != null && (
                 <figure className="tk-back-qr">
@@ -83,11 +105,6 @@ export default function Ticket({
           )}
         </div>
       </div>
-      {flip && (
-        <button type="button" className="btn small ghost press tk-flipbtn" onClick={() => setFlipped((f) => !f)} aria-pressed={flipped}>
-          <RotateCw size={16} strokeWidth={2} aria-hidden />{flipped ? "翻回正面" : "翻到背面"}
-        </button>
-      )}
     </div>
   );
 }
