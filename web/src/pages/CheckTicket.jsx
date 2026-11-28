@@ -19,7 +19,6 @@ export default function CheckTicket() {
   return (
     <div className="page mid">
       <h1 className="page-title">票券查詢</h1>
-      <p className="muted page-lead">不用登入。輸入票號，查這張票是不是真的、屬於哪一場、原價多少、現在能不能入場。</p>
       <form className="check-form" onSubmit={(e) => { e.preventDefault(); if (/^\d+$/.test(input.trim())) nav(`/check/${input.trim()}`); }}>
         <input inputMode="numeric" value={input} onChange={(e) => setInput(e.target.value)} placeholder="票號，例如 12" aria-label="票號" />
         <button className="btn">查詢</button>
@@ -29,10 +28,9 @@ export default function CheckTicket() {
       <div className="rules-block">
         <h2>買賣票券前請注意</h2>
         <ul className="small rules">
-          <li>FairTicket 的票<b>只能以原價以下轉讓</b>，而且只能在平台上完成：賣家送出轉讓，你在這頁確認付款，<b>付款和過戶在同一筆交易完成</b>，不會付了錢拿不到票。</li>
-          <li>任何要你「先匯款、再轉票」或「私下加價」的人，都不是 FairTicket 的正常流程，請不要匯款。</li>
-          <li>入場碼每 30 秒更新，截圖或轉傳的入場碼無法入場。</li>
-          <li>以超過票面金額轉售藝文票券，依《文化創意產業發展法》可處票面金額 10～50 倍罰鍰。</li>
+          <li>票<b>只能原價</b>在平台上轉讓，付款與過戶同時完成。</li>
+          <li>要你「先匯款再轉票」或加價的，請不要匯款。</li>
+          <li>截圖的入場碼無法入場。</li>
         </ul>
       </div>
       </div>
@@ -63,7 +61,7 @@ function Result({ tokenId }) {
         <ShieldAlert size={28} aria-hidden />
         <div>
           <b>查無票號 #{tokenId}</b>
-          <p className="small">這張票不存在。如果有人用這個票號賣票給你，很可能是假票，請不要匯款。</p>
+          <p className="small">可能是假票，請不要匯款。</p>
         </div>
       </div>
     );
@@ -73,11 +71,11 @@ function Result({ tokenId }) {
   const face = ev.zones[ticket.zone]?.price ?? ev.price;
   const zone = zoneInfo(meta, ev, ticket.zone);
   let state;
-  if (ev.status === "Cancelled") state = { tone: "bad", label: "活動已取消", text: "持票人可以申請全額退款，這張票不能再使用。" };
-  else if (t.refunded) state = { tone: "bad", label: "已退款", text: "這張票已退款，不能入場。" };
-  else if (t.used) state = { tone: "bad", label: "已入場使用", text: "這張票已經核銷過，不能再入場。" };
-  else if (t.inPool) state = { tone: "warn", label: "已釋出，等待配對", text: "持票人已把票釋出到候補池，系統會以原價配給候補的下一位。" };
-  else state = { tone: "ok", label: "有效票券", text: "這張票目前有效，持票人可以入場。" };
+  if (ev.status === "Cancelled") state = { tone: "bad", label: "活動已取消" };
+  else if (t.refunded) state = { tone: "bad", label: "已退款" };
+  else if (t.used) state = { tone: "bad", label: "已入場使用" };
+  else if (t.inPool) state = { tone: "warn", label: "已釋出，等待配對" };
+  else state = { tone: "ok", label: "有效票券" };
 
   // 活動開始或取消後轉讓不能再接受（合約會拒絕），不顯示
   const hasOffer = offer.to !== ZERO && ev.status === "Drawn" && chainNow() < ev.startTime;
@@ -102,7 +100,6 @@ function Result({ tokenId }) {
         {state.tone === "ok" ? <ShieldCheck size={28} aria-hidden /> : <ShieldAlert size={28} aria-hidden />}
         <div>
           <b>{state.label}</b>
-          <p className="small">{state.text}</p>
         </div>
       </div>
       <div className="card">
@@ -123,13 +120,12 @@ function Result({ tokenId }) {
           <p className="small">持票人正以 <b>{mec(offer.price)}</b> 轉讓這張票給 <code>{short(offer.to)}</code>。</p>
           {offerToMe ? (
             <>
-              <p className="small">這是轉給你的票。確認後付款，票會立刻轉到你的錢包；你也需要有完成認證的 ME ID。</p>
               <button className="btn block" disabled={busy} onClick={accept}>{busy ? "處理中…" : `確認並付款 ${mec(offer.price)}`}</button>
             </>
           ) : address ? (
-            <p className="hint">這筆轉讓不是給你目前的帳號（{short(address)}）。請切換到收票的錢包，或請朋友把轉讓對象改成你的地址。</p>
+            <p className="hint">不是轉給目前的帳號（{short(address)}），請切換帳號。</p>
           ) : (
-            <p className="hint">如果這是轉給你的票，請先在右上角選擇帳號（收票的錢包）。</p>
+            <p className="hint">請先在右上角選擇帳號。</p>
           )}
         </div>
       )}

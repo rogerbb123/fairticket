@@ -99,37 +99,30 @@ function Content() {
       {canReturn && (
         <div className="card">
           <h2>退票</h2>
-          <p>主辦方開放退票到 {fmtTime(ev.refundUntil)}。退票{ev.refundFeeBps === 0 ? "全額退款" : `扣 ${ev.refundFeeBps / 100}% 手續費`}，款項由合約代管的票款直接退回，不經過主辦方。</p>
+          <p>主辦方開放退票到 {fmtTime(ev.refundUntil)}。退票{ev.refundFeeBps === 0 ? "全額退款" : `扣 ${ev.refundFeeBps / 100}% 手續費`}。</p>
           <button className="btn block" onClick={returnTicket}>退票，拿回 {mec(face - returnFee)}</button>
         </div>
       )}
 
       <div className="card">
         <h2>釋出到候補池</h2>
-        <p>系統會以原價把票配給候補名單的下一位，你不能指定買家。</p>
         <div className="stats" style={{ marginBottom: 12 }}>
           <div className="stat"><div className="k">原價</div><div className="v">{mec(face)}</div></div>
           <div className="stat"><div className="k">主辦方抽成 {ev.royaltyBps / 100}%</div><div className="v">{mec(royalty)}</div></div>
           <div className="stat"><div className="k">你可拿回</div><div className="v">{mec(back)}</div></div>
         </div>
-        {waiting === 0 && !selling && <div className="notice" style={{ marginBottom: 10 }}>目前沒有人候補。釋出後要等到有人接手才會收到款項，等待期間可以隨時取回。</div>}
+        {waiting === 0 && !selling && <div className="notice" style={{ marginBottom: 10 }}>目前沒有人候補，有人接手才會入帳，之前可隨時取回。</div>}
         <button className="btn block" onClick={release}>釋出到候補池，拿回 {mec(back)}</button>
-        <p className="hint">
-          {ev.mode === "batch"
-            ? "還在販售中時，下一筆成交的訂單會優先拿到你的票；售完後則配給候補名單的下一位。配對成功前款項不會入帳。"
-            : "候補名單沒人時，票會留在池中，下一位加入候補的人會立即配到。配對成功前款項不會入帳。"}
-          {ev.royaltyBps > 0 && " 抽成先由合約代管，活動取消時會退回給你。"}
-        </p>
       </div>
 
       <div className="card">
         <h2>{splits > 0 ? "分票／轉給朋友" : "轉給朋友"}</h2>
         {ev.zones[ticket.zone]?.accessible ? (
-          <div className="notice">無障礙席不能指定轉讓（避免被轉賣）。不能去的話，可以釋出到候補池或在退票期內退票，票會配給同樣有無障礙資格的人。</div>
+          <div className="notice">無障礙席不能指定轉讓，可以釋出到候補池。</div>
         ) : transfersLeft <= 0 ? (
           <div className="notice">{ev.transferLimit === 0 && splits === 0
-            ? "這場活動主辦方沒有開放指定轉讓（防止私下轉賣）。不能去的話，請用「釋出到候補池」，系統會以原價配給候補的下一位。"
-            : "你這場活動的轉讓次數已經用完了，可以改用「釋出到候補池」。"}</div>
+            ? "本場不開放指定轉讓，可以釋出到候補池。"
+            : "轉讓次數已用完，可以釋出到候補池。"}</div>
         ) : offer.to !== "0x0000000000000000000000000000000000000000" ? (
           <>
             <div className="notice">已向 <code>{offer.to}</code> 提出轉讓，價格 {mec(offer.price)}，等待對方確認。</div>
@@ -139,13 +132,10 @@ function Content() {
         ) : (
           <>
             <p className="small">
-              你還可以轉讓 <b>{transfersLeft}</b> 次（主辦方開放每人 {ev.transferLimit} 次{splits > 0 ? `，加上買 ${bought} 張可分票 ${splits} 次` : ""}）。
-              價格不能高於原價，朋友也必須有完成認證的 ME ID。
-              {ev.onePerHolder && " 本場一人只能入場一張，多買的票請分給要一起去的朋友。"}
+              還可以轉讓 <b>{transfersLeft}</b> 次。
             </p>
             <div className="field">
               <label htmlFor="friend">朋友的錢包地址</label>
-              <div className="hint" style={{ marginTop: 0, marginBottom: 4 }}>請朋友打開 FairTicket 的「錢包」頁，把「收票地址」傳給你。</div>
               <input id="friend" value={friend} onChange={(e) => setFriend(e.target.value.trim())} placeholder="0x…" />
             </div>
             <div className="field">
@@ -179,7 +169,7 @@ function ShareLink({ tokenId }) {
       <QRCodeSVG value={url} size={120} marginSize={1} />
       <div style={{ minWidth: 0 }}>
         <b className="small">把這個連結傳給朋友</b>
-        <p className="hint" style={{ marginTop: 2 }}>朋友打開後用自己的帳號確認付款，錢和票同時交換。不要用私下匯款的方式交易。</p>
+        <p className="hint" style={{ marginTop: 2 }}>請勿私下匯款。</p>
         <code className="small">{url}</code>
         <div><button type="button" className="btn small ghost" style={{ marginTop: 6 }} onClick={copy}>複製連結</button></div>
       </div>

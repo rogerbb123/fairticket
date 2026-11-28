@@ -21,6 +21,7 @@ const GateScan = lazy(() => import("./pages/GateScan"));
 const VerifyDraw = lazy(() => import("./pages/VerifyDraw"));
 const CheckTicket = lazy(() => import("./pages/CheckTicket"));
 const Live = lazy(() => import("./pages/Live"));
+const About = lazy(() => import("./pages/About"));
 
 export default function App() {
   const { cfg, bootError, isLocal, chainNow } = useApp();
@@ -51,6 +52,7 @@ export default function App() {
             <NavLink to="/me">我的票券</NavLink>
             <NavLink to="/check">查票</NavLink>
             <NavLink to="/wallet">錢包</NavLink>
+            <NavLink to="/about">平台資訊</NavLink>
           </nav>
         )}
         {staff ? <Link to="/" className="btn small ghost press staff-exit">回售票網站</Link> : <EventSearch />}
@@ -80,6 +82,7 @@ export default function App() {
             <Route path="/verify/:id" element={<VerifyDraw />} />
             <Route path="/check" element={<CheckTicket />} />
             <Route path="/live" element={<Live />} />
+            <Route path="/about" element={<About />} />
             <Route path="/check/:tokenId" element={<CheckTicket />} />
             <Route path="*" element={<p className="page">找不到這個頁面。</p>} />
           </Routes>
