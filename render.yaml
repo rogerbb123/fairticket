@@ -14,7 +14,7 @@ services:
     buildCommand: npm ci --prefix pass-service
     startCommand: node pass-service/src/server.js
     envVars:
-      - { key: NODE_VERSION, value: "20" }
+      - { key: NODE_VERSION, value: "22" }
       - { key: FT_NETWORK, value: metestnet }
       - { key: IDENTITY_MODE, value: mehub }
       - { key: PASS_HOST, value: 0.0.0.0 }
@@ -59,7 +59,7 @@ services:
     buildCommand: npm ci --prefix pass-service
     startCommand: node pass-service/src/server.js
     envVars:
-      - { key: NODE_VERSION, value: "20" }
+      - { key: NODE_VERSION, value: "22" }
       - { key: FT_NETWORK, value: metestnetdemo }
       - { key: IDENTITY_MODE, value: mock }
       - { key: DEMO_TOOLS, value: "on" }
@@ -107,7 +107,7 @@ services:
     headers:
       - { path: /assets/*, name: Cache-Control, value: "public, max-age=31536000, immutable" }
     envVars:
-      - { key: NODE_VERSION, value: "20" }
+      - { key: NODE_VERSION, value: "22" }
       - { key: VITE_PASS_SERVICE_URL, sync: false }      # fairticket-pass 的網址，例如 https://fairticket-pass.onrender.com
       - { key: VITE_AI_SERVICE_URL, sync: false }        # fairticket-ai 的網址
       - { key: VITE_DEMO_PASS_SERVICE_URL, sync: false } # fairticket-pass-demo 的網址
