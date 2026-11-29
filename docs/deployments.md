@@ -37,7 +37,7 @@
 
 體驗模式的 `SECRET_SALT` 也放在 `.env.metestnetdemo`，和真實模式不同。兩個檔案都不進版本控制，向組長私下索取。
 
-**平台錢包（`KEEPER_KEY`）**：全隊統一用組長的 `0x6c3Fc8B148D8b8C216F3aCE7Af129b1134631a94`（已列在 `render.yaml` 的 `KNOWN_EXCHANGE_WALLETS`）。
+**平台錢包（`KEEPER_KEY`）**：真實模式用組長的 `0x6c3Fc8B148D8b8C216F3aCE7Af129b1134631a94`；體驗模式（2026-11-29 起）另用 `0x8BBA9c59cb8090dd532bA1BA3c4484a570D6cDe9`（私鑰在組長的 `.env.metestnetdemo`，負責發測試幣、代付與紅隊演練），兩個模式分開，避免同時送交易時流水號互撞。兩個地址都列在 `render.yaml` 的 `KNOWN_EXCHANGE_WALLETS`。
 
 **統一用同一份 `.env` 要注意**：
 - `SECRET_SALT` 全隊必須一致，而且**有人登記過之後就不能再換**（換了同一個人會拿到新的匿名代號，可以再登記一次）。

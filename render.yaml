@@ -2,6 +2,7 @@
 # 用法：Render Dashboard → New → Blueprint → 選這個 repo。標記 sync: false 的值會在建立時詢問，
 #       請從組長的 .env 貼上（2026-11-18 起全隊統一）（不要提交到 git）。步驟與注意事項見 docs/部署-後端服務.md。
 # 前提：區塊鏈組員已部署合約，deployments/metestnet.json（真實）與 metestnetdemo.json（體驗）已提交。
+# 網頁（fairticket-web）是靜態網站：免費、不休眠；VITE_* 在建置時寫進網頁，改了要按 Manual Deploy 重新建置。
 
 services:
   # ── 真實模式：身分驗證服務（查真的 ME Hub）──
@@ -42,7 +43,7 @@ services:
       - { key: PYTHONIOENCODING, value: utf-8 }
       - { key: FT_NETWORK, value: metestnet }
       - { key: ME_EVM_RPC_URL, value: "https://beta-hub-8545.explorer-testnet.me" }
-      - { key: KNOWN_EXCHANGE_WALLETS, value: "0x6c3Fc8B148D8b8C216F3aCE7Af129b1134631a94,0x299e535F57A32DcE679e8C3F190F3187a894BF57,0x219920cefB4E3f39c0a784847F926dDB59756Cc6" } # 發測試幣與資金來源的錢包（代付／水龍頭、管理者、組長部署錢包），AI 不把它們當成集團金主；換錢包要同步改
+      - { key: KNOWN_EXCHANGE_WALLETS, value: "0x6c3Fc8B148D8b8C216F3aCE7Af129b1134631a94,0x299e535F57A32DcE679e8C3F190F3187a894BF57,0x219920cefB4E3f39c0a784847F926dDB59756Cc6,0x8BBA9c59cb8090dd532bA1BA3c4484a570D6cDe9" } # 發測試幣與資金來源的錢包（真實代付、管理者、組長部署錢包、體驗模式代付／水龍頭），AI 不把它們當成集團金主；換錢包要同步改
       - { key: LLM_BACKEND, value: template }      # 有 Anthropic API 額度時改成 api 並填 ANTHROPIC_API_KEY
       - { key: ANTHROPIC_API_KEY, sync: false }
       - { key: CORS_ORIGINS, sync: false }
@@ -88,9 +89,28 @@ services:
       - { key: PYTHONIOENCODING, value: utf-8 }
       - { key: FT_NETWORK, value: metestnetdemo }
       - { key: ME_EVM_RPC_URL, value: "https://beta-hub-8545.explorer-testnet.me" }
-      - { key: KNOWN_EXCHANGE_WALLETS, value: "0x6c3Fc8B148D8b8C216F3aCE7Af129b1134631a94,0x299e535F57A32DcE679e8C3F190F3187a894BF57,0x219920cefB4E3f39c0a784847F926dDB59756Cc6" } # 發測試幣與資金來源的錢包（代付／水龍頭、管理者、組長部署錢包），AI 不把它們當成集團金主；換錢包要同步改
+      - { key: KNOWN_EXCHANGE_WALLETS, value: "0x6c3Fc8B148D8b8C216F3aCE7Af129b1134631a94,0x299e535F57A32DcE679e8C3F190F3187a894BF57,0x219920cefB4E3f39c0a784847F926dDB59756Cc6,0x8BBA9c59cb8090dd532bA1BA3c4484a570D6cDe9" } # 發測試幣與資金來源的錢包（真實代付、管理者、組長部署錢包、體驗模式代付／水龍頭），AI 不把它們當成集團金主；換錢包要同步改
       - { key: LLM_BACKEND, value: template }
       - { key: ANTHROPIC_API_KEY, sync: false }
       - { key: CORS_ORIGINS, sync: false }
       - { key: SUPABASE_URL, sync: false }
       - { key: SUPABASE_SECRET_KEY, sync: false }
+
+  # ── 網頁（真實＋體驗兩種模式共用一個網站）──
+  - type: web
+    name: fairticket-web
+    runtime: static
+    buildCommand: npm ci --prefix web && npm --prefix web run build
+    staticPublishPath: web/dist
+    routes:
+      - { type: rewrite, source: /*, destination: /index.html } # 網頁用前端路由，任何網址都回 index.html
+    headers:
+      - { path: /assets/*, name: Cache-Control, value: "public, max-age=31536000, immutable" }
+    envVars:
+      - { key: NODE_VERSION, value: "20" }
+      - { key: VITE_PASS_SERVICE_URL, sync: false }      # fairticket-pass 的網址，例如 https://fairticket-pass.onrender.com
+      - { key: VITE_AI_SERVICE_URL, sync: false }        # fairticket-ai 的網址
+      - { key: VITE_DEMO_PASS_SERVICE_URL, sync: false } # fairticket-pass-demo 的網址
+      - { key: VITE_DEMO_AI_SERVICE_URL, sync: false }   # fairticket-ai-demo 的網址
+      - { key: VITE_SUPABASE_URL, sync: false }
+      - { key: VITE_SUPABASE_PUBLISHABLE_KEY, sync: false } # 公開金鑰（publishable），不是 secret
