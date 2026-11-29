@@ -1,6 +1,6 @@
 // Public deployment identity. Keep this independent of deployment overrides:
 // a mistaken CONTRACT_ADDRESS or DEPLOY_DIR must not authorize mock issuance.
-const DEMO_TESTNET_ADDRESS = "0xd62d3cff6fb062d4962d7967cb6d68ca96e76374";
+const DEMO_TESTNET_ADDRESS = "0xecd7ed4e6f56944eb6f39bd86d9528c726616a16";
 
 function validateIdentityMode(network, identityMode) {
   if (identityMode !== "mehub" && identityMode !== "mock") {

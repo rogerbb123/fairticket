@@ -125,11 +125,12 @@ function createApp({ cfg, identity, store, chain, chainNow, relayer = null, spon
 
   /** 申請通行證的本人證明：錢包對 passAuthMessage 的簽章，期限最長 PASS_AUTH_MAX_SEC */
   function passAuthOk(wallet, auth) {
+    if (typeof cfg.deploymentId !== "string" || !cfg.deploymentId.trim() || !isAddress(cfg.contractAddress || "")) return false;
     if (!auth || !Number.isSafeInteger(auth.until) || typeof auth.sig !== "string") return false;
     const t = now();
     if (auth.until < t || auth.until > t + PASS_AUTH_MAX_SEC) return false;
     try {
-      return verifyMessage(passAuthMessage(wallet, auth.until), auth.sig).toLowerCase() === wallet.toLowerCase();
+      return verifyMessage(passAuthMessage(wallet, auth.until, cfg.deploymentId, cfg.contractAddress), auth.sig).toLowerCase() === wallet.toLowerCase();
     } catch {
       return false;
     }
@@ -194,6 +195,7 @@ function createApp({ cfg, identity, store, chain, chainNow, relayer = null, spon
         explorer: cfg.explorerUrl || null,
         identityMode: identity.mode, // mock＝體驗模式（模擬身分），mehub＝真實 ME ID
         demoTools: demoToolsOn(),
+        demoLink: linkOn(), // 黃牛攻擊實驗室可以綁小號
         faucet: faucetOn(),
       });
     } catch {
@@ -201,21 +203,9 @@ function createApp({ cfg, identity, store, chain, chainNow, relayer = null, spon
     }
   });
 
-  // ── GET /v1/identity/:address ──
-  app.get("/v1/identity/:address", async (req, res) => {
-    const { address } = req.params;
-    if (!isAddress(address)) return fail(res, "BAD_REQUEST");
-    try {
-      const id = await identity.lookup(getAddress(address));
-      res.json({ hasMeId: id.hasMeId, kycVerified: id.kycVerified, kycLevel: id.kycLevel || null });
-    } catch (e) {
-      log.warn?.(`[identity] 查詢失敗 ${address}: ${e.message}`);
-      fail(res, "CHAIN_UNAVAILABLE");
-    }
-  });
-
   // ── POST /v1/pass ──
   app.post("/v1/pass", async (req, res) => {
+    res.set("Cache-Control", "no-store");
     const { address, eventId: rawId, access } = req.body || {};
     const eventId = parseEventId(rawId);
     if (!isAddress(address) || !eventId) return fail(res, "BAD_REQUEST");
@@ -298,7 +288,8 @@ function createApp({ cfg, identity, store, chain, chainNow, relayer = null, spon
   app.get("/v1/events", async (_req, res) => {
     try {
       res.json({ events: await store.listEventMeta() });
-    } catch {
+    } catch (error) {
+      log.warn?.("[events] 讀取活動清單失敗：" + error.message);
       fail(res, "CHAIN_UNAVAILABLE");
     }
   });
@@ -335,7 +326,8 @@ function createApp({ cfg, identity, store, chain, chainNow, relayer = null, spon
       if (organizer.toLowerCase() !== recovered.toLowerCase()) return fail(res, "NOT_ORGANIZER");
       await store.upsertEventMeta(eventId, clean);
       res.json({ ok: true });
-    } catch {
+    } catch (error) {
+      log.warn?.("[events] 更新活動資料失敗：" + error.message);
       fail(res, "CHAIN_UNAVAILABLE");
     }
   });
@@ -509,6 +501,30 @@ function createApp({ cfg, identity, store, chain, chainNow, relayer = null, spon
 活動:${eventId}
 時間:${ts}`;
   let sybilBusy = false;
+  // POST /v1/demo/link { alt, altSig }：黃牛攻擊實驗室——把小號綁到同一個 ME ID（模擬在 ME Pass 綁子帳戶）。
+  // 只在體驗模式（模擬身分）開放；主帳號用標頭簽章、小號在 body 簽同一段文字，證明兩個錢包都在同一人手上。
+  // 綁好之後小號申請的通行證會拿到和主帳號相同的匿名代號，合約依代號擋下超買（LimitReached）。
+  const linkOn = () => !!(cfg.demoTools && identity.mode === "mock" && typeof identity.link === "function");
+  app.post("/v1/demo/link", async (req, res) => {
+    if (!linkOn()) return fail(res, "METHOD_NOT_ALLOWED");
+    const alt = req.body?.alt;
+    if (!isAddress(alt || "") || typeof req.body?.altSig !== "string") return fail(res, "BAD_REQUEST");
+    const main = signedBy(req, (ts) => linkMessage(getAddress(alt), ts));
+    if (!main) return fail(res, "AUTH_INVALID");
+    let altOk = false;
+    try {
+      altOk = verifyMessage(linkMessage(getAddress(alt), Number(req.get("x-ft-timestamp"))), req.body.altSig).toLowerCase() === alt.toLowerCase();
+    } catch {
+      altOk = false;
+    }
+    if (!altOk) return fail(res, "AUTH_INVALID");
+    if (main.toLowerCase() === alt.toLowerCase()) return fail(res, "BAD_REQUEST");
+    if (over(`link:${main}`, 600_000, 10)) return fail(res, "RATE_LIMITED");
+    identity.link(getAddress(alt), main);
+    log.info?.(`[lab] 小號 ${short(alt)} 綁到 ${short(main)}`);
+    res.json({ ok: true });
+  });
+
   // GET /v1/demo/sybils/:eventId：這場的演練進度（沒有演練過回傳 drill: null）。資料都是鏈上看得到的地址與數量
   // eventStatus 是當下的鏈上狀態：開在別的分頁的風險頁靠它得知已經開獎（背景處理最多晚 5 秒才開始）
   app.get("/v1/demo/sybils/:eventId", async (req, res) => {
@@ -799,6 +815,10 @@ const myAppealsMessage = (ts) => `FairTicket 我的申訴\n時間:${ts}`;
 
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+/** 黃牛攻擊實驗室：主帳號與小號都簽這段文字（web/src/lib/api.js 相同） */
+const linkMessage = (alt, ts) => `FairTicket 綁定小號
+小號:${alt}
+時間:${ts}`;
 const imageMessage = (eventId, ts, hash) => `FairTicket 上傳圖片\n活動:${eventId}\n時間:${ts}\n檔案:${hash}`;
 /** 用檔頭判斷圖片格式，不相信瀏覽器給的類型 */
 function imageType(b) {
@@ -887,4 +907,4 @@ function sanitizeMeta(meta) {
   return out;
 }
 
-module.exports = { createApp, imageMessage, metaMessage, gateMessage, appealMessage, replyMessage, organizerAppealsMessage, myAppealsMessage, rpcAllowed, PASS_TTL_SEC };
+module.exports = { createApp, linkMessage, imageMessage, metaMessage, gateMessage, appealMessage, replyMessage, organizerAppealsMessage, myAppealsMessage, rpcAllowed, PASS_TTL_SEC };

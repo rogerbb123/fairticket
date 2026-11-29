@@ -1,4 +1,4 @@
-// 粉絲端頁尾：找活動（分類）、我的票券，以及工作人員入口（主辦方後台、驗票、幕後）。
+// 粉絲端頁尾：品牌與「平台資訊」、找活動（分類）、我的票券，以及工作人員入口（主辦方後台、驗票、幕後）。
 // 工作人員入口不放在主導覽，一般粉絲不會被干擾；demo 時從這裡或帳號選單進入。
 import { Link } from "react-router-dom";
 import { CATEGORIES } from "../lib/categories";
@@ -9,7 +9,8 @@ export default function SiteFooter() {
       <div className="wrap site-foot-grid">
         <div className="site-foot-brand">
           <b>FairTicket</b>
-          <p>一個真人一份額度，票只能原價轉讓。</p>
+          <p><Link to="/about">平台資訊</Link></p>
+          <p><Link to="/lab">黃牛攻擊實驗室</Link></p>
         </div>
         <nav aria-labelledby="foot-find">
           <h2 id="foot-find">找活動</h2>

@@ -470,6 +470,20 @@ async function main() {
     notice: "每人限購 1 張。票只能原價轉讓；售完可以排原價候補，有人釋出時依順序配給。",
   };
 
+  // ═════════════ 活動 #10：黃牛攻擊實驗室的靶場（/lab）：長時間販售、每人 1 張、可轉讓 1 次、票很多 ═════════════
+  const now10 = clock + 60;
+  const ev10 = await createBatch(now10, {
+    maxPerPerson: 1, royaltyBps: 0, transferLimit: 1, onePerHolder: false, batchSecs: 5,
+    regStart: now10 + 5, regEnd: now10 + 30 * 86400, startTime: now10 + 31 * 86400,
+  }, [{ price: ethers.parseEther("0.001"), supply: 500 }]);
+  meta[ev10] = {
+    title: "黃牛攻擊實驗室（演練專用場次）", category: "other",
+    description: "給「黃牛攻擊實驗室」用的場次：每人限購 1 張、只能原價轉讓。到 /lab 用自己的帳號試試換錢包重買、偽造購票資格、加價轉賣、直接過戶，看合約怎麼擋。",
+    venue: "線上", organizer_name: "FairTicket",
+    zones: [{ name: "演練區", color: "#8a8f98" }],
+    notice: "演練專用，不是真的活動。",
+  };
+
   // 讓鏈上時間追上最後一筆交易
   await provider.send("evm_mine", []);
 

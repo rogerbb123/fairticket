@@ -2,7 +2,7 @@
 // 這些私鑰是公開的測試金鑰，只能用在本機鏈，絕不可用在測試網或主網。
 const DEMO_ACCOUNTS = {
   admin:     { index: 0,  role: "admin",     label: "平台管理者",        did: "did:me:demo:admin",     hasMeId: true,  kyc: true },
-  organizer: { index: 1,  role: "organizer", label: "主辦方（學生會）",  did: "did:me:demo:organizer", hasMeId: true,  kyc: true },
+  organizer: { index: 1,  role: "organizer", label: "主辦方",  did: "did:me:demo:organizer", hasMeId: true,  kyc: true },
   gate:      { index: 2,  role: "gate",      label: "驗票人員",          did: "did:me:demo:gate",      hasMeId: true,  kyc: true },
   fanA:      { index: 3,  role: "fan",       label: "粉絲 小安",         did: "did:me:demo:fanA",      hasMeId: true,  kyc: true },
   fanB:      { index: 4,  role: "fan",       label: "粉絲 小貝",         did: "did:me:demo:fanB",      hasMeId: true,  kyc: true },

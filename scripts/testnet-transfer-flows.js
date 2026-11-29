@@ -103,7 +103,7 @@ async function main() {
   }
   const passFor = async (w, eventId) => {
     const until = Math.floor(Date.now() / 1000) + 1800;
-    const r = await http("/v1/pass", { method: "POST", body: JSON.stringify({ address: w.address, eventId, auth: { until, sig: await w.signMessage(passAuthMessage(w.address, until)) } }) });
+    const r = await http("/v1/pass", { method: "POST", body: JSON.stringify({ address: w.address, eventId, auth: { until, sig: await w.signMessage(passAuthMessage(w.address, until, cfg.deploymentId, cfg.contract)) } }) });
     assert(r.status === 200, `通行證：${JSON.stringify(r.body)}`);
     return r.body;
   };

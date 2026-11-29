@@ -138,7 +138,7 @@ test("checked-in Demo deployment can be loaded under the normal CLI network name
   const real = require("../../deployments/metestnet.json");
   assert.equal(demo.network, "metestnetdemo");
   assert.equal(demo.chainId, 400);
-  assert.equal(demo.address, "0xD62d3CFf6fB062D4962D7967cB6D68cA96e76374");
-  assert.equal(demo.deployBlock, 5542111);
+  assert.equal(demo.address, "0xecd7ed4e6f56944EB6f39bD86d9528C726616a16");
+  assert.equal(demo.deployBlock, 5509184);
   assert.notEqual(demo.address, real.address);
 });

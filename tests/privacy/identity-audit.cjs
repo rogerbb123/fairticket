@@ -3,36 +3,90 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const { Wallet } = require("ethers");
 const { createApp } = require("../../pass-service/src/app");
+const { passAuthMessage } = require("../../pass-service/src/signing");
 const { mockIdentity } = require("../../pass-service/src/identity");
 const { memoryStore, supabaseStore } = require("../../pass-service/src/store");
 
-test("public eligibility response excludes full DID and Nullifier", async (t) => {
-  const wallet = "0x" + "12".repeat(20);
-  const app = createApp({
-    cfg: { corsOrigins: [], passSignerKey: Wallet.createRandom().privateKey, secretSalt: "synthetic-audit" },
-    identity: mockIdentity({ identities: { [wallet]: { did: "did:fixture:private", hasMeId: true, kyc: true } } }),
-    store: memoryStore(),
-    chain: {},
-  });
-  const server = app.listen(0, "127.0.0.1");
-  try {
-    await new Promise((resolve, reject) => server.once("listening", resolve).once("error", reject));
-    const res = await fetch(`http://127.0.0.1:${server.address().port}/v1/identity/${wallet}`);
-    assert.equal(res.status, 200);
-    const body = await res.json();
-    assert.deepEqual(Object.keys(body).sort(), ["hasMeId", "kycLevel", "kycVerified"]);
-    assert.doesNotMatch(JSON.stringify(body), /did:fixture|[\w]*nullifier/i);
-    assert.equal(body.kycVerified, true);
-    assert.equal(typeof body.kycLevel, "string");
-    await t.test("unverified caller cannot read address-specific KYC status", { todo: "Known privacy gap" }, () => {
-      assert.ok([401, 403].includes(res.status));
-    });
-  } finally {
-    await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
-  }
+test("public eligibility lookup is unavailable and does not consult identity", async (t) => {
+  const owner = Wallet.createRandom();
+  const { base, lookup } = await eligibilityFixture(t, "real", owner);
+  const response = await fetch(base + "/v1/identity/" + owner.address);
+  assert.equal(response.status, 404);
+  assert.doesNotMatch(await response.text(), /hasMeId|kycVerified|kycLevel|did:fixture|nullifier/);
+  assert.equal(lookup.mock.callCount(), 0);
 });
 
-test("legacy metadata client drops deployment scope", async (t) => {
+test("pass eligibility checks reject forged and expired proofs before identity lookup", async (t) => {
+  const owner = Wallet.createRandom();
+  const other = Wallet.createRandom();
+  const { request, lookup, contract } = await eligibilityFixture(t, "real", owner);
+  const validUntil = TEST_NOW + 60;
+  const forged = await other.signMessage(passAuthMessage(owner.address, validUntil, "real", contract));
+  const expired = await owner.signMessage(passAuthMessage(owner.address, TEST_NOW - 1, "real", contract));
+
+  for (const auth of [undefined, { until: validUntil, sig: forged }, { until: TEST_NOW - 1, sig: expired }]) {
+    const response = await request(auth);
+    assert.equal((await response.json()).error.code, "AUTH_INVALID");
+  }
+  assert.equal(lookup.mock.callCount(), 0);
+});
+
+const TEST_NOW = 1_800_000_000;
+
+async function eligibilityFixture(t, deploymentId, owner) {
+  const identity = mockIdentity({
+    defaultKyc: false,
+    identities: { [owner.address.toLowerCase()]: { did: "did:fixture:private", hasMeId: true, kyc: true } },
+  });
+  const lookup = t.mock.method(identity, "lookup");
+  const contract = "0x" + (deploymentId === "real" ? "12" : "34").repeat(20);
+  const app = createApp({
+    cfg: {
+      corsOrigins: [], deploymentId, contractAddress: contract,
+      passSignerKey: Wallet.createRandom().privateKey, secretSalt: "synthetic-audit",
+    },
+    identity,
+    store: memoryStore(),
+    now: () => TEST_NOW,
+    chainNow: async () => TEST_NOW,
+    chain: { chainId: async () => 400, getOrganizer: async () => owner.address },
+    log: {},
+  });
+  const server = app.listen(0, "127.0.0.1");
+  t.after(() => new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve())));
+  await new Promise((resolve, reject) => server.once("listening", resolve).once("error", reject));
+  const base = "http://127.0.0.1:" + server.address().port;
+  return {
+    base, lookup, contract,
+    request: (auth) => fetch(base + "/v1/pass", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ address: owner.address, eventId: 1, auth }),
+    }),
+  };
+}
+
+for (const [source, target] of [["real", "demo"], ["demo", "real"]]) {
+  test("pass proof from " + source + " must not disclose eligibility on " + target, async (t) => {
+    const owner = Wallet.createRandom();
+    const from = await eligibilityFixture(t, source, owner);
+    const to = await eligibilityFixture(t, target, owner);
+    const until = TEST_NOW + 60;
+    const auth = { until, sig: await owner.signMessage(passAuthMessage(owner.address, until, source, from.contract)) };
+    const accepted = await from.request(auth);
+    assert.equal(accepted.status, 200);
+    assert.deepEqual(Object.keys(await accepted.json()).sort(), ["expiry", "nullifier", "pass"]);
+    assert.equal(from.lookup.mock.callCount(), 1);
+
+    const replay = await to.request(auth);
+    const result = await replay.json();
+    assert.equal(replay.status, 401);
+    assert.deepEqual({ code: result.error?.code, lookups: to.lookup.mock.callCount() },
+      { code: "AUTH_INVALID", lookups: 0 });
+  });
+}
+
+test("legacy metadata client rejects scoped reads when deployment is missing", async () => {
   const reads = [];
   const sharedRow = { event_id: 1, title: "Synthetic shared metadata" };
   const client = {
@@ -44,12 +98,16 @@ test("legacy metadata client drops deployment scope", async (t) => {
         limit() { return q; },
         eq(key, value) { filters.push([key, value]); return q; },
         then(resolve) {
+          reads.push({ table, columns, filters });
           return Promise.resolve(columns?.includes("deployment")
-            ? { error: { message: "deployment column missing" } } : { data: [], error: null }).then(resolve);
+            ? { error: { code: "42703", message: "column events_meta.deployment does not exist" } }
+            : { data: [], error: null }).then(resolve);
         },
         async maybeSingle() {
           reads.push({ table, filters });
-          return { data: sharedRow, error: null };
+          return filters.some(([key]) => key === "deployment")
+            ? { data: null, error: { code: "42703", message: "column events_meta.deployment does not exist" } }
+            : { data: sharedRow, error: null };
         },
       };
       return q;
@@ -57,14 +115,12 @@ test("legacy metadata client drops deployment scope", async (t) => {
   };
   const real = supabaseStore({ client, deploymentId: "synthetic-real" });
   const demo = supabaseStore({ client, deploymentId: "synthetic-demo" });
-  await real.getEventMeta(1);
-  await demo.getEventMeta(1);
-  assert.deepEqual(reads, Array.from({ length: 2 }, () => ({
-    table: "events_meta", filters: [["event_id", 1]],
+  for (const store of [real, demo]) {
+    await assert.rejects(() => store.getEventMeta(1), { code: "SUPABASE_SCHEMA_INCOMPATIBLE" });
+  }
+  assert.deepEqual(reads, ["synthetic-real", "synthetic-demo"].map((deployment) => ({
+    table: "events_meta", columns: "deployment,event_id", filters: [["deployment", deployment]],
   })));
-  await t.test("legacy reads remain scoped to the selected deployment", { todo: "Known compatibility gap" }, () => {
-    assert.ok(reads.every(({ filters }) => filters.some(([name]) => name === "deployment")));
-  });
 });
 
 test("appeal details are confined to the caller or the correct event organizer", async () => {

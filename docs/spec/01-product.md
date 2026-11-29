@@ -172,7 +172,7 @@ AI 數字來自模擬資料，對外一律註明。
 | AC-1 | 無障礙席需無障礙資格通行證；一般通行證不能買 | ✅ 資格來源目前是模擬 | `FT_ACCESS` |
 | AC-2 | 每筆最多 2 張，第 2 張是陪同票，不受一人一張入場限制 | ✅ | `companion` |
 | AC-3 | 無障礙席不能指定轉讓；釋出後只配給有資格的候補者 | ✅ | `_offerToFriend`、`_verifyZonePass` |
-| AC-4 | 無障礙資格屬敏感個資，不得被第三人查詢 | ✅（C-10） | `GET /v1/identity` |
+| AC-4 | 第三人無法公開查詢錢包的 ME ID、KYC 或無障礙資格。本人簽章後申請無障礙席 Pass，後端確認資格才核發；資格不足回 `NOT_ACCESSIBLE`，前端不送出購票交易。 | ✅ | `POST /v1/pass`（`access: true`）、`server.test.js`、`identity-audit.cjs` |
 
 ### 4.10 手續費代付（RL）
 

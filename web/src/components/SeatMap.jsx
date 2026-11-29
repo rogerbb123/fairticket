@@ -144,14 +144,13 @@ export function SeatMap({ zones, image, value = null }) {
         <a className="smap-frame" href={image} target="_blank" rel="noreferrer" title="開新分頁看大圖">
           <img src={image} alt="座位圖" loading="lazy" />
         </a>
-        <figcaption className="hint">座位圖僅供參考，點圖可以看大圖。</figcaption>
       </figure>
     );
   }
   return (
     <figure className="smap">
       <AutoMap tiers={priceTiers(zones)} value={value} />
-      <figcaption className="hint">主辦方沒有提供座位圖，這是依票價畫的示意圖：越貴越靠近舞台，同價位的區塊左右分開。</figcaption>
+      <figcaption className="hint">示意圖</figcaption>
     </figure>
   );
 }

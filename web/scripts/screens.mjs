@@ -1,5 +1,6 @@
 // 自動走過所有畫面並截圖（需先 npm run dev）。也記錄瀏覽器主控台錯誤，當作前端的冒煙測試。
 // 用法：node web/scripts/screens.mjs [輸出資料夾，預設 web/screens]  （截圖不進版本控制）
+// 環境變數：FT_WEB_URL（網址）、PW_CHANNEL=msedge（改用系統瀏覽器）、SCREENS_ONLY（只跑部分畫面）
 import { chromium } from "playwright";
 import fs from "node:fs";
 import path from "node:path";
@@ -53,7 +54,7 @@ async function firstTicket(browser) {
   return href ? href.split("/")[2] : null;
 }
 
-const browser = await chromium.launch();
+const browser = await chromium.launch(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {});
 const ticket = await firstTicket(browser);
 const clickText = (t) => async (p) => {
   const b = p.getByRole("button", { name: t }).first();
@@ -95,9 +96,9 @@ const plan = [
   ["16-verify-1", { url: "/verify/1", wait: 3000 }],
   ["17-not-found", { url: "/nope" }],
   ["18-home-no-account-phone", { url: "/", viewport: PHONE }],
-  // 分批搶購（活動 #4 販售中、#5 開賣倒數）
-  ["19-event4-batch", { role: "fanA", url: "/e/4", after: async (p) => { await p.getByRole("radio").nth(1).click(); await p.waitForTimeout(300); } }],
-  ["19b-event4-batch-phone", { role: "fanA", url: "/e/4", viewport: PHONE, after: async (p) => { await p.getByRole("radio").nth(2).click(); await p.waitForTimeout(300); } }],
+  // 分批搶購（活動 #4 販售中、#5 開賣倒數）；選票區在獨立的購買頁 /e/:id/buy（票區卡是按鈕）
+  ["19-event4-batch", { role: "fanA", url: "/e/4/buy", after: async (p) => { await p.locator(".zcard-head").nth(1).click(); await p.waitForTimeout(300); } }],
+  ["19b-event4-batch-phone", { role: "fanA", url: "/e/4/buy", viewport: PHONE, after: async (p) => { await p.locator(".zcard-head").nth(2).click(); await p.waitForTimeout(300); } }],
   ["20-event5-upcoming-phone", { role: "fanA", url: "/e/5", viewport: PHONE }],
   ["21-event4-my-seats-phone", { role: "fanB", url: "/e/4", viewport: PHONE }],
   ["22-org-create-batch", { role: "organizer", url: "/org/new", wait: 2000, after: async (p) => { await p.getByRole("radio", { name: /分批搶購/ }).click(); await p.waitForTimeout(300); } }],
@@ -107,13 +108,21 @@ const plan = [
   ["25-check-ticket-phone", { url: "/check/81", viewport: PHONE, wait: 2000 }],
   ["26-check-fake-phone", { url: "/check/99999", viewport: PHONE }],
   ["27-event6-prefs-phone", { role: "fanA", url: "/e/6", viewport: PHONE, before: clickText(/登記抽選/), wait: 2000 }],
-  ["28-event4-accessible-phone", { role: "wheel", url: "/e/4", viewport: PHONE, after: async (p) => { await p.getByRole("radio").nth(3).click(); await p.waitForTimeout(300); } }],
-  ["29-event4-obstructed-phone", { role: "fanA", url: "/e/4", viewport: PHONE, after: async (p) => { await p.getByRole("radio").nth(2).click(); await p.waitForTimeout(300); } }],
+  ["28-event4-accessible-phone", { role: "wheel", url: "/e/4/buy", viewport: PHONE, after: async (p) => { await p.locator(".zcard-head").nth(3).click(); await p.waitForTimeout(300); } }],
+  ["29-event4-obstructed-phone", { role: "fanA", url: "/e/4/buy", viewport: PHONE, after: async (p) => { await p.locator(".zcard-head").nth(2).click(); await p.waitForTimeout(300); } }],
   ["30-wallet-phone", { role: "fanB", url: "/wallet", viewport: PHONE }],
   ["31-verify-3-transparency", { url: "/verify/3", wait: 3000 }],
+  ["32-events", { role: "fanA", url: "/events" }],
+  ["33-event4-buy", { role: "fanA", url: "/e/4/buy", wait: 2000 }],
+  ["34-check", { url: "/check" }],
+  ["35-live", { url: "/live", wait: 3000 }],
+  ["36-about", { url: "/about" }],
+  ["37-about-phone", { url: "/about", viewport: PHONE }],
 ];
 
-for (const [name, opts] of plan) await shot(browser, name, opts);
+// SCREENS_ONLY=正規表示式：只跑名稱符合的畫面（例如 SCREENS_ONLY=event4）
+const only = process.env.SCREENS_ONLY ? new RegExp(process.env.SCREENS_ONLY) : null;
+for (const [name, opts] of plan) if (!only || only.test(name)) await shot(browser, name, opts);
 await browser.close();
 
 fs.writeFileSync(path.join(OUT, "errors.txt"), errors.join("\n") + "\n");

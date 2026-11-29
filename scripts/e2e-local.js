@@ -45,7 +45,7 @@ async function main() {
   // 申請通行證要附錢包本人的簽章（passAuthMessage）
   const passBody = async (w, eventId, extra = {}) => {
     const until = Math.floor(Date.now() / 1000) + 1800;
-    return JSON.stringify({ address: w.address, eventId, ...extra, auth: { until, sig: await w.signMessage(passAuthMessage(w.address, until)) } });
+    return JSON.stringify({ address: w.address, eventId, ...extra, auth: { until, sig: await w.signMessage(passAuthMessage(w.address, until, cfg.deploymentId, cfg.contract)) } });
   };
   const pass = async (w, eventId) => {
     const r = await http(PASS, "/v1/pass", { method: "POST", body: await passBody(w, eventId) });

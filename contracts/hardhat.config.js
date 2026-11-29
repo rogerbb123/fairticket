@@ -28,7 +28,7 @@ module.exports = {
   },
   networks: {
     hardhat: { chainId: 31337 },
-    localhost: { url: "http://127.0.0.1:8545", chainId: 31337 },
+    localhost: { url: process.env.ME_EVM_RPC_URL_LOCAL || "http://127.0.0.1:8545", chainId: 31337 }, // 預設 8545；同時跑第二套本機 demo 時可覆寫
     metestnet: {
       url: ME_EVM_RPC_URL || "https://beta-hub-8545.explorer-testnet.me",
       chainId: Number(ME_EVM_CHAIN_ID || 400),

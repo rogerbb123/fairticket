@@ -1,4 +1,4 @@
-import { keccak256, toUtf8Bytes } from "ethers";
+import { isAddress, keccak256, toUtf8Bytes } from "ethers";
 import { AI_URL, PASS_URL } from "./config";
 import { PASS_AUTH_TTL, passAuthMessage } from "./signing";
 
@@ -10,11 +10,12 @@ export class ApiError extends Error {
   }
 }
 
-async function request(base, path, { method = "GET", body, headers = {} } = {}) {
+async function request(base, path, { method = "GET", body, headers = {}, cache } = {}) {
   let res;
   try {
     res = await fetch(base + path, {
       method,
+      cache,
       headers: { ...(body ? { "content-type": "application/json" } : {}), ...headers },
       body: body ? JSON.stringify(body) : undefined,
     });
@@ -32,7 +33,7 @@ async function request(base, path, { method = "GET", body, headers = {} } = {}) 
 }
 
 // ── 身分驗證服務 ──
-export const getConfig = () => request(PASS_URL, "/v1/config");
+export const getConfig = () => request(PASS_URL, "/v1/config", { cache: "no-store" });
 export const getHealth = () => request(PASS_URL, "/v1/health");
 export const getAiHealth = () => request(AI_URL, "/v1/health");
 export const requestFaucet = (address) => request(PASS_URL, "/v1/demo/faucet", { method: "POST", body: { address } });
@@ -49,42 +50,67 @@ export async function runSybilDrill(signer, eventId, count, tactic) {
     headers: { "x-ft-address": await signer.getAddress(), "x-ft-timestamp": String(ts), "x-ft-signature": sig },
   });
 }
-export const getIdentity = (address) => request(PASS_URL, `/v1/identity/${address}`);
+/** 黃牛攻擊實驗室：主帳號與小號都簽這段文字（pass-service/src/app.js 的 linkMessage 相同） */
+export const linkMessage = (alt, ts) => `FairTicket 綁定小號\n小號:${alt}\n時間:${ts}`;
+/** 把小號綁到主帳號的 ME ID（只在體驗模式開放，模擬在 ME Pass 綁子帳戶） */
+export async function linkAltWallet(mainSigner, altWallet) {
+  const ts = Math.floor(Date.now() / 1000);
+  const msg = linkMessage(altWallet.address, ts);
+  const [sig, altSig] = await Promise.all([mainSigner.signMessage(msg), altWallet.signMessage(msg)]);
+  return request(PASS_URL, "/v1/demo/link", {
+    method: "POST", body: { alt: altWallet.address, altSig },
+    headers: { "x-ft-address": await mainSigner.getAddress(), "x-ft-timestamp": String(ts), "x-ft-signature": sig },
+  });
+}
 // 申請通行證的本人證明：錢包簽一次，30 分鐘內重複使用（存在這個分頁）
-const passAuthKey = (address) => `fairticket.passauth.${address.toLowerCase()}`;
-async function passAuth(signer, address, fresh) {
+async function passAuth(signer, address, { deploymentId, contract }, fresh) {
+  const key = "fairticket.passauth.v2." + JSON.stringify([address.toLowerCase(), deploymentId, contract.toLowerCase()]);
   const now = Math.floor(Date.now() / 1000);
   if (!fresh) {
     try {
-      const a = JSON.parse(sessionStorage.getItem(passAuthKey(address)) || "null");
-      if (a && a.until - 120 > now) return a;
+      const a = JSON.parse(sessionStorage.getItem(key) || "null");
+      if (Number.isSafeInteger(a?.until) && typeof a.sig === "string" && a.until - 120 > now) return a;
     } catch {
       /* 讀不到就重新簽 */
     }
   }
   const until = now + PASS_AUTH_TTL;
-  const a = { until, sig: await signer.signMessage(passAuthMessage(address, until)) };
+  const a = { until, sig: await signer.signMessage(passAuthMessage(address, until, deploymentId, contract)) };
   try {
-    sessionStorage.setItem(passAuthKey(address), JSON.stringify(a));
+    sessionStorage.setItem(key, JSON.stringify(a));
   } catch {
     /* 無痕模式：下次再簽 */
   }
   return a;
 }
 
+function requirePassConfig(cfg) {
+  if (typeof cfg?.deploymentId !== "string" || !cfg.deploymentId.trim() || !isAddress(cfg.contract || "")) {
+    throw new ApiError("PASS_CONFIG_INVALID", "無法確認通行證服務的部署設定，請稍後再試", 502);
+  }
+  return cfg;
+}
+
 /** 通行證；access=true 時申請無障礙資格通行證（購買無障礙席）。需要錢包簽章證明是本人申請。 */
-export async function requestPass(signer, eventId, { access = false } = {}) {
+export async function requestPass(signer, eventId, { config, access = false } = {}) {
+  const cfg = requirePassConfig(config);
   const address = await signer.getAddress();
-  const send = async (fresh) =>
-    request(PASS_URL, "/v1/pass", {
+  const send = async (fresh) => {
+    return request(PASS_URL, "/v1/pass", {
       method: "POST",
-      body: { address, eventId: Number(eventId), ...(access ? { access: true } : {}), auth: await passAuth(signer, address, fresh) },
+      body: { address, eventId: Number(eventId), ...(access ? { access: true } : {}), auth: await passAuth(signer, address, cfg, fresh) },
     });
+  };
   try {
     return await send(false);
   } catch (e) {
     if (e.code !== "AUTH_INVALID") throw e;
-    return send(true); // 存著的證明過期或電腦時間有落差：重新簽一次
+    // 服務可能已切換部署。畫面與交易仍使用原設定，請重新載入後再簽章。
+    const current = requirePassConfig(await getConfig());
+    if (current.deploymentId !== cfg.deploymentId || current.contract.toLowerCase() !== cfg.contract.toLowerCase()) {
+      throw new ApiError("PASS_CONFIG_CHANGED", "通行證服務的部署已變更，請重新整理頁面後再試", 409);
+    }
+    return send(true);
   }
 }
 export const listEventMeta = () => request(PASS_URL, "/v1/events").then((r) => r.events);

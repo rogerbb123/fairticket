@@ -22,7 +22,9 @@ test("申請通行證的本人證明：前端與身分驗證服務的文字相�
   const web = await load();
   const svc = require("../src/signing");
   const a = Wallet.createRandom().address;
-  assert.equal(web.passAuthMessage(a, 1800000000), svc.passAuthMessage(a, 1800000000));
+  assert.equal(web.passAuthMessage(a, 1800000000, "synthetic-real", CONTRACT), svc.passAuthMessage(a, 1800000000, "synthetic-real", CONTRACT));
+  assert.notEqual(web.passAuthMessage(a, 1800000000, "synthetic-real", CONTRACT),
+    web.passAuthMessage(a, 1800000000, "synthetic-demo", CONTRACT));
   assert.ok(web.PASS_AUTH_TTL <= svc.PASS_AUTH_MAX_SEC);
 });
 

@@ -11,7 +11,7 @@
 
 | 用途 | 訊息（`\n` 換行） |
 | --- | --- |
-| 申請通行證的本人證明 | `FairTicket 申請購票通行證\n錢包：{小寫地址}\n有效到：{until}\n（只用來證明是本人申請，不會花費任何款項）`（放在 body 的 `auth`，前端效期 30 分鐘、服務上限 1 小時） |
+| 申請通行證的本人證明 | `FairTicket 申請購票通行證 v2\n部署：{deploymentId}\n合約：{小寫合約地址}\n錢包：{小寫錢包地址}\n有效到：{until}\n（只用來證明是本人申請，不會花費任何款項）`（放在 body 的 `auth`，前端效期 30 分鐘、服務上限 1 小時） |
 | 活動資訊 | `FairTicket 活動資訊\n活動:{id}\n時間:{ts}\n內容:{keccak(JSON.stringify(meta))}` |
 | 驗票同步 | `FairTicket 驗票同步\n活動:{id}\n時間:{ts}` |
 | 提出申訴 | `FairTicket 申訴\n活動:{id}\n票號:{tokenId}\n時間:{ts}\n內容:{keccak(message)}` |
@@ -21,7 +21,7 @@
 | 紅隊演練 | `FairTicket 紅隊演練\n活動:{id}\n時間:{ts}` |
 | 風險儀表板（AI） | `FairTicket 風險儀表板\n部署:{deploymentId}\n操作:{operation}\n活動:{id}\n時間:{ts}`；部署代號取自 AI 服務 `/v1/health` 的 `deployment`，操作是 `view`／`recompute`／`review`／`post-check`／`post-list`／`post-samples` 之一（G-9） |
 
-已知限制：這些訊息沒有綁定鏈 ID 與合約地址，同一把主辦方錢包在兩個部署有相同活動編號時，簽章 5 分鐘內可跨部署重放。
+活動資訊、驗票與申訴等既有簽章仍有跨部署重用風險。同一把錢包在兩個部署有相同活動編號時，這些簽章可在允許的時間窗內重用。
 
 ## 2. 身分驗證服務（`pass-service`，預設 8787）
 
@@ -31,10 +31,9 @@
 
 | 方法與路徑 | 驗證 | 說明 |
 | --- | --- | --- |
-| `GET /v1/health` | — | 鏈 ID、最新區塊、鏈上時間、合約、身分模式、儲存種類；有平台錢包時多一個 `platformLow`（餘額是否低於保留額度） |
-| `GET /v1/config` | — | 前端執行時設定：網路、合約、部署區塊、合併 ABI、部署代號 `deploymentId`、模組地址 `modules: {sales, relay}`（部署紀錄沒有時為 `null`）、是否代付（平台錢包低於保留額度時為 `false`）、demo 帳號（只有 31337）、區塊瀏覽器、身分模式、體驗工具、水龍頭 |
-| `GET /v1/identity/:address` | — | `{hasMeId, kycVerified, kycLevel}`。不回傳無障礙資格（敏感個資）；沒有資格的人申請無障礙通行證時 `POST /v1/pass` 回 `NOT_ACCESSIBLE` |
-| `POST /v1/pass` | 本人證明 | body `{address, eventId, access?, auth:{until, sig}}` → `{nullifier, expiry, pass}`。先驗本人再計限流（每地址每分鐘 5 次） |
+| `GET /v1/health` | — | 成功時回 `ok: true`、`chainId`、`latestBlock`、`chainTime`、`contract`、`identityMode`、`store`。有平台錢包時另回 `platformLow`。檢查失敗回 HTTP 502、`ok: false` 與 `CHAIN_UNAVAILABLE`。 |
+| `GET /v1/config` | — | 前端設定包含 `network`、`chainId`、`contract`、`deployBlock`、`abi`、`deploymentId`、`modules: {sales, relay}`、`relay`、`demoAccounts`、`explorer`、`identityMode`、`demoTools`、`faucet`。缺少部署識別或個別模組地址時對應值為 `null`。僅本機鏈 31337 可能回傳 demo 帳號；平台錢包低於保留額度時 `relay` 為 `false`。 |
+| `POST /v1/pass` | 本人證明 | body `{address, eventId, access?, auth:{until, sig}}` → `{nullifier, expiry, pass}`。驗證本人簽章後才計限流（每地址每分鐘 5 次），接著確認活動存在，再查 ME ID／KYC。缺少 ME ID、KYC 未達標或無障礙資格不足時，分別回 `NO_ME_ID`、`KYC_INCOMPLETE`、`NOT_ACCESSIBLE`。 |
 | `POST /v1/rpc` | — | 轉發 JSON-RPC（單筆或 ≤ 50 筆批次）。只放行 `net_version`、`web3_clientVersion`、`eth_*`（排除節點代簽與 `eth_accounts`）。讀取重試 3 次，`eth_sendRawTransaction` 不重試。依來源 IP 限流：固定 60 秒視窗、批次裡每筆算 1 次、上限 `RPC_RATE_PER_MIN`（預設 600，`0` 不限），超過時整個請求回 `429 RATE_LIMITED`、一筆都不轉發。實測一個人開首頁＋活動頁＋我的票券共 154 筆（2026-11-12） |
 | `GET /v1/explorer/tx/:hash` | — | 轉址（302）到 ME 區塊瀏覽器的交易頁。瀏覽器只認外層（ME Hub）交易編號，不能用 `0x` 交易編號查；服務由交易收據找到區塊、對區塊裡每筆交易原始位元組做 SHA-256 得到外層編號（多筆時比對 `ethereum_tx` 事件的 `ethereumTxHash`），對不上時轉到區塊頁。結果快取。沒有瀏覽器（本機鏈）回 `404 NO_EXPLORER`，還沒上鏈回 `404 TX_NOT_FOUND`。注意：合約拒絕的交易在瀏覽器上外層仍是「Status: Success」，拒絕紀錄在 Log 的 `ethereumTxFailed`（2026-11-24 實測，`src/explorer.js`） |
 | `GET /v1/events`、`GET /v1/events/:id` | — | 鏈下活動資訊 |
@@ -48,11 +47,18 @@
 | `POST /v1/appeals/:eventId/:tokenId/reply` | 主辦方簽章 | body `{reply, wallet}`：回覆指定錢包的申訴（≤ 500 字），之後不可再改申訴。沒帶 `wallet` 時，這張票只有一筆申訴就回覆那一筆，超過一筆回 `BAD_REQUEST` |
 | `POST /v1/gate/:eventId/session` | 驗票人員簽章 | 備份待補送清單 `{deviceId, pending:[{tokenId, scannedAt}]}`（≤ 2000 筆） |
 | `POST /v1/demo/faucet` | —（僅體驗模式） | 餘額不到一半才發；每地址 10 分鐘 1 次、每 IP 每小時 10 次、全站每天 300 次。平台錢包低於保留額度時視同關閉（`METHOD_NOT_ALLOWED`），紅隊演練同樣 |
+| `POST /v1/demo/link` | 主帳號標頭簽章＋小號在 body 簽同一段文字（僅體驗模式） | `{ alt, altSig }`：黃牛攻擊實驗室把小號綁到主帳號的 ME ID（模擬在 ME Pass 綁子帳戶，只存在記憶體）；之後小號申請的通行證拿到相同匿名代號，合約依代號擋下超買。訊息 `linkMessage`（`app.js` 與 `web/src/lib/api.js` 相同）；每個主帳號 10 分鐘 10 次。`/v1/config` 的 `demoLink` 表示是否開放 |
 | `POST /v1/demo/sybils/:eventId` | 主辦方簽章（僅體驗模式） | `{ count, tactic }`：在登記中的抽選活動現場建立 3–15 個人頭登記（多票區抽選時都只填第一志願「票區 0」、付票區 0 的票價），`tactic` 同 `redteam.py` 的六種手法（預設 `baseline`）。資金路徑：`baseline` 平台→金主→人頭（剛好票價）；`slow_ring` 平台→金主→3 個中間錢包→人頭（金額不固定）；其他手法由平台錢包（視為交易所）直接入金、金額不固定；`sweep_ring` 登記後把餘額轉回同一個回收錢包。開獎後中籤者自動領票，`exchange_noise`／`sweep_ring` 隨即釋出、`offchain_mules` 以 0 元指定轉讓給新錢包。一場只演練一種手法：已有人頭時換手法回 `SYBIL_TACTIC_USED`（409），同手法可以再加人頭。人頭名單存在 `deployments/sybil-crews.<網路>.json`（不含私鑰：人頭與買家的私鑰由 `PASS_SIGNER_KEY` 依部署、活動、序號推導；部署代號不同就不沿用），服務重開後繼續處理；每個人頭依階段前進（領票→釋出／指定轉讓→接受），失敗的步驟下一輪重試，3 次後標為失敗 |
 | `GET /v1/demo/sybils/:eventId` | —（僅體驗模式） | 這場的演練進度 `{ drill: null | { tactic, state, count, won, lost, done, failed, funder, collector, txs } }`；`state`：`waiting`（等開獎）、`processing`（開獎後處理中）、`done`、`cancelled`；還沒處理完時另附 `eventStatus`（當下的鏈上狀態，4＝已開獎），開在別的分頁的風險頁靠它得知已經開獎。風險頁依此顯示進度，處理中或已開獎但還沒開始處理時停用「重新分析」，狀態改變時重新讀活動與票券 |
 | `POST /v1/dev/time-travel`、`/v1/dev/mine` | —（僅 31337） | 本機鏈快轉與出塊 |
 
 錯誤碼：`BAD_REQUEST 400`、`AUTH_INVALID 401`、`NO_ME_ID 403`、`KYC_INCOMPLETE 403`、`NOT_ACCESSIBLE 403`、`NOT_ORGANIZER 403`、`NOT_GATE 403`、`NOT_REVOKED 403`、`METHOD_NOT_ALLOWED 403`、`EVENT_NOT_FOUND 404`、`APPEAL_NOT_FOUND 404`、`APPEAL_CLOSED 409`、`RATE_LIMITED 429`、`RELAY_REJECTED 400`、`CHAIN_UNAVAILABLE 502`、`RELAY_DISABLED 503`。
+
+**資格驗證流程**：錢包簽署新版授權 → `POST /v1/pass` 驗證簽章 → 後端確認 ME ID／KYC → 通過後核發 Pass → 前端才繼續登記或交易。簽章綁定錢包地址、`deploymentId`、合約地址與有效期限。Web 從 `/v1/config` 取得部署識別及合約地址，並依錢包與部署設定分開快取未到期的授權。
+
+**版本切換**：公開 `GET /v1/identity/:address` 已移除，舊格式 Pass 授權不再支援。Web 與 Pass Service 須同步切換至相容版本。
+
+**Supabase 前置條件**：`events_meta`、`pass_requests`、`gate_sessions` 與 `appeals` 都須有 `deployment` 欄位。`events_meta` 的複合鍵是 `(deployment, event_id)`，`gate_sessions` 是 `(deployment, event_id, gate_wallet, device_id)`，`appeals` 是 `(deployment, event_id, token_id, wallet)`。服務固定依部署查寫，舊 schema 缺少必要欄位或鍵時會發生儲存錯誤。
 
 ### 2.2 身分來源（`identity.js`）
 
