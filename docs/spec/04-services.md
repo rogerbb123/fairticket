@@ -103,7 +103,7 @@
 | `POST /v1/risk/:eventId/recompute` | 重新分析（同步執行，含 LLM 約 10–20 秒）。同一場活動距離上次成功分析不到 `RECOMPUTE_COOLDOWN_SEC`（預設 30，`0` 關閉）時回 `429 RATE_LIMITED` |
 | `POST /v1/risk/:eventId/review` | 標記已人工審查 `{nullifier, reviewed}` |
 | `POST /v1/posts/:eventId` | 解析一則轉賣貼文（1–2000 字）並比對票券 |
-| `GET /v1/posts/:eventId`、`GET /v1/posts/:eventId/samples` | 歷史紀錄、自製範例貼文 |
+| `GET /v1/posts/:eventId`、`GET /v1/posts/:eventId/samples` | 歷史紀錄、自製範例貼文（前面是轉賣貼文，最後 `negatives` 則是不該抓的反例：收票、原價讓票、假票號） |
 
 ### 3.2 流程
 

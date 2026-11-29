@@ -23,11 +23,10 @@
 
 ### 還沒做的
 
-1. **等 Kevin 換簽章者**：真實合約 `0xE1928373e2592cb68309a1cBCa125E2ABb9381a1` 現在認的是 `0xe1BE…19b9`，要換成組長 `.env` 的 `0xb7E0d82098BAEdB0281b6f842AB0a4D2087fE6b2`。換好前，測試網上的登記都會被拒。
-2. **決定體驗模式的簽章者**：體驗合約 `0x2ed16710584638158149904BA4d720471De8b814` 現在認的是 `0x1fa1…0ec5`（Kevin 部署時產生），組長的 `.env` 只有真實模式一組。
-3. **在 Render 建立服務**，把網址填進 [deployments.md](deployments.md)，並交給負責網頁的組員。
-4. **收集「真的用 ME ID」的證據**（簡報要用）：隊員登記成功的交易連結、同一個 ME ID 換錢包被拒（`AlreadyJoined`）、沒有 ME ID 被擋的截圖。清單見 [身分驗證與AI筆記.md](身分驗證與AI筆記.md) 第 4 節。
-5. **KYC 門檻**：目前要二級（`ME_KYC_MIN_LEVEL=KYC_LEVEL_TWO`）。有隊員在 App 完成進階驗證，測試網卻還是一級，已在問官方。如果 Demo Day 前還卡住，把它改成 `KYC_LEVEL_ONE` 即可，不用改程式。
+1. ~~換簽章者~~：已完成（2026-11-27 兩份合約重新部署，簽章者都是組長的 `0xb7E0…E6b2`，地址見 [deployments.md](deployments.md)）。
+2. **在 Render 建立服務**，把網址填進 [deployments.md](deployments.md)，並交給負責網頁的組員。
+3. **收集「真的用 ME ID」的證據**（簡報要用）：隊員登記成功的交易連結、同一個 ME ID 換錢包被拒（`AlreadyJoined`）、沒有 ME ID 被擋的截圖。清單見 [身分驗證與AI筆記.md](身分驗證與AI筆記.md) 第 4 節。
+4. **KYC 門檻**：目前要二級（`ME_KYC_MIN_LEVEL=KYC_LEVEL_TWO`）。有隊員在 App 完成進階驗證，測試網卻還是一級，已在問官方。如果 Demo Day 前還卡住，把它改成 `KYC_LEVEL_ONE` 即可，不用改程式。
 
 ### 注意
 

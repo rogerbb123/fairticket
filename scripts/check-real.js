@@ -1,7 +1,9 @@
 // ID-4／T-08：真身分結果只讀驗證；不輸出 ME ID 或完整匿名代號。
 const fs = require('fs');
 const path = require('path');
-const { Contract, JsonRpcProvider, getAddress } = require('ethers');
+const { Contract, FetchRequest, JsonRpcProvider, getAddress } = require('ethers');
+// ME 測試網的 HTTPS 閘道會擋沒有 User-Agent 的請求（403），ethers 在 Node 預設不帶（2026-11-28 實測）
+const rpcReq = (url) => { const r = new FetchRequest(url); r.setHeader("user-agent", "FairTicket"); return r; };
 const { mergeAbi } = require('../contracts/lib/deploy');
 const { meHubIdentity } = require('../pass-service/src/identity');
 const { meToHex } = require('../pass-service/src/bech32');
@@ -38,7 +40,7 @@ async function checkReal({ eventId, addresses, same = [], deployment, provider, 
   assert([...wallets.values()].every(set => set.size <= 1), '匿名代號未跨錢包重複');
   const [info] = await ft.getEventInfo(eventId);
   assert([...purchases.values()].every(n => n <= Number(info.maxPerPerson)), '每個匿名代號累計購票未超過上限');
-  const service = identity || meHubIdentity({ restUrl: env.ME_HUB_REST_URL || 'http://118.175.0.249:1317', minLevel: env.ME_KYC_MIN_LEVEL || 'KYC_LEVEL_TWO', fetchImpl });
+  const service = identity || meHubIdentity({ restUrl: env.ME_HUB_REST_URL || 'https://beta-hub-1317.explorer-testnet.me', minLevel: env.ME_KYC_MIN_LEVEL || 'KYC_LEVEL_TWO', fetchImpl });
   for (const address of addresses) {
     const w = address.toLowerCase();
     try {
@@ -60,7 +62,7 @@ if (require.main === module) (async () => {
   if (!addresses.length) throw Error();
   const deployment = JSON.parse(fs.readFileSync(path.join(ROOT, 'deployments/metestnet.json')));
   const abi = mergeAbi(...['FairTicket', 'FairTicketSales', 'FairTicketRelay'].map(n => JSON.parse(fs.readFileSync(path.join(ROOT, `contracts/artifacts/contracts/${n}.sol/${n}.json`))).abi));
-  const provider = new JsonRpcProvider(process.env.ME_EVM_RPC_URL || 'http://118.175.0.249:8545');
+  const provider = new JsonRpcProvider(rpcReq(process.env.ME_EVM_RPC_URL || 'https://beta-hub-8545.explorer-testnet.me'));
   try { process.exitCode = await checkReal({ eventId, addresses: [...new Set(addresses)], same, deployment, provider, contract: new Contract(deployment.address, abi, provider), env: process.env }) ? 1 : 0; }
   finally { provider.destroy(); }
 })().catch(() => { console.error('✗ 真身分驗證設定或鏈上查詢階段失敗'); process.exitCode = 1; });

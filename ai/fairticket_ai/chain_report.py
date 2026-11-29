@@ -2,7 +2,7 @@
 
 不送任何交易、不需要私鑰。用法（工作目錄 ai/）：
 
-    FT_NETWORK=metestnetdemo ME_EVM_RPC_URL=http://118.175.0.249:8545 \
+    FT_NETWORK=metestnetdemo ME_EVM_RPC_URL=https://beta-hub-8545.explorer-testnet.me \
     KNOWN_EXCHANGE_WALLETS=<發幣／資金來源錢包> python -m fairticket_ai.chain_report [--json 輸出檔]
 
 輸出只有錢包前 8 碼、分數、群組與說明；不輸出匿名代號或 ME ID。

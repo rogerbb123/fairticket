@@ -1,0 +1,159 @@
+{
+  "updated": "2026-11-27",
+  "stages": [
+    {
+      "key": "seat",
+      "title": "搶位置",
+      "layer": "數量沒有用：一個真人每場只有一份額度（ME ID）",
+      "cards": [
+        {
+          "id": "R-01", "result": "blocked",
+          "goal": "同一個人開 5 個錢包，各登記一次，增加中籤機會",
+          "rule": "匿名代號由 ME ID 算出、和錢包無關，第二次登記直接被拒",
+          "proof": "合約測試 RedTeam.test.js、端對端測試"
+        },
+        {
+          "id": "A-4", "result": "blocked",
+          "goal": "跳過身分驗證，自己偽造一張購票驗證",
+          "rule": "合約只認公開在鏈上的簽章者，而且購票驗證綁定錢包、活動與這份合約",
+          "proof": "合約測試 RedTeam.test.js（含換到別份合約使用）"
+        },
+        {
+          "id": "R-11", "result": "blocked",
+          "goal": "分批搶購時換一個錢包，再多買幾張",
+          "rule": "限購算在匿名代號上，換錢包也是同一個人",
+          "proof": "合約測試 BatchSale.test.js、端對端測試"
+        }
+      ]
+    },
+    {
+      "key": "speed",
+      "title": "搶速度",
+      "layer": "速度沒有用：同一批之內公平隨機（分批搶購）",
+      "cards": [
+        {
+          "id": "C-2", "result": "blocked",
+          "goal": "用程式在開賣後 0.05 秒就下單，比真人快好幾秒",
+          "rule": "每 15 秒一批，早一批一定優先；同一批之內的順序由區塊鏈產生的亂數決定",
+          "proof": "2000 次模擬：腳本中選率 31.1%，同一批真人平均 32.3%",
+          "anchor": "rush"
+        },
+        {
+          "id": "C-3", "result": "blocked",
+          "goal": "售完後一直刷新，等別人退票時用程式搶先撿走",
+          "rule": "釋出的票只會依序配給候補名單的下一位，沒有「撿票」這回事",
+          "proof": "ME 測試網：售完後下單被拒",
+          "tx": "https://www.explorer-testnet.me/zh_TW/transactions/0BD2A9475F0916527323BC058DAEB8C0DE78F9475BA55183D64ABDF4C2C7991B?netType=hub"
+        }
+      ]
+    },
+    {
+      "key": "resale",
+      "title": "加價轉賣",
+      "layer": "轉賣賺不到錢：票只能原價轉讓",
+      "cards": [
+        {
+          "id": "R-06", "result": "blocked",
+          "goal": "用 1.5 倍原價把票轉讓給買家",
+          "rule": "合約檢查轉讓價格，不能高於這張票所屬票區的原價",
+          "proof": "ME 測試網：交易被拒",
+          "tx": "https://www.explorer-testnet.me/zh_TW/transactions/0EE86FBDECB066AD15709339D6ED4E02AA859B02C6D891FF155CF96067FB8778?netType=hub",
+          "live": "R-06"
+        },
+        {
+          "id": "R-05", "result": "blocked",
+          "goal": "繞過網站，用一般 NFT 的轉帳功能把票直接給買家",
+          "rule": "票券關閉了一般轉帳，只能走有價格上限的指定轉讓",
+          "proof": "ME 測試網：交易被拒",
+          "tx": "https://www.explorer-testnet.me/zh_TW/transactions/BFA4F56919B8907D40650B7D7DF171E3EB511DA6B78B079F66EF945BBFF826F5?netType=hub",
+          "live": "R-05"
+        },
+        {
+          "id": "R-13", "result": "blocked",
+          "goal": "找真人當人頭搶票，鏈下收錢，再 0 元轉讓給買家",
+          "rule": "主辦方可設定「不開放轉讓＋每人 1 張」，人頭搶到的票轉不出去",
+          "proof": "合約測試 RedTeam.test.js"
+        }
+      ]
+    },
+    {
+      "key": "entry",
+      "title": "入場",
+      "layer": "票到了買家手上也進不去：入場要持票人本人當場配合",
+      "cards": [
+        {
+          "id": "R-07", "result": "blocked",
+          "goal": "把入場碼截圖傳給買家，之後再用",
+          "rule": "入場碼每 30 秒換一次，只接受前後 30 秒內的碼",
+          "proof": "ME 測試網：3 分鐘前的入場碼被拒",
+          "tx": "https://www.explorer-testnet.me/zh_TW/transactions/FD24221E02E863B7A5FAB28CC5DE6CFFF7F56FA74F504C41F8CADDE64A3BBD3B?netType=hub"
+        },
+        {
+          "id": "E-3", "result": "blocked",
+          "goal": "前一天就把手機入場授權交給買家，當天人頭不用到場",
+          "rule": "手機入場授權最長 15 分鐘，人頭必須在入場當下配合",
+          "proof": "ME 測試網：授權 20 分鐘被拒",
+          "tx": "https://www.explorer-testnet.me/zh_TW/transactions/86A84E4BFDAB64684100DC73297923CC4F33B08305D4866412DEA6310F961322?netType=hub"
+        },
+        {
+          "id": "E-6", "result": "blocked",
+          "goal": "一個人買 4 張，找人頭各拿一張入場",
+          "rule": "主辦方可開啟「一人一張入場」：同一個人只能核銷一張",
+          "proof": "合約測試 BatchSale.test.js、FairTicket.test.js"
+        },
+        {
+          "id": "R-09", "result": "blocked",
+          "goal": "同一張票在兩個入口各掃一次，讓兩個人進場",
+          "rule": "核銷記在鏈上，第二次一定失敗；斷網時依票號分配入口",
+          "proof": "ME 測試網：第二次核銷被拒",
+          "tx": "https://www.explorer-testnet.me/zh_TW/transactions/C614B7DD675178F91CE4052F50E27DF688481F5CD2CD7D123EFC7364F49CBD3E?netType=hub"
+        },
+        {
+          "id": "E-1", "result": "blocked",
+          "goal": "冒充驗票人員，自己核銷別人的票",
+          "rule": "只有主辦方授權的驗票錢包能核銷",
+          "proof": "ME 測試網：交易被拒",
+          "tx": "https://www.explorer-testnet.me/zh_TW/transactions/564957E2436B33BE59A0D42F5907BE9382E2882D8EAFB3A68CE640BA75FA68AB?netType=hub",
+          "live": "E-1"
+        }
+      ]
+    },
+    {
+      "key": "ring",
+      "title": "人頭集團與作弊",
+      "layer": "抓不到的照實說：AI 找出資金關係、只標記不處分，由主辦方決定",
+      "cards": [
+        {
+          "id": "F-1", "result": "flagged",
+          "goal": "一個金主出錢給一群人頭錢包，每個剛好轉一張票價、開放就登記",
+          "rule": "AI 畫出資金關係圖，整群標為高風險給主辦方看；取消票券要主辦方選原因確認",
+          "proof": "ME 測試網紅隊演練：人頭 5/5 高風險、正常粉絲 0 人誤判"
+        },
+        {
+          "id": "F-3", "result": "flagged",
+          "goal": "金主經過好幾層中間錢包注資，慢慢養錢包",
+          "rule": "AI 追多層資金來源，這種群組至少標為中風險",
+          "proof": "離線評估：修正後 100% 標出（AI 評估報告）"
+        },
+        {
+          "id": "R-10", "result": "blocked",
+          "goal": "主辦方看到登記名單後，偷換開獎用的種子",
+          "rule": "種子在登記前就公開指紋，開獎時對不上就失敗；任何人都能在公開驗證頁重算結果",
+          "proof": "合約測試 RedTeam.test.js、公開驗證頁"
+        },
+        {
+          "id": "F-4", "result": "limit",
+          "goal": "人頭各自從交易所入金，金額和時間都打散",
+          "rule": "鏈上看不出關聯，AI 抓不到。只能靠一個 ME ID 一份額度，讓每個人頭都要一個願意實名認證的真人",
+          "proof": "ME 測試網紅隊演練：0/5（照實列出）"
+        },
+        {
+          "id": "E-12", "result": "limit",
+          "goal": "人頭在買家入場當下，遠端按下授權",
+          "rule": "鏈上和本人入場一模一樣，擋不住。要做到只能比對長相，本專案選擇不做；靠「每次都要人頭即時配合」讓它難以規模化",
+          "proof": "已知限制（簡報主動說明）"
+        }
+      ]
+    }
+  ]
+}

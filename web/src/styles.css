@@ -460,9 +460,13 @@ textarea { min-height: 90px; resize: vertical; }
   min-height: 236px; color: var(--ink-on-light); border-radius: var(--r-tk);
   backface-visibility: hidden; -webkit-backface-visibility: hidden;
 }
-.tk-front { cursor: default; }
+/* 兩面各往自己朝外的方向推 1px：滑鼠傾斜時票面不會和外層容器落在同一平面，點擊才不會被容器搶走（背面的「出示入場碼」點了只會翻面） */
+.tk-front { cursor: default; transform: translateZ(1px); }
 .tk-flip:has(.tk-back) .tk { cursor: pointer; }
 .tk-flip .tk:focus-visible { outline: 2px solid var(--st-3); outline-offset: 4px; }
+/* 正反兩面疊在同一個平面：翻完之後看不到的那一面要退出點擊判定，否則背面左半部會被藏起來的正面擋住，
+   「出示入場碼」點了只會翻面（2026-11-28 瀏覽器實測）。翻面動畫進行中兩面都保留 */
+.tk-flip.is-flipped:not(.is-turning) > .tk-front, .tk-flip:not(.is-flipped):not(.is-turning) > .tk-back { visibility: hidden; }
 .tk-back a, .tk-back button { cursor: pointer; }
 .tk-main {
   position: relative; overflow: hidden; isolation: isolate; padding: 22px 24px 20px; display: grid; align-content: start; gap: 4px;
@@ -502,7 +506,7 @@ textarea { min-height: 90px; resize: vertical; }
   background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), var(--white-70) 0%, transparent 52%); mix-blend-mode: soft-light; }
 .tilt[data-tilting] .tk-glare { opacity: 1; }
 .tk-back {
-  transform: rotateY(180deg); display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 20px; padding: 22px;
+  transform: rotateY(180deg) translateZ(1px); display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 20px; padding: 22px;
   background: var(--g-ticket-stub); -webkit-mask: none; mask: none;
 }
 .tk-back-qr { padding: 6px; background: var(--qr-paper); line-height: 0; }
@@ -1417,6 +1421,51 @@ a.section-count:hover { color: var(--brand); text-decoration: none; }
 .lightbox-bar .num { min-width: 56px; text-align: center; font-family: var(--font-num); font-stretch: 62%; font-weight: 800; font-size: 1.1rem; }
 @media (prefers-reduced-motion: reduce) { .gallery-item img { transition: none; } .gallery-item:hover img { transform: none; } }
 
+/* ── 紅隊攻防牆（/redteam） ── */
+.rt-stats { margin: 18px 0 8px; }
+.rt-stats dd { margin: 0; }
+.rt-stage { margin-top: 28px; }
+.rt-stage h2 { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+.rt-step { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--brand); color: var(--brand-ink); font-size: 0.9rem; }
+.rt-layer { margin: 0 0 12px; color: var(--muted); }
+.rt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.rt-card { margin: 0; display: flex; flex-direction: column; gap: 8px; border-left: 4px solid var(--ok); }
+.rt-card.flagged { border-left-color: var(--warn); }
+.rt-card.limit { border-left-color: var(--bad); }
+.rt-card p { margin: 0; }
+.rt-id { font-weight: 700; }
+.rt-k { display: block; font-size: 0.8rem; color: var(--muted); }
+.rt-goal { font-weight: 600; }
+.rt-proof { margin-top: auto !important; padding-top: 6px; border-top: 1px dashed var(--line); }
+
+/* ── 搶票起跑線動畫（RushRace） ── */
+.rush { margin-top: 16px; }
+.rush-scroll { overflow-x: auto; }
+.rush-svg { width: 100%; min-width: 560px; height: auto; display: block; margin: 10px 0 4px; overflow: visible; }
+.rush-batch { fill: var(--surface-2); transition: fill .4s; }
+.rush-batch.alt { fill: var(--surface); }
+.rush-batch.done { fill: var(--brand-soft); fill-opacity: .25; }
+.rush-label { font-size: 11px; fill: var(--muted); }
+.rush-lane { font-size: 12px; fill: var(--text); dominant-baseline: middle; }
+.rush-open { stroke: var(--brand); stroke-width: 2; }
+.rush-cursor { stroke: var(--brand); stroke-dasharray: 4 3; }
+.rush-dot { stroke-width: 2; transition: fill .3s, stroke .3s; }
+.rush-dot.wait { fill: var(--muted); stroke: var(--muted); }
+.rush-dot.filled { fill: var(--ok); stroke: var(--ok); }
+.rush-dot.refunded { fill: transparent; stroke: var(--line-strong); }
+.rush-dot.failed { fill: var(--bad); stroke: var(--bad); }
+.rush-legend { flex-wrap: wrap; gap: 8px; }
+.rush-key { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin: 0 4px 0 10px; vertical-align: middle; border: 2px solid; }
+.rush-key.filled { background: var(--ok); border-color: var(--ok); }
+.rush-key.refunded { border-color: var(--line-strong); }
+.rush-key.wait { background: var(--muted); border-color: var(--muted); }
+.rush-sub { margin: 16px 0 8px; font-size: 0.95rem; }
+/* 兩列共用同一組欄寬，長條才能互相比較 */
+.rush-bars { display: grid; grid-template-columns: max-content minmax(80px, 1fr) 56px; align-items: center; gap: 8px 10px; font-size: 0.9rem; }
+.rush-bar { display: contents; }
+.rush-track { height: 12px; background: var(--surface-2); border: 1px solid var(--line); }
+.rush-fill { height: 100%; background: var(--ok); }
+.rush-fill.bot { background: var(--brand); }
 /* ── 流程圖（FlowSteps）：電腦版橫排、手機直排，步驟之間用線連起來 ───────────────── */
 .flow { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; }
 .flow-step { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 0 8px; }

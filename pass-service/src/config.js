@@ -35,7 +35,7 @@ function loadConfig() {
     deployBlock: Number(process.env.DEPLOY_BLOCK || deployment?.deployBlock || 0),
     passSignerKey: process.env.PASS_SIGNER_KEY,
     secretSalt: process.env.SECRET_SALT,
-    meHubRestUrl: process.env.ME_HUB_REST_URL || "http://118.175.0.249:1317",
+    meHubRestUrl: process.env.ME_HUB_REST_URL || "https://beta-hub-1317.explorer-testnet.me",
     kycMinLevel: process.env.ME_KYC_MIN_LEVEL || "KYC_LEVEL_TWO",
     identityMode,
     // 區塊瀏覽器（交易連結用）；本機鏈沒有

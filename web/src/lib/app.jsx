@@ -166,7 +166,7 @@ export function AppProvider({ children }) {
         const writable = contract.connect(signer);
         const tx = await fn(writable);
         const rc = await tx.wait();
-        notify("success", success, 6000, txLink(tx.hash));
+        notify("success", typeof success === "function" ? success(rc) : success, 6000, txLink(tx.hash));
         refresh();
         return rc;
       } catch (e) {

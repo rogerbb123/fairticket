@@ -357,10 +357,17 @@ function LotteryFlow({ ev, meta, mine, drawn, transferred }) {
 
 // ═════════════ 分批搶購 ═════════════
 
+// 通行證有效 10 分鐘（pass-service PASS_TTL_SEC）；開賣前 9 分鐘內先拿，開賣後至少還有 1 分鐘可用
+const PREFETCH_SECS = 540;
+
 function BatchSale({ ev, meta, data }) {
-  const { address, signer, send, notify, refresh, chainNow, cfg } = useApp();
+  const { address, signer, contract, send, notify, refresh, chainNow, cfg } = useApp();
   const now = useNow();
   const idn = useIdentityError(address);
+  // 開賣前先拿好的通行證（W2a）：腳本會在開賣前備好，真人也要，否則開賣瞬間大家一起擠身分驗證服務
+  const [ready, setReady] = useState(null); // { p, access, address }
+  const [preparing, setPreparing] = useState(false);
+  useEffect(() => setReady(null), [address]);
   const [zone, setZone] = useState(null);
   const [qty, setQty] = useState(1);
   const [busy, setBusy] = useState(false);
@@ -401,17 +408,36 @@ function BatchSale({ ev, meta, data }) {
     idn.clear();
     setBusy(true);
     try {
-      const p = await requestPass(signer, ev.id, { config: cfg, access: z.accessible });
-      const batch = Math.floor((chainNow() - ev.regStart) / ev.batchSecs);
+      const usable = ready && ready.address === address && ready.access === z.accessible && ready.p.expiry - chainNow() > 30;
+      const p = usable ? ready.p : await requestPass(signer, ev.id, { config: cfg, access: z.accessible });
       await send((c) => c.order(ev.id, z.index, qty, p.nullifier, p.expiry, p.pass, { value: z.price * BigInt(qty) }), {
         pending: "送出訂單中…",
-        success: `已排入第 ${batch + 1} 批，電腦配位中…`,
+        // 實際批次看交易被包進的區塊時間，從合約的 Ordered 事件讀，不用按下時的時間推算
+        success: (rc) => {
+          const log = rc.logs.map((l) => { try { return contract.interface.parseLog(l); } catch { return null; } }).find((l) => l?.name === "Ordered");
+          return log ? `已排入第 ${Number(log.args.batch) + 1} 批，電腦配位中…` : "已送出訂單，電腦配位中…";
+        },
       });
     } catch (e) {
       if (e.code === "NO_ME_ID" || e.code === "KYC_INCOMPLETE") idn.markMissing(e.code);
       else notify("error", explainError(e));
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function prepare() {
+    if (!signer) return notify("error", "請先在右上角選擇帳號");
+    idn.clear();
+    setPreparing(true);
+    try {
+      const access = !!z?.accessible;
+      setReady({ p: await requestPass(signer, ev.id, { config: cfg, access }), access, address });
+    } catch (e) {
+      if (e.code === "NO_ME_ID" || e.code === "KYC_INCOMPLETE") idn.markMissing(e.code);
+      else notify("error", explainError(e));
+    } finally {
+      setPreparing(false);
     }
   }
 
@@ -455,7 +481,7 @@ function BatchSale({ ev, meta, data }) {
           <>
             <div className="sale-banner__k">販售中{currentBatch < 100 && ` · 現在是第 ${currentBatch + 1} 批`}</div>
             <div className="sale-banner__clock small-clock">{ev.supply - ev.sold} 張可購買</div>
-            <div className="small">{fmtTime(ev.regEnd)} 停售</div>
+            <div className="small">{currentBatch < 100 && `本批還剩 ${ev.batchSecs - ((now - ev.regStart) % ev.batchSecs)} 秒 · `}{fmtTime(ev.regEnd)} 停售</div>
           </>
         ) : sale.key === "soldout" ? (
           <>
@@ -468,6 +494,20 @@ function BatchSale({ ev, meta, data }) {
         )}
       </div>
 
+      {sale.key === "upcoming" && !idn.error && (
+        <div className="notice" style={{ marginBottom: 14 }}>
+          {ready && ready.address === address ? (
+            <>✓ 購票驗證完成，開賣後只需要確認付款。</>
+          ) : ev.regStart - now <= PREFETCH_SECS ? (
+            <div className="row between">
+              <span>先完成購票驗證，開賣時就能直接下單。</span>
+              <button className="btn small ghost" disabled={preparing} onClick={prepare}>{preparing ? "驗證中…" : "完成購票驗證"}</button>
+            </div>
+          ) : (
+            <>開賣前 {Math.round(PREFETCH_SECS / 60)} 分鐘開放購票驗證。</>
+          )}
+        </div>
+      )}
       {idn.error && <IdentityCard code={idn.error} onRetry={idn.clear} retryLabel="返回購票" />}
 
       {/* 選擇區域：價位卡＋區塊格子；售完的區可以選來加入候補 */}

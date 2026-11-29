@@ -1,0 +1,248 @@
+{
+  "source": "local-sim",
+  "network": "localhost",
+  "chainId": 31337,
+  "contract": "0x9E545E3C0baAB3E08CdfD552C960A1050f373042",
+  "eventId": 1,
+  "generatedAt": "2026-11-27T09:15:21.894Z",
+  "saleStart": 1795770958,
+  "batchSecs": 15,
+  "supply": 6,
+  "priceMec": "0.001",
+  "participants": [
+    {
+      "id": "bot-0",
+      "kind": "bot",
+      "wallet": "0xC3dA7FcCaBe495d92C85200DC17820C47DD401Ed",
+      "pressAt": 0.05099987983703613,
+      "txHash": "0xbbc471af46134869229dc9964d69f371d868385d18aaa623669b5573d196144e",
+      "block": 152,
+      "blockAt": 1,
+      "batch": 1,
+      "status": "filled",
+      "firstTokenId": 2,
+      "error": null
+    },
+    {
+      "id": "sim-0",
+      "kind": "sim",
+      "wallet": "0x683c9A84d26B302ebf3431c4D6fa8EA4546124f2",
+      "pressAt": 2.48799991607666,
+      "txHash": "0xdcbe19afd90e0564c182dc16ccac5208805e3aa1d701326deba52fc2467c8fd2",
+      "block": 154,
+      "blockAt": 3,
+      "batch": 1,
+      "status": "refunded",
+      "firstTokenId": null,
+      "error": null
+    },
+    {
+      "id": "sim-1",
+      "kind": "sim",
+      "wallet": "0x109cc14179F1B9Df1F02a4116546fCCa9494D24A",
+      "pressAt": 2.572999954223633,
+      "txHash": "0x83884da4d1edfca43dc5fd34c1440fce895b1d636342706d0a774df6ce4fe1cb",
+      "block": 154,
+      "blockAt": 3,
+      "batch": 1,
+      "status": "filled",
+      "firstTokenId": 4,
+      "error": null
+    },
+    {
+      "id": "sim-2",
+      "kind": "sim",
+      "wallet": "0x4DEFEE5fdE1424F3C1801A306E35C727D889D7bF",
+      "pressAt": 6.516999959945679,
+      "txHash": "0x8b3265e5862eb1eb6f597dd1db2e74f7d12b717b240ff66d4a08a4207a337565",
+      "block": 158,
+      "blockAt": 7,
+      "batch": 1,
+      "status": "filled",
+      "firstTokenId": 1,
+      "error": null
+    },
+    {
+      "id": "sim-3",
+      "kind": "sim",
+      "wallet": "0x38eCe861644fdB8F91C1F1BC0C098cfaf87AB7dA",
+      "pressAt": 7.2820000648498535,
+      "txHash": "0x0e81baac2a3b43b7aaded934fc998d68f96cab47d1f6ce642c67d02303cd2d3d",
+      "block": 159,
+      "blockAt": 8,
+      "batch": 1,
+      "status": "refunded",
+      "firstTokenId": null,
+      "error": null
+    },
+    {
+      "id": "sim-4",
+      "kind": "sim",
+      "wallet": "0x85431e55e0A8585BE816E1573259EC5d4B73C554",
+      "pressAt": 1.6440000534057617,
+      "txHash": "0xbbf1e9e362e5faa55ed546357a4508196e297bb01b5cc379fa35d5fbc5cb7bdc",
+      "block": 153,
+      "blockAt": 2,
+      "batch": 1,
+      "status": "refunded",
+      "firstTokenId": null,
+      "error": null
+    },
+    {
+      "id": "sim-5",
+      "kind": "sim",
+      "wallet": "0x5cF2c9e1AaF23Ad5826CDAA22003AcA05179F5F2",
+      "pressAt": 4.553999900817871,
+      "txHash": "0xa25f0b7a87cb112fc41343d4d212b64e5a1d338fd21132a5859562bffa019652",
+      "block": 156,
+      "blockAt": 5,
+      "batch": 1,
+      "status": "filled",
+      "firstTokenId": 5,
+      "error": null
+    },
+    {
+      "id": "sim-6",
+      "kind": "sim",
+      "wallet": "0x913711db5932fB8af2CaB14edD71b7713E9Ea694",
+      "pressAt": 0.9789998531341553,
+      "txHash": "0x89d42e22b72157f11f60ac3b2d3b8a6f5cc75651c089625509aa815a6d0f96ea",
+      "block": 153,
+      "blockAt": 2,
+      "batch": 1,
+      "status": "filled",
+      "firstTokenId": 3,
+      "error": null
+    },
+    {
+      "id": "sim-7",
+      "kind": "sim",
+      "wallet": "0x215fC6d992bc102CD45867e6beeA06329404E69B",
+      "pressAt": 6.828000068664551,
+      "txHash": "0x033628f938bef2ee3c723f0d401947f94aa0fabcbd5768e35881d5f24df65d8b",
+      "block": 158,
+      "blockAt": 7,
+      "batch": 1,
+      "status": "filled",
+      "firstTokenId": 6,
+      "error": null
+    },
+    {
+      "id": "sim-8",
+      "kind": "sim",
+      "wallet": "0xE6b5E84DDdB4Db3f8feaC2A9CE1BB4B66f7b0bad",
+      "pressAt": 1.3289999961853027,
+      "txHash": "0x28eae55619d822da8a220583617818bffab02b383fc39d4b9ff78d7c380a30de",
+      "block": 153,
+      "blockAt": 2,
+      "batch": 1,
+      "status": "refunded",
+      "firstTokenId": null,
+      "error": null
+    },
+    {
+      "id": "sim-9",
+      "kind": "sim",
+      "wallet": "0x3A7162039acd35A756662FdAa3b98614Bb111597",
+      "pressAt": 0.9849998950958252,
+      "txHash": "0x9c115d2f8537e4b8758caf652b1b3e66edfda332e0817bc1481836dbfd59ff9f",
+      "block": 153,
+      "blockAt": 2,
+      "batch": 1,
+      "status": "refunded",
+      "firstTokenId": null,
+      "error": null
+    },
+    {
+      "id": "sim-10",
+      "kind": "sim",
+      "wallet": "0x1c222C00D567886ff3028415c5061D2A6C94F5B6",
+      "pressAt": 7.694999933242798,
+      "txHash": "0x8f4a41ada277cdd384d68977413ecb393a791299a53055ec21669348ec4034fe",
+      "block": 159,
+      "blockAt": 8,
+      "batch": 1,
+      "status": "refunded",
+      "firstTokenId": null,
+      "error": null
+    },
+    {
+      "id": "sim-11",
+      "kind": "sim",
+      "wallet": "0xB3eC0D20C97023cD4d0913E87ebac17D1621D719",
+      "pressAt": 6.708999872207642,
+      "txHash": "0x712849930df83b71a1f389138f659b59a8fdb85e3cbb05fae0902eca79cfb876",
+      "block": 158,
+      "blockAt": 7,
+      "batch": 1,
+      "status": "refunded",
+      "firstTokenId": null,
+      "error": null
+    },
+    {
+      "id": "late-0",
+      "kind": "late",
+      "wallet": "0xd9EEFE469e4F395586eb391E1eA3027Efa6b5721",
+      "pressAt": 17.66700005531311,
+      "txHash": "0xd53ec2c3e85fbab488f8583cfd96efb87a444babfe18b4792d34d7da0a43c509",
+      "block": 169,
+      "blockAt": 18,
+      "batch": 2,
+      "status": "refunded",
+      "firstTokenId": null,
+      "error": null
+    },
+    {
+      "id": "late-1",
+      "kind": "late",
+      "wallet": "0x53c5C1E030FfADa7822399f61Ed67e2B18fBF94F",
+      "pressAt": 23.234999895095825,
+      "txHash": "0x210f466053accbf11e274284423e8568a54d03d1f050dd67decef0cc9735d5f4",
+      "block": 175,
+      "blockAt": 24,
+      "batch": 2,
+      "status": "refunded",
+      "firstTokenId": null,
+      "error": null
+    },
+    {
+      "id": "late-2",
+      "kind": "late",
+      "wallet": "0x166952943De8e498044Cbb4DD18C2bA42b210fea",
+      "pressAt": 20.366999864578247,
+      "txHash": "0xf41a92e5d549634e82bce1823f79d2576edbf0a79cfff0bf28fb80f54612d814",
+      "block": 172,
+      "blockAt": 21,
+      "batch": 2,
+      "status": "refunded",
+      "firstTokenId": null,
+      "error": null
+    }
+  ],
+  "batches": [
+    {
+      "batch": 1,
+      "orders": 13,
+      "filled": 6
+    },
+    {
+      "batch": 2,
+      "orders": 3,
+      "filled": 0
+    }
+  ],
+  "simulation": {
+    "runs": 2000,
+    "batch": 1,
+    "winRate": {
+      "bot": 0.4525,
+      "sim": 0.46229166666666666,
+      "late": 0,
+      "real": 0
+    }
+  },
+  "sampleTicket": {
+    "tokenId": 4,
+    "holder": "0x109cc14179F1B9Df1F02a4116546fCCa9494D24A"
+  }
+}

@@ -15,7 +15,8 @@
     "check-testnet": "node scripts/check-testnet.js",
     "check-real": "node scripts/check-real.js",
     "attack:testnet": "npm --prefix contracts run attack:testnet",
-    "attack:live-local": "npm --prefix contracts run attack:live-local"
+    "attack:live-local": "npm --prefix contracts run attack:live-local",
+    "rush:testnet": "npm --prefix contracts run rush:testnet"
   },
   "dependencies": {
     "ethers": "^6.17.0"

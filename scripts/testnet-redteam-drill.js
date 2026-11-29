@@ -13,14 +13,16 @@ const req = (m) => require(require.resolve(m, { paths: [path.join(ROOT, "pass-se
 const dotenv = req("dotenv");
 dotenv.config({ path: path.join(ROOT, ".env.metestnetdemo"), quiet: true });
 dotenv.config({ path: path.join(ROOT, ".env"), quiet: true });
-const { Contract, JsonRpcProvider, Wallet, NonceManager, parseEther, formatEther, hexlify, randomBytes, keccak256 } = req("ethers");
+const { Contract, FetchRequest, JsonRpcProvider, Wallet, NonceManager, parseEther, formatEther, hexlify, randomBytes, keccak256 } = req("ethers");
+// ME 測試網的 HTTPS 閘道會擋沒有 User-Agent 的請求（403），ethers 在 Node 預設不帶（2026-11-28 實測）
+const rpcReq = (url) => { const r = new FetchRequest(url); r.setHeader("user-agent", "FairTicket"); return r; };
 const { passAuthMessage } = require("../pass-service/src/signing");
 const { findCosmosTx, explorerTxUrl } = require("../pass-service/src/explorer");
 
 const PASS = process.env.PASS_URL || "http://localhost:8787";
 const AI = process.env.AI_URL || "http://localhost:8100";
-const RPC = process.env.ME_EVM_RPC_URL || "http://118.175.0.249:8545";
-const REST = process.env.ME_HUB_REST_URL || "http://118.175.0.249:1317";
+const RPC = process.env.ME_EVM_RPC_URL || "https://beta-hub-8545.explorer-testnet.me";
+const REST = process.env.ME_HUB_REST_URL || "https://beta-hub-1317.explorer-testnet.me";
 const EXPLORER = "https://www.explorer-testnet.me";
 const STATE = process.env.FLOW_STATE || path.join(os.tmpdir(), "ft-testnet-drill.json");
 const PRICE = parseEther("0.001");
@@ -43,7 +45,7 @@ async function main() {
   assert(cfg.chainId === 400 && cfg.network === "metestnetdemo" && cfg.demoTools, `需要體驗模式的身分驗證服務（${cfg.network}，demoTools ${cfg.demoTools}）`);
   const aiHealth = (await http(AI, "/v1/health")).body;
   assert(aiHealth.deployment === cfg.deploymentId, `AI 服務的部署（${aiHealth.deployment}）和身分驗證服務（${cfg.deploymentId}）不同`);
-  const provider = new JsonRpcProvider(RPC, 400, { staticNetwork: true, cacheTimeout: -1 });
+  const provider = new JsonRpcProvider(rpcReq(RPC), 400, { staticNetwork: true, cacheTimeout: -1 });
   const ft = new Contract(cfg.contract, cfg.abi, provider);
   const source = new NonceManager(new Wallet(process.env.DEPLOYER_KEY, provider));
   const send = async (c, fn, args, ov = {}) => c[fn](...args, { ...ov, gasLimit: ((await c[fn].estimateGas(...args, ov)) * 3n) / 2n });

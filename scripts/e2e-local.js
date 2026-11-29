@@ -373,13 +373,19 @@ async function main() {
 
   await check("AI-6：轉賣貼文比對鏈上票券與持有人風險分數", async () => {
     const samples = await http(AI, "/v1/posts/1/samples", { headers: await aiHeaders(organizer, "post-samples") });
-    assert(samples.status === 200 && samples.body.samples.length === 10, "沒有範例貼文");
-    const text = samples.body.samples[0];
-    const r = await http(AI, "/v1/posts/1", { method: "POST", headers: await aiHeaders(organizer, "post-check"), body: JSON.stringify({ text }) });
+    // 前 10 則是轉賣貼文，最後幾則是不該抓的反例（收票、原價讓票、假票號）
+    const { samples: list, negatives } = samples.body;
+    assert(samples.status === 200 && list.length >= 10 && negatives >= 1, "沒有範例貼文");
+    const text = list[0];
+    const check = async (body) => http(AI, "/v1/posts/1", { method: "POST", headers: await aiHeaders(organizer, "post-check"), body: JSON.stringify({ text: body }) });
+    const r = await check(text);
     assert(r.status === 200, JSON.stringify(r.body));
+    assert(r.body.parsed.is_resale, "轉賣貼文沒有被判成轉賣");
     const t = r.body.match.tickets.find((x) => x.tokenId === r.body.match.tokenId);
     assert(t && t.sameEvent, "沒有比對到票券");
-    return `「${text.slice(0, 24)}…」→ 票號 #${t.tokenId}，${r.body.method === "llm" ? "AI" : "規則"}解析，持有人風險 ${t.risk ? t.risk.score : "無"}`;
+    const buy = await check(list[list.length - negatives]); // 第一則反例：收票
+    assert(buy.status === 200 && !buy.body.parsed.is_resale, "收票貼文被誤判成轉賣");
+    return `「${text.slice(0, 24)}…」→ 票號 #${t.tokenId}，${r.body.method === "llm" ? "AI" : "規則"}解析，持有人風險 ${t.risk ? t.risk.score : "無"}；收票貼文判斷為不是轉賣`;
   });
 
   const failed = results.filter((r) => !r.ok).length;

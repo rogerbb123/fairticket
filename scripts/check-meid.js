@@ -12,7 +12,7 @@ const { meHubIdentity } = require("../pass-service/src/identity");
     console.error("用法：npm run check-meid -- <0x… 或 me1… 錢包地址>（請填 ME Pass 裡的 ETH 子帳戶地址）");
     process.exit(2);
   }
-  const restUrl = process.env.ME_HUB_REST_URL || "http://118.175.0.249:1317";
+  const restUrl = process.env.ME_HUB_REST_URL || "https://beta-hub-1317.explorer-testnet.me";
   const minLevel = process.env.ME_KYC_MIN_LEVEL || "KYC_LEVEL_TWO";
   const me = addr.startsWith("me1") ? addr : hexToMe(addr);
   console.log(`ME Hub：${restUrl}`);

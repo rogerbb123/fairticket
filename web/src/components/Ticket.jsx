@@ -51,13 +51,14 @@ export default function Ticket({
     e.preventDefault();
     turn();
   };
-  const faceProps = (label) => (flip ? { onClick: toggle, onKeyDown: onKey, tabIndex: 0, "aria-label": label } : {});
+  // 點擊掛在外層：翻到背面後，3D 旋轉的票面有一塊點擊會落在外層而不是背面（2026-11-28 瀏覽器實測背面左側點了翻不回來）
+  const faceProps = (label) => (flip ? { onKeyDown: onKey, tabIndex: 0, "aria-label": label } : {});
   const no = tokenId != null ? `No.${String(tokenId).padStart(6, "0")}` : "No.——";
 
   return (
     <div className={`tk-wrap${compact ? " is-compact" : ""}`}>
       <div className={`tk-tilt${tilt ? " tilt" : ""}`} {...tiltProps}>
-        <div className={`tk-flip${flipped ? " is-flipped" : ""}${turning ? " is-turning" : ""}`}>
+        <div className={`tk-flip${flipped ? " is-flipped" : ""}${turning ? " is-turning" : ""}`} onClick={flip ? toggle : undefined}>
           <article className="tk tk-front" style={color ? { "--zone": color } : undefined}
             {...faceProps(`${title || "票券"}，點一下翻到背面`)} aria-hidden={flipped || undefined} inert={flipped ? "" : undefined}>
             <div className={`tk-main${poster ? " has-art" : ""}`}>

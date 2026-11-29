@@ -14,7 +14,8 @@
     "attack": "hardhat run scripts/scalper-attack.js --network localhost",
     "attack:testnet": "hardhat run scripts/attack-live.js --network metestnetdemo",
     "attack:live-local": "hardhat run scripts/attack-live.js --network localhost",
-    "seed:testnet-demo": "hardhat run scripts/seed-testnet-demo.js --network metestnetdemo"
+    "seed:testnet-demo": "hardhat run scripts/seed-testnet-demo.js --network metestnetdemo",
+    "rush:testnet": "hardhat run scripts/rush-testnet.js --network metestnetdemo"
   },
   "keywords": [],
   "author": "",

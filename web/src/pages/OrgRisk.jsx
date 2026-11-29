@@ -125,7 +125,20 @@ function Content() {
     if (!code) return notify("error", "請先選擇取消原因");
     if (!window.confirm(`確定取消票券 #${t.tokenId}？持有人會自動取得全額退款，座位會配給下一位候補。此動作會留下鏈上紀錄。`)) return;
     const rc = await send((c) => c.revokeTicket(t.tokenId, code), { pending: "取消票券中…", success: "已取消，持有人已全額退款" });
-    if (rc) await markReviewed(signer, id, a.nullifier, true).catch(() => {});
+    if (rc) await markReviewed(signer, id, a.nullifier, true).then(() => load(getRisk)).catch(() => {});
+  }
+
+  // 從轉賣貼文比對結果直接取消（AI-6 → AD-1）：以現在鏈上的票為準，而且持有人要和比對當時是同一人。
+  // 取消後票會自動配給候補的下一位，同一個票號換成無辜的新持有人，不能再拿舊貼文取消（2026-11-28 瀏覽器實測）
+  const liveTicket = (tokenId, holderPrefix) => tickets.find((t) => t.tokenId === tokenId && !t.used
+    && (!holderPrefix || t.holder.toLowerCase().startsWith(holderPrefix.toLowerCase())));
+  async function revokeFromPost(tokenId, code, holderPrefix) {
+    const t = liveTicket(tokenId, holderPrefix);
+    if (!t) return notify("error", `票券 #${tokenId} 已入場、已在候補池、已被取消或已經換人持有，不能再取消`);
+    if (!code) return notify("error", "請先選擇取消原因");
+    if (!window.confirm(`確定取消票券 #${tokenId}？持有人會自動取得全額退款，座位會配給下一位候補。此動作會留下鏈上紀錄。`)) return;
+    const rc = await send((c) => c.revokeTicket(tokenId, code), { pending: "取消票券中…", success: "已取消，持有人已全額退款" });
+    if (rc) await markReviewed(signer, id, t.holder, true).then(() => load(getRisk)).catch(() => {});
   }
 
   return (
@@ -188,7 +201,8 @@ function Content() {
         </>
       )}
       <ModelEval />
-      <PostCheck eventId={Number(id)} />
+      <PostCheck eventId={Number(id)} eventTitle={meta?.title || `活動 #${id}`} liveTicket={liveTicket}
+        canRevoke={ev.status === "Drawn" && now < ev.startTime} onRevoke={revokeFromPost} />
     </>
   );
 }
