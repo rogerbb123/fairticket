@@ -278,19 +278,35 @@ async function lotteryScenario({ caseName, title, lateFanIndex }) {
     await visitor.goto(`/verify/${eventId}`);
     await visitor.getByRole("heading", { name: "抽選驗證", exact: true }).waitFor();
     assert.equal(await visitor.evaluate(() => sessionStorage.getItem("fairticket.account")), null);
-    await visitor.getByRole("status").filter({ hasText: "驗證通過：種子、區塊雜湊、亂數、順序與志願配位均一致。" }).waitFor();
-    await visitor.getByText("3 位原始登記者、2 位中籤、1 位候補", { exact: true }).waitFor();
-    const rows = await visitor.locator("table tbody tr").all();
+    await visitor.getByRole("status").filter({ has: visitor.getByText("這場抽選沒有被動手腳", { exact: true }) }).waitFor();
+    const drawStat = (label) => visitor.locator(".stat").filter({
+      has: visitor.getByText(label, { exact: true }),
+    }).locator(".v");
+    for (const [label, count] of [["登記", 3], ["中籤", 2], ["候補", 1]]) {
+      assert.equal(await drawStat(label).textContent(), String(count));
+    }
+
+    const summary = visitor.locator("summary").filter({ hasText: /^完整名單（3 人）$/ });
+    const roster = visitor.locator("details").filter({ has: summary });
+    assert.equal(await roster.getAttribute("open"), null);
+    await summary.click();
+    const table = roster.getByRole("table");
+    await table.waitFor({ state: "visible" });
+    const rows = await table.locator("tbody").getByRole("row").all();
     assert.equal(rows.length, queue.length);
     for (const [index, entry] of queue.entries()) {
-      const cells = await rows[index].locator("td").allTextContents();
-      const preferences = [entry.pref1, entry.pref2].map((zone) => zoneNames[Number(zone)]).join(" → ");
+      const cells = await rows[index].getByRole("cell").allTextContents();
+      const preferences = [entry.pref1, entry.pref2].map((zone) => zoneNames[Number(zone)]).join("、");
       assert.deepEqual(cells, [String(index + 1), short(entry.wallet), preferences,
         Number(entry.assigned) === none ? "候補" : `中籤：${zoneNames[Number(entry.assigned)]}`]);
     }
+    const lateJoinCount = roster.getByText(/^另有 \d+ 人在抽選後加入候補$/);
     if (lateWallet) {
-      await visitor.getByText("另有 1 人在抽選後加入候補", { exact: true }).waitFor();
-      assert.ok(!(await visitor.locator("table tbody").innerText()).toLowerCase().includes(short(lateWallet).toLowerCase()));
+      await lateJoinCount.waitFor({ state: "visible" });
+      assert.equal(await lateJoinCount.textContent(), "另有 1 人在抽選後加入候補");
+      assert.ok(!(await table.innerText()).toLowerCase().includes(short(lateWallet).toLowerCase()));
+    } else {
+      assert.equal(await lateJoinCount.count(), 0);
     }
     console.log("Anonymous verification passed: browser order, preferences and results match the chain");
     if (expectPassV2) {
