@@ -20,7 +20,7 @@ const GAS_BUFFER = parseEther("0.002"); // 給小號的手續費（取到 10^10 
 const REASONS = {
   LimitReached: "已達每人限購。合約看的是 ME ID 的匿名代號，不是錢包，換錢包也一樣。",
   AlreadyJoined: "同一個 ME ID 已經參加過這場。",
-  InvalidPass: "購票資格無效：不是平台簽發的，合約只認公開登記在鏈上的簽章者。",
+  InvalidPass: "購票驗證無效：不是平台簽發的，合約只認公開登記在鏈上的簽章者。",
   PriceAboveFace: "轉讓價格高於原價。",
   TransferDisabled: "票不能直接轉帳給別人，只能透過平台轉讓（價格受原價限制）。",
 };
@@ -188,7 +188,7 @@ function Lab({ ev, cfg, contract, provider, signer, address, txLink }) {
 
   // 對照組：正常買票
   const buy = () => run("buy", async (step) => {
-    step("申請購票資格…");
+    step("完成購票驗證…");
     const p = await requestPass(signer, ev.id, { config: cfg });
     step("送出訂單…");
     const r = await attempt(signer, "order", [ev.id, zone.index, qty, p.nullifier, p.expiry, p.pass], zone.price * BigInt(qty));
@@ -205,15 +205,15 @@ function Lab({ ev, cfg, contract, provider, signer, address, txLink }) {
     }
     step("把小號綁到你的 ME ID…");
     await linkAltWallet(signer, alt);
-    step("小號申請購票資格…");
+    step("小號完成購票驗證…");
     const p = await requestPass(alt, ev.id, { config: cfg });
     step(`小號下單 ${qty} 張…`);
     return { ...(await attempt(alt, "order", [ev.id, zone.index, qty, p.nullifier, p.expiry, p.pass], zone.price * BigInt(qty))), from: alt.address };
   });
 
-  // 攻擊 2：自己偽造購票資格（假裝是另一個人，用自己的簽章冒充平台）
+  // 攻擊 2：自己偽造購票驗證（假裝是另一個人，用自己的簽章冒充平台）
   const forge = () => run("forge", async (step) => {
-    step("自己簽一張假的購票資格…");
+    step("自己簽一張假的購票驗證…");
     const fake = Wallet.createRandom();
     const nullifier = hexlify(randomBytes(32)); // 假裝是另一個人
     const expiry = Math.floor(Date.now() / 1000) + 600;
@@ -268,9 +268,9 @@ function Lab({ ev, cfg, contract, provider, signer, address, txLink }) {
         <Result r={results.alt} txLink={txLink} />
       </Step>
 
-      <Step n={2} title="自己偽造購票資格" state={state(results.forge)}>
-        <p>假裝是另一個人，自己簽一張「購票資格」，想繞過 ME ID 驗證。</p>
-        <button className="btn press" disabled={!!busy} onClick={forge}>用假資格下單</button>
+      <Step n={2} title="自己偽造購票驗證" state={state(results.forge)}>
+        <p>假裝是另一個人，自己簽一張「購票驗證」，想繞過 ME ID 驗證。</p>
+        <button className="btn press" disabled={!!busy} onClick={forge}>用假驗證下單</button>
         <Result r={results.forge} txLink={txLink} />
       </Step>
 
