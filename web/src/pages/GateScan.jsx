@@ -92,28 +92,48 @@ function Content() {
   const { data, error, loading } = useLoad(async () => {
     const [events, metas] = await Promise.all([loadAllEvents(contract), listEventMeta().catch(() => [])]);
     const metaOf = Object.fromEntries(metas.map((m) => [Number(m.event_id), m]));
-    const mine = [], own = []; // own：自己主辦、但還沒授權自己驗票的活動（體驗模式通常只有一個錢包，主辦方兼驗票）
+    // mine：已授權且抽選完成，可以掃碼
+    // own：自己主辦、還沒授權自己（體驗模式通常只有一個錢包，主辦方兼驗票；任何階段都能先授權）
+    // waiting：已授權，但活動還沒抽選完成（合約只在 Drawn 狀態接受核銷）
+    const mine = [], own = [], waiting = [];
+    const me = address.toLowerCase();
     for (const e of events) {
-      if (e.status !== "Drawn") continue;
+      if (e.status === "Cancelled") continue;
       const item = { ...e, meta: metaOf[e.id], title: metaOf[e.id]?.title };
-      if (await contract.isGate(e.id, address)) mine.push(item);
-      else if (e.organizer?.toLowerCase() === address.toLowerCase()) own.push(item);
+      const isGate = await contract.isGate(e.id, address);
+      if (isGate && e.status === "Drawn") mine.push(item);
+      else if (isGate) waiting.push(item);
+      else if (e.organizer?.toLowerCase() === me) own.push(item);
     }
     mine.own = own;
+    mine.waiting = waiting;
     return mine;
   }, [address]);
   const selfGate = (e) => send((c) => c.setGate(e.id, address, true), { success: `已授權這個錢包驗票：${e.title || `活動 #${e.id}`}` });
-  const ownCard = data?.own?.length > 0 && (
+  const name = (e) => e.title || `活動 #${e.id}`;
+  const ownCard = (data?.own?.length > 0 || data?.waiting?.length > 0) && (
     <div className="card">
-      <p className="muted" style={{ marginTop: 0 }}>你是下列活動的主辦方。主辦方錢包也可以兼任驗票人員，授權後就能用這個錢包核銷入場碼（會送出一筆交易）。</p>
-      <ul className="list small">
-        {data.own.map((e) => (
-          <li key={e.id} className="row between">
-            <span>{e.title || `活動 #${e.id}`}</span>
-            <button className="btn small" onClick={() => selfGate(e)}>授權自己驗票</button>
-          </li>
-        ))}
-      </ul>
+      {data.own.length > 0 && (
+        <>
+          <p className="muted" style={{ marginTop: 0 }}>你是下列活動的主辦方。主辦方錢包也可以兼任驗票人員，授權後就能用這個錢包核銷入場碼（會送出一筆交易）。</p>
+          <ul className="list small">
+            {data.own.map((e) => (
+              <li key={e.id} className="row between">
+                <span>{name(e)}</span>
+                <button className="btn small" onClick={() => selfGate(e)}>授權自己驗票</button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {data.waiting.length > 0 && (
+        <>
+          <p className="muted" style={{ marginTop: data.own.length ? 16 : 0 }}>已授權驗票、但還沒抽選完成的活動（抽選完成後才能掃碼；分批搶購的活動開賣後即可）：</p>
+          <ul className="list small">
+            {data.waiting.map((e) => <li key={e.id}>{name(e)}</li>)}
+          </ul>
+        </>
+      )}
     </div>
   );
 
@@ -259,7 +279,13 @@ function Content() {
 
   if (loading && !data) return <Loading />;
   if (error) return <ErrorBox error={error} />;
-  if (!data.length) return ownCard || <div className="notice warn">這個錢包沒有被任何進行中的活動授權驗票。請主辦方在管理頁新增你的錢包地址。</div>;
+  if (!data.length) return ownCard || (
+    <div className="notice warn">
+      這個錢包沒有被任何活動授權驗票，也沒有用這個錢包建立的活動。
+      驗票人員只能驗「授權給他的活動」：請用建立活動的那個錢包到「驗票」頁按「授權自己驗票」，或請主辦方在管理頁新增你的錢包地址。
+      首頁的示範活動是平台錢包建立的，要驗票請先用目前的錢包自己建一場活動。
+    </div>
+  );
 
   return (
     <>
