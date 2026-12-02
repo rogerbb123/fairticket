@@ -279,7 +279,7 @@ def evaluate(event_id: int, mode: str | None = None, price_wei: int | None = Non
 def main() -> None:
     ap = argparse.ArgumentParser(description="AI-6 轉賣貼文比對評估")
     ap.add_argument("--eval", type=int, metavar="EVENT_ID", required=True)
-    ap.add_argument("--mode", choices=["claude-cli", "opencode", "api", "template"], default=None)
+    ap.add_argument("--mode", choices=["claude-cli", "opencode", "api", "gemini", "template"], default=None)
     ap.add_argument("--price-wei", type=int, default=10**16, help="這場的票價（算加價倍數用，預設 0.01 MEC）")
     args = ap.parse_args()
     r = evaluate(args.eval, mode=args.mode, price_wei=args.price_wei)

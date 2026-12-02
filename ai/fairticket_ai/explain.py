@@ -3,7 +3,7 @@
 把每個高／中風險帳號分數最高的 3 項特徵交給 Claude，產生 50 字以內、主辦方看得懂的說明。
 提示詞中只有特徵數值，不放入任何身分資訊（地址、匿名代號都不送出）。
 
-產生方式由 .env 的 LLM_BACKEND 決定（claude-cli／api／template，見 llm.py）；
+產生方式由 .env 的 LLM_BACKEND 決定（claude-cli／api／gemini／opencode／template，見 llm.py）；
 任何一種失敗（未安裝、逾時、格式錯誤、餘額不足）都改用模板，demo 不會中斷。
 """
 from __future__ import annotations

@@ -3,6 +3,7 @@
 LLM_BACKEND（.env）：
 - claude-cli：本機 Claude Code（`claude -p`），用登入的 Claude 訂閱。只適合本機 demo；公開部署請用 api。
 - api：Anthropic API（ANTHROPIC_API_KEY）。
+- gemini：Google Gemini API（GEMINI_API_KEY，模型 GEMINI_MODEL）。
 - opencode：C-22，本機 demo 的無工具代理；旗標與設定格式已對 opencode 1.19.5 驗證（2026-11-12）。
 - template：不呼叫 LLM（呼叫端改用模板或規則）。
 任何失敗都丟出 LLMUnavailable，由呼叫端退回不用 LLM 的做法。
@@ -19,6 +20,7 @@ import tempfile
 from pathlib import Path
 
 import anthropic
+import httpx
 
 from . import config
 
@@ -28,7 +30,7 @@ class LLMUnavailable(Exception):
 
 
 def backend() -> str:
-    return config.LLM_BACKEND if config.LLM_BACKEND in ("claude-cli", "api", "opencode") else "template"
+    return config.LLM_BACKEND if config.LLM_BACKEND in ("claude-cli", "api", "gemini", "opencode") else "template"
 
 
 def call_json(system: str, prompt: str, schema: dict, mode: str | None = None) -> dict:
@@ -39,6 +41,8 @@ def call_json(system: str, prompt: str, schema: dict, mode: str | None = None) -
         return _cli(system, prompt, schema)
     if mode == "api":
         return _api(system, prompt, schema)
+    if mode == "gemini":
+        return _gemini(system, prompt, schema)
     if mode == "opencode":
         return _opencode(system, prompt, schema)
     raise LLMUnavailable("未啟用 LLM")
@@ -75,6 +79,52 @@ def _api(system: str, prompt: str, schema: dict) -> dict:
     except Exception as e:
         # C-17：建構、串流與解析失敗都退回模板，不把供應商原文寫入日誌。
         raise LLMUnavailable("C-17：API 呼叫或回應解析失敗") from e
+
+
+# ---- Google Gemini API ----
+
+GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+
+
+def gemini_request(system: str, prompt: str, schema: dict) -> dict:
+    return {
+        "systemInstruction": {"parts": [{"text": system}]},
+        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+        "generationConfig": {"responseMimeType": "application/json", "responseJsonSchema": schema},
+    }
+
+
+def parse_gemini_output(res: dict, schema: dict) -> dict:
+    if (res.get("promptFeedback") or {}).get("blockReason"):
+        raise LLMUnavailable("Gemini 拒答")
+    cands = res.get("candidates") or []
+    if not cands or cands[0].get("finishReason") not in (None, "STOP"):
+        raise LLMUnavailable("Gemini 未正常完成回答")
+    text = "".join(p.get("text", "") for p in (cands[0].get("content") or {}).get("parts", [])
+                   if not p.get("thought"))
+    data = json.loads(text)
+    _validate_schema(data, schema)
+    if not isinstance(data, dict):
+        raise LLMUnavailable("Gemini 回應不是物件")
+    return data
+
+
+def _gemini(system: str, prompt: str, schema: dict) -> dict:
+    key = os.getenv("GEMINI_API_KEY", "").strip()
+    if not key:
+        raise LLMUnavailable("未設定 GEMINI_API_KEY")
+    try:
+        # 金鑰放標頭（不放網址），錯誤訊息與日誌不會帶出金鑰
+        r = httpx.post(GEMINI_URL.format(model=config.GEMINI_MODEL), json=gemini_request(system, prompt, schema),
+                       headers={"x-goog-api-key": key}, timeout=config.CLAUDE_CLI_TIMEOUT_SEC)
+        if r.status_code != 200:
+            raise LLMUnavailable(f"Gemini HTTP {r.status_code}")
+        return parse_gemini_output(r.json(), schema)
+    except LLMUnavailable:
+        raise
+    except Exception as e:
+        # 與 C-17 相同：連線、解析失敗都退回模板，不把供應商原文寫入日誌
+        raise LLMUnavailable("Gemini 呼叫或回應解析失敗") from e
 
 
 # ---- Claude Code（claude -p）----
