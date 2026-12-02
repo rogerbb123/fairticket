@@ -1,0 +1,26 @@
+# Caddy：自動申請 HTTPS 憑證；網頁是靜態檔，四個後端只聽本機，由這裡轉發。
+# 複製到 /etc/caddy/Caddyfile 後 `sudo systemctl reload caddy`
+
+fairticket.kevinlinlab.com {
+	root * /opt/fairticket/web/dist
+	encode zstd gzip
+	header /assets/* Cache-Control "public, max-age=31536000, immutable"
+	try_files {path} /index.html # 前端路由：任何網址都回 index.html
+	file_server
+}
+
+ft-pass.kevinlinlab.com {
+	reverse_proxy 127.0.0.1:8401
+}
+
+ft-pass-demo.kevinlinlab.com {
+	reverse_proxy 127.0.0.1:8402
+}
+
+ft-ai.kevinlinlab.com {
+	reverse_proxy 127.0.0.1:8411
+}
+
+ft-ai-demo.kevinlinlab.com {
+	reverse_proxy 127.0.0.1:8412
+}
