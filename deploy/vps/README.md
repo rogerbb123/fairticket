@@ -81,6 +81,8 @@ sudo systemctl enable fairticket-ai@real fairticket-ai@demo   # 身分驗證服�
 sudo deploy/vps/update.sh   # 第一次會順便安裝套件、建置網頁、啟動已 enable 的服務，最後印出 200
 ```
 
+repo 是私人的：`update.sh` 拉程式時借用執行 `sudo` 那位使用者的 `gh` 登入，所以那位使用者要先 `gh auth login`，帳號要能讀這個 repo。
+
 看紀錄：`journalctl -u fairticket-pass@real -f`（AI 第一次啟動要從部署區塊開始同步鏈上資料，會花一些時間；之後快取留在 `ai/data`，重開不用重來）。
 
 ## 6. Caddy

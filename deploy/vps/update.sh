@@ -2,7 +2,9 @@
 # 更新到 main 最新版：拉程式、裝套件、建置網頁、重啟四個服務。用法：sudo /opt/fairticket/deploy/vps/update.sh
 set -euo pipefail
 cd /opt/fairticket
-sudo -u fairticket git pull --ff-only
+# repo 是私人的：借用執行 sudo 那位使用者的 gh 登入拉程式（權杖只放環境變數，不出現在指令列）
+GH_TOKEN=$(sudo -u "${SUDO_USER:?請用 sudo 執行}" gh auth token) sudo -u fairticket --preserve-env=GH_TOKEN \
+  git -c credential.helper= -c 'credential.helper=!f() { echo username=x-access-token; echo "password=$GH_TOKEN"; }; f' pull --ff-only
 sudo -u fairticket npm ci --prefix pass-service --omit=dev
 sudo -u fairticket .venv/bin/pip install -q -r ai/requirements.txt
 sudo -u fairticket bash -c 'set -a; . /etc/fairticket/web.env; set +a; npm ci --prefix web && npm --prefix web run build'
