@@ -63,7 +63,7 @@ services:
       - { key: FT_NETWORK, value: metestnetdemo }
       - { key: IDENTITY_MODE, value: mock }
       - { key: DEMO_TOOLS, value: "on" }
-      - { key: FAUCET_MEC, value: "0.01" }         # 每個體驗錢包第一次使用時發的測試幣；票價請設 0.001～0.003 MEC
+      - { key: FAUCET_MEC, value: "0.05" }         # 每個體驗錢包第一次使用時發的測試幣：夠買限購 4 張最貴的票區（示範活動搖滾區 0.01）再登記一次抽選
       - { key: PLATFORM_RESERVE_MEC, value: "0.2" } # 餘額低於此值時停發測試幣與紅隊演練，保留給自動結算
       - { key: PASS_HOST, value: 0.0.0.0 }
       - { key: PASS_SERVICE_PORT, value: "10000" }
