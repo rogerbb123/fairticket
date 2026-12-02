@@ -173,11 +173,12 @@ fairticket/
 | --- | --- | --- |
 | `claude-cli` | 呼叫本機 Claude Code（`claude -p`），使用登入的 Claude 訂閱 | 本機 demo |
 | `api` | Anthropic API，需要 `ANTHROPIC_API_KEY` 與帳戶餘額 | 公開部署的服務 |
+| `gemini` | Google Gemini API，需要 `GEMINI_API_KEY`（Google AI Studio 申請，有免費額度）；模型 `GEMINI_MODEL`，預設 `gemini-flash-latest` | 公開部署的服務（`render.yaml` 預設） |
 | `template` | 說明用固定模板、貼文用規則解析 | 不需要任何帳號 |
 
 用 `claude-cli` 前先安裝並登入一次：`npm i -g @anthropic-ai/claude-code`，然後執行 `claude` 登入。
 呼叫時不給任何工具、不載入 MCP 伺服器、在空的暫存資料夾執行，並移除 `ANTHROPIC_API_KEY`（否則 Claude Code 會改用 API 金鑰計費）。
-訂閱額度是給個人使用的，部署成給別人用的線上服務時請改用 `api`。任何一種方式失敗都會退回模板或規則，demo 不會中斷。
+訂閱額度是給個人使用的，部署成給別人用的線上服務時請改用 `api` 或 `gemini`。任何一種方式失敗都會退回模板或規則，demo 不會中斷。
 
 AI 服務啟動後會在背景同步鏈上事件與資金轉帳（快取在 `ai/data/chain-cache-*.json`），主辦方按「重新分析」時只需補抓新區塊。
 

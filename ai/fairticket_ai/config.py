@@ -25,9 +25,11 @@ SUPABASE_URL = os.getenv("SUPABASE_URL", "")
 SUPABASE_KEY = os.getenv("SUPABASE_SECRET_KEY", "")
 
 ANTHROPIC_MODEL = os.getenv("ANTHROPIC_MODEL", "claude-opus-5-5")
-# 中文說明由誰產生：claude-cli（本機 Claude Code 訂閱）／api（ANTHROPIC_API_KEY）／template（固定模板）
-# 未設定時：有 API 金鑰用 api，否則用模板
-LLM_BACKEND = os.getenv("LLM_BACKEND", "").strip().lower() or ("api" if os.getenv("ANTHROPIC_API_KEY") else "template")
+# 中文說明由誰產生：claude-cli（本機 Claude Code 訂閱）／api（ANTHROPIC_API_KEY）／gemini（GEMINI_API_KEY）／template（固定模板）
+# 未設定時：有 Anthropic 金鑰用 api，有 Gemini 金鑰用 gemini，否則用模板
+LLM_BACKEND = os.getenv("LLM_BACKEND", "").strip().lower() or (
+    "api" if os.getenv("ANTHROPIC_API_KEY") else "gemini" if os.getenv("GEMINI_API_KEY") else "template")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "").strip() or "gemini-flash-latest"
 CLAUDE_CLI_PATH = os.getenv("CLAUDE_CLI_PATH", "")       # 留空則自動尋找
 # C-18、C-22：重新分析冷卻與本機 OpenCode 後端。
 RECOMPUTE_COOLDOWN_SEC = int(os.getenv("RECOMPUTE_COOLDOWN_SEC", "30"))
