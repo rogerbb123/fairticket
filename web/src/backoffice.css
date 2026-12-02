@@ -100,6 +100,9 @@
 @media (max-width: 1200px) {
   .create-cols { grid-template-columns: 180px minmax(0, 1fr); }
   .create-preview { position: static; grid-column: 2; grid-row: 1; }
+  /* 預覽固定在第二欄後，表單若不指定位置會被自動排進 180px 的步驟欄（2026-12-02 開 MetaMask 側欄時實測） */
+  .create-cols > form { grid-column: 2; grid-row: 2; }
+  .create-cols > .steps { grid-row: 1 / span 2; align-self: start; }
 }
 @media (max-width: 900px) {
   .org-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -115,6 +118,7 @@
   .org-timeline li:nth-child(-n + 3) { border-bottom: 1px dashed var(--line); }
   .org-next { grid-template-columns: minmax(0, 1fr); }
   .create-preview { grid-column: 1; }
+  .create-cols > form { grid-column: 1; }
 }
 @media (max-width: 640px) {
   .org-head { padding: 22px 18px; min-height: 0; }
