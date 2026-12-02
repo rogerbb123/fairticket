@@ -27,7 +27,7 @@ export default function GateScan() {
 }
 
 function Content() {
-  const { contract, signer, address, cfg, chainNow } = useApp();
+  const { contract, signer, address, cfg, chainNow, send } = useApp();
   const [eventId, setEventId] = useState(null);
   const [result, setResult] = useState(null);
   const [log, setLog] = useState([]);
@@ -92,10 +92,30 @@ function Content() {
   const { data, error, loading } = useLoad(async () => {
     const [events, metas] = await Promise.all([loadAllEvents(contract), listEventMeta().catch(() => [])]);
     const metaOf = Object.fromEntries(metas.map((m) => [Number(m.event_id), m]));
-    const mine = [];
-    for (const e of events) if (e.status === "Drawn" && (await contract.isGate(e.id, address))) mine.push({ ...e, meta: metaOf[e.id], title: metaOf[e.id]?.title });
+    const mine = [], own = []; // own：自己主辦、但還沒授權自己驗票的活動（體驗模式通常只有一個錢包，主辦方兼驗票）
+    for (const e of events) {
+      if (e.status !== "Drawn") continue;
+      const item = { ...e, meta: metaOf[e.id], title: metaOf[e.id]?.title };
+      if (await contract.isGate(e.id, address)) mine.push(item);
+      else if (e.organizer?.toLowerCase() === address.toLowerCase()) own.push(item);
+    }
+    mine.own = own;
     return mine;
   }, [address]);
+  const selfGate = (e) => send((c) => c.setGate(e.id, address, true), { success: `已授權這個錢包驗票：${e.title || `活動 #${e.id}`}` });
+  const ownCard = data?.own?.length > 0 && (
+    <div className="card">
+      <p className="muted" style={{ marginTop: 0 }}>你是下列活動的主辦方。主辦方錢包也可以兼任驗票人員，授權後就能用這個錢包核銷入場碼（會送出一筆交易）。</p>
+      <ul className="list small">
+        {data.own.map((e) => (
+          <li key={e.id} className="row between">
+            <span>{e.title || `活動 #${e.id}`}</span>
+            <button className="btn small" onClick={() => selfGate(e)}>授權自己驗票</button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 
   const { data: count } = useLoad(async () => (eventId ? (await queryLogs(contract, contract.filters.CheckedIn(eventId), cfg.deployBlock)).length : 0), [eventId]);
 
@@ -239,10 +259,11 @@ function Content() {
 
   if (loading && !data) return <Loading />;
   if (error) return <ErrorBox error={error} />;
-  if (!data.length) return <div className="notice warn">這個錢包沒有被任何進行中的活動授權驗票。請主辦方在管理頁新增你的錢包地址。</div>;
+  if (!data.length) return ownCard || <div className="notice warn">這個錢包沒有被任何進行中的活動授權驗票。請主辦方在管理頁新增你的錢包地址。</div>;
 
   return (
     <>
+      {ownCard}
       {result && (
         <div className={`gate-result ${result.ok ? "pass" : "fail"}`} onClick={() => { setResult(null); busy.current = false; }}>
           <div>
