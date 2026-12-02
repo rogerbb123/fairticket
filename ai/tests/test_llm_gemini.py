@@ -52,6 +52,35 @@ def test_gemini_success_request_and_privacy(monkeypatch, scored):
         assert scored.iloc[0][key] not in sent
 
 
+def bad_request(reason=None):
+    return {"error": {"status": "INVALID_ARGUMENT", "details": [{"reason": reason}] if reason else []}}
+
+
+def test_gemini_retries_without_structured_schema(monkeypatch, scored):
+    payload = {"explanations": [{"id": 0, "text": "共同資金來源，請人工確認。"}]}
+    answers = [(400, bad_request()), (200, reply(json.dumps(payload, ensure_ascii=False)))]
+    sent = []
+
+    def post(url, json=None, headers=None, timeout=None):
+        sent.append(json)
+        status, body = answers.pop(0)
+        return SimpleNamespace(status_code=status, json=lambda: body)
+
+    monkeypatch.setattr(llm.httpx, "post", post)
+    monkeypatch.setenv("GEMINI_API_KEY", "測試金鑰")
+    assert llm._gemini(ex.SYSTEM, ex._prompt(scored), ex.SCHEMA) == payload
+    assert "responseJsonSchema" in sent[0]["generationConfig"]
+    assert "responseJsonSchema" not in sent[1]["generationConfig"]
+    assert '"explanations"' in sent[1]["systemInstruction"]["parts"][0]["text"]
+
+
+def test_gemini_bad_key_no_retry_and_reason(monkeypatch, scored):
+    seen = fake_gemini(monkeypatch, bad_request("API_KEY_INVALID"), status=400)
+    with pytest.raises(llm.LLMUnavailable, match="API_KEY_INVALID"):
+        llm._gemini(ex.SYSTEM, ex._prompt(scored), ex.SCHEMA)
+    assert "responseJsonSchema" in seen["json"]["generationConfig"]  # 只送一次
+
+
 @pytest.mark.parametrize("case", ["no_key", "http", "exception", "blocked", "max_tokens", "json", "schema", "list"])
 def test_gemini_failures_fall_back(monkeypatch, scored, case):
     body = {

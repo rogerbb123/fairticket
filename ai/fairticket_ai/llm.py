@@ -86,12 +86,28 @@ def _api(system: str, prompt: str, schema: dict) -> dict:
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
 
-def gemini_request(system: str, prompt: str, schema: dict) -> dict:
+def gemini_request(system: str, prompt: str, schema: dict, structured: bool = True) -> dict:
+    gen = {"responseMimeType": "application/json"}
+    if structured:
+        gen["responseJsonSchema"] = schema
+    else:
+        # 模型不接受結構化輸出時：schema 寫進系統指示，回應仍由 _validate_schema 逐欄檢查
+        system += "\n只回傳符合以下 JSON schema 的 JSON：\n" + json.dumps(schema, ensure_ascii=False)
     return {
         "systemInstruction": {"parts": [{"text": system}]},
         "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-        "generationConfig": {"responseMimeType": "application/json", "responseJsonSchema": schema},
+        "generationConfig": gen,
     }
+
+
+def gemini_error_reason(r) -> str:
+    """Google 錯誤的種類（例如 INVALID_ARGUMENT／API_KEY_INVALID）；只取代碼，不記原文"""
+    try:
+        err = r.json().get("error") or {}
+        reasons = [d.get("reason") for d in err.get("details") or [] if d.get("reason")]
+        return "／".join([err.get("status") or "", *reasons]).strip("／")
+    except Exception:
+        return ""
 
 
 def parse_gemini_output(res: dict, schema: dict) -> dict:
@@ -115,10 +131,15 @@ def _gemini(system: str, prompt: str, schema: dict) -> dict:
         raise LLMUnavailable("未設定 GEMINI_API_KEY")
     try:
         # 金鑰放標頭（不放網址），錯誤訊息與日誌不會帶出金鑰
-        r = httpx.post(GEMINI_URL.format(model=config.GEMINI_MODEL), json=gemini_request(system, prompt, schema),
-                       headers={"x-goog-api-key": key}, timeout=config.CLAUDE_CLI_TIMEOUT_SEC)
+        def post(structured):
+            return httpx.post(GEMINI_URL.format(model=config.GEMINI_MODEL),
+                              json=gemini_request(system, prompt, schema, structured),
+                              headers={"x-goog-api-key": key}, timeout=config.CLAUDE_CLI_TIMEOUT_SEC)
+        r = post(True)
+        if r.status_code == 400 and "API_KEY" not in gemini_error_reason(r):
+            r = post(False)  # 格式不被接受（不是金鑰問題）：改用提示詞約束再試一次
         if r.status_code != 200:
-            raise LLMUnavailable(f"Gemini HTTP {r.status_code}")
+            raise LLMUnavailable(f"Gemini HTTP {r.status_code} {gemini_error_reason(r)}".strip())
         return parse_gemini_output(r.json(), schema)
     except LLMUnavailable:
         raise
