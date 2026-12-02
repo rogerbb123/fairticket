@@ -115,7 +115,17 @@ export function AccountPicker() {
           {typeof window !== "undefined" && window.ethereum && (
             <>
               <div className="group">瀏覽器錢包</div>
-              <button onClick={async () => { await window.ethereum.request({ method: "eth_requestAccounts" }); chooseAccount({ kind: "injected" }); setOpen(false); }}>
+              <button onClick={async () => {
+                // 每次都讓錢包跳出帳戶選擇（eth_requestAccounts 只會沿用已授權的帳戶，換了帳戶也選不到）
+                try {
+                  await window.ethereum.request({ method: "wallet_requestPermissions", params: [{ eth_accounts: {} }] });
+                } catch (e) {
+                  if (e?.code === 4001) return; // 使用者在錢包按取消
+                  await window.ethereum.request({ method: "eth_requestAccounts" }); // 不支援選帳戶的錢包
+                }
+                chooseAccount({ kind: "injected" });
+                setOpen(false);
+              }}>
                 連接 MetaMask
               </button>
             </>
