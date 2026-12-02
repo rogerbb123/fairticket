@@ -36,6 +36,8 @@ RECOMPUTE_COOLDOWN_SEC = int(os.getenv("RECOMPUTE_COOLDOWN_SEC", "30"))
 OPENCODE_MODEL = os.getenv("OPENCODE_MODEL", "").strip()
 OPENCODE_CLI_PATH = os.getenv("OPENCODE_CLI_PATH", "")
 CLAUDE_CLI_TIMEOUT_SEC = int(os.getenv("CLAUDE_CLI_TIMEOUT_SEC", "120"))
+# 公開部署用 opencode 時的保險：每天（UTC）最多呼叫幾次 LLM，超過就退回模板；0 表示不限
+LLM_DAILY_LIMIT = int(os.getenv("LLM_DAILY_LIMIT", "0"))
 
 # 特徵參數
 FUNDING_WINDOW_SEC = 72 * 3600          # 登記前 72 小時內的資金來源（13.1）
