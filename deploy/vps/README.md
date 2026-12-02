@@ -77,8 +77,8 @@ sudo nano /etc/fairticket/pass-real.env   # 逐一填空
 ```bash
 sudo cp deploy/vps/fairticket-pass@.service deploy/vps/fairticket-ai@.service /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable fairticket-pass@real fairticket-pass@demo fairticket-ai@real fairticket-ai@demo
-sudo deploy/vps/update.sh   # 第一次會順便安裝套件、建置網頁、啟動四個服務，最後印出四個 200
+sudo systemctl enable fairticket-ai@real fairticket-ai@demo   # 身分驗證服務等第 8 步切換時才 enable
+sudo deploy/vps/update.sh   # 第一次會順便安裝套件、建置網頁、啟動已 enable 的服務，最後印出 200
 ```
 
 看紀錄：`journalctl -u fairticket-pass@real -f`（AI 第一次啟動要從部署區塊開始同步鏈上資料，會花一些時間；之後快取留在 `ai/data`，重開不用重來）。
@@ -100,6 +100,7 @@ journalctl -u caddy -n 50   # 看到 certificate obtained successfully 代表 HT
 ## 8. 切換
 
 1. 組長在 Render 把 `fairticket-pass`、`fairticket-pass-demo`、`fairticket-ai`、`fairticket-ai-demo` 按 **Suspend**（不要刪除，出問題時按 Resume 就能切回去）。
+   **確定 Render 暫停之後**才啟動 VPS 的身分驗證服務：`sudo systemctl enable --now fairticket-pass@real fairticket-pass@demo`，再 `curl http://127.0.0.1:8401/v1/health`、`:8402` 確認 200。
 2. 通知大家改用 `https://fairticket.kevinlinlab.com`。Render 上的舊網站之後可關掉或改成導向新網址。
 
 ## 9. 之後更新
