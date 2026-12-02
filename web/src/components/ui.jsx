@@ -54,6 +54,8 @@ export function AccountPicker() {
   const demo = cfg?.demoAccounts || [];
   const burners = loadBurners();
   const demoMode = !isLocal && cfg?.identityMode === "mock"; // 體驗模式：模擬身分
+  const realMode = !!cfg && !isLocal && !demoMode; // 真實模式：只接受瀏覽器錢包（MetaMask 等）
+  const hasWallet = typeof window !== "undefined" && !!window.ethereum;
   const label = account?.kind === "demo" ? demo.find((d) => d.index === account.index)?.label
     : account?.kind === "burner" ? burners.find((b) => b.id === account.id)?.name || short(address) : short(address);
   const newBurner = (name) => {
@@ -118,7 +120,19 @@ export function AccountPicker() {
               </button>
             </>
           )}
-          {!isLocal && (
+          {realMode && !hasWallet && (
+            <div style={{ padding: 8 }}>
+              <div className="group" style={{ padding: "0 0 4px" }}>真實模式需要瀏覽器錢包</div>
+              <ol className="hint" style={{ margin: 0, paddingLeft: 18 }}>
+                <li>安裝 <a href="https://metamask.io/download/" target="_blank" rel="noreferrer">MetaMask</a></li>
+                <li>在 ME Pass App 把 MetaMask 的錢包地址綁成子帳戶</li>
+                <li>重新整理這一頁，選「連接 MetaMask」</li>
+              </ol>
+              <p className="hint">網站不會要你貼上私鑰；簽名都在錢包裡確認。</p>
+            </div>
+          )}
+          {/* 匯入私鑰只留給體驗模式（測試幣）：真實模式的錢包綁著 ME ID，私鑰不該貼進網頁 */}
+          {demoMode && (
             <div style={{ padding: 8 }}>
               <div className="group" style={{ padding: "0 0 4px" }}>匯入測試子帳戶私鑰</div>
               <p className="hint">僅供測試，關閉分頁即清除。</p>
