@@ -225,6 +225,7 @@ function Content() {
           <input style={{ flex: 1, minWidth: 0 }} value={gateInput} onChange={(e) => setGateInput(e.target.value.trim())} placeholder="驗票錢包地址 0x…" />
           <button className="btn small" onClick={() => addGate(gateInput)}>新增</button>
         </div>
+        {address && !gates.some((g) => g.toLowerCase() === address.toLowerCase()) && <button className="btn small ghost" style={{ marginTop: 8, marginRight: 8 }} onClick={() => addGate(address)}>把我自己加為驗票人員</button>}
         {demoGate && !gates.includes(demoGate) && <button className="btn small ghost" style={{ marginTop: 8 }} onClick={() => addGate(demoGate)}>加入 demo 驗票帳號</button>}
       </div>
 
