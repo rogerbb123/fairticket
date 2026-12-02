@@ -51,6 +51,8 @@
 | `key`（匯入私鑰） | 測試網 | `sessionStorage`，關分頁即消失 |
 | `injected` | 有 `window.ethereum` | 錢包擴充功能 |
 
+選 `injected`（MetaMask、ME Pass 內建瀏覽器等）時，先確認錢包所在的鏈是網站的 `chainId`：不是就 `wallet_switchEthereumChain`，錢包沒有這條鏈（4902）就 `wallet_addEthereumChain`，RPC 填身分驗證服務的 `/v1/rpc`（HTTPS）。使用中錢包切換網路或帳號會重新載入頁面。錢包停在別條鏈時交易會失敗，舊版只顯示「網路忙碌」（2026-12-02 線上真實模式回報）。無法辨識的錯誤在「網路忙碌或操作失敗」後附上錯誤代碼，不顯示原始英文訊息。
+
 入場金鑰存在 `sessionStorage`，依網路、合約、票號、持有人區分。驗票待補送清單、離線名單、已放行紀錄與入口分流設定存在 `localStorage`，依部署代號（`deploymentId`，含部署區塊）與活動區分：本機鏈重開後合約地址相同，只用地址會沿用上一次 demo 的已放行紀錄（2026-11-28）。
 
 ## 4. 交易與資料

@@ -6,6 +6,32 @@ import { PASS_URL } from "./config";
 import { explainError } from "./errors";
 import { explorerTxUrl } from "./explorer";
 
+/**
+ * 讓瀏覽器錢包（MetaMask、ME Pass 內建瀏覽器等）切到這個網站用的鏈；錢包還沒有這條鏈就新增。
+ * 新增時的 RPC 用身分驗證服務的 HTTPS 轉發（ME 測試網節點只有 http，錢包在 https 網頁下可能拒絕）。
+ */
+async function ensureWalletChain(eth, cfg) {
+  const want = `0x${Number(cfg.chainId).toString(16)}`;
+  const now = await eth.request({ method: "eth_chainId" }).catch(() => null);
+  if (now && now.toLowerCase() === want) return;
+  try {
+    await eth.request({ method: "wallet_switchEthereumChain", params: [{ chainId: want }] });
+  } catch (e) {
+    const code = e?.code ?? e?.data?.originalError?.code;
+    if (code !== 4902 && !/unrecognized|not added|unknown chain/i.test(e?.message || "")) throw e;
+    await eth.request({
+      method: "wallet_addEthereumChain",
+      params: [{
+        chainId: want,
+        chainName: cfg.chainId === 400 ? "ME Network 測試網" : `Chain ${cfg.chainId}`,
+        nativeCurrency: { name: "MEC", symbol: "MEC", decimals: 18 },
+        rpcUrls: [`${PASS_URL}/v1/rpc`],
+        ...(cfg.explorer ? { blockExplorerUrls: [cfg.explorer] } : {}),
+      }],
+    });
+  }
+}
+
 // Hardhat 公開的測試助記詞：只用在本機鏈（chainId 31337）
 const HARDHAT_MNEMONIC = "test test test test test test test test test test test junk";
 const AppCtx = createContext(null);
@@ -109,6 +135,8 @@ export function AppProvider({ children }) {
         } else if (account.kind === "key") {
           s = new Wallet(account.key, provider);
         } else if (account.kind === "injected" && window.ethereum) {
+          // 錢包停在別條鏈（例如 MetaMask 預設的以太坊主網）時，交易與簽章都會失敗，先切到這個網站用的鏈
+          await ensureWalletChain(window.ethereum, cfg);
           s = await new BrowserProvider(window.ethereum).getSigner();
         }
         if (!cancelled && s) {
@@ -123,6 +151,19 @@ export function AppProvider({ children }) {
       cancelled = true;
     };
   }, [cfg, provider, account, isLocal]);
+
+  // 瀏覽器錢包在使用中切換網路或帳號時重新載入，避免拿舊的連線送交易
+  useEffect(() => {
+    const eth = typeof window !== "undefined" ? window.ethereum : null;
+    if (account?.kind !== "injected" || !eth?.on) return;
+    const reload = () => window.location.reload();
+    eth.on("chainChanged", reload);
+    eth.on("accountsChanged", reload);
+    return () => {
+      eth.removeListener?.("chainChanged", reload);
+      eth.removeListener?.("accountsChanged", reload);
+    };
+  }, [account]);
 
   const chooseAccount = useCallback((a) => {
     setAccount(a);
