@@ -26,7 +26,11 @@ const CONTRACT_ERRORS = {
 
 export function explainError(e, iface) {
   if (!e) return "發生錯誤，請稍後再試";
-  if (e.code === "ACTION_REJECTED") return "你取消了這次操作";
+  if (e.code === "ACTION_REJECTED" || e.code === 4001) return "你取消了這次操作";
+  // 瀏覽器錢包（MetaMask、ME Pass 內建瀏覽器）的標準錯誤代碼（EIP-1193）
+  if (e.code === 4100) return "請先在錢包裡允許這個網站連線";
+  if (e.code === -32002) return "錢包裡有一個待確認的請求，請先打開錢包處理";
+  if (e.code === 4900 || e.code === 4901 || e.code === 4902) return "錢包沒有連到 ME Network 測試網，請在錢包切換網路後重新整理";
   if (e.code === "INSUFFICIENT_FUNDS") return "錢包餘額不足以支付票價與手續費";
   const data = e.data || e.info?.error?.data || e.error?.data;
   if (iface && data) {
@@ -40,7 +44,9 @@ export function explainError(e, iface) {
   if (e.revert?.name && CONTRACT_ERRORS[e.revert.name]) return CONTRACT_ERRORS[e.revert.name];
   if (e instanceof Error && e.name === "ApiError") return e.message;
   if (e.message && /[一-鿿]/.test(e.message)) return e.message;
-  return "網路忙碌或操作失敗，請稍後再試";
+  // 附上錯誤代碼（不放原始英文訊息），使用者回報時才查得到原因
+  const code = e.code ?? e.error?.code ?? e.info?.error?.code;
+  return `網路忙碌或操作失敗，請稍後再試${code !== undefined && code !== null ? `（錯誤代碼 ${code}）` : ""}`;
 }
 
 export function errorName(e, iface) {
