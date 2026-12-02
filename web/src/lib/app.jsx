@@ -132,7 +132,8 @@ export function AppProvider({ children }) {
         } else if (account.kind === "burner") {
           const b = loadBurners().find((x) => x.id === account.id);
           s = new Wallet(b?.key || account.key, provider);
-        } else if (account.kind === "key") {
+        } else if (account.kind === "key" && (isLocal || cfg.identityMode === "mock")) {
+          // 匯入私鑰只在體驗模式（測試幣）使用；真實模式即使分頁裡還留著舊的選擇也不採用
           s = new Wallet(account.key, provider);
         } else if (account.kind === "injected" && window.ethereum) {
           // 錢包停在別條鏈（例如 MetaMask 預設的以太坊主網）時，交易與簽章都會失敗，先切到這個網站用的鏈
