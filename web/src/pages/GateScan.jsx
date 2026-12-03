@@ -4,30 +4,58 @@
 // 離線分流（E-11）：設定「第幾號入口／共幾個入口」後，離線時只放行分配給本入口的票號，避免同一張票在兩個入口各放行一次。
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Html5Qrcode } from "html5-qrcode";
+import { Link } from "react-router-dom";
 import { useApp, useLoad } from "../lib/app";
 import { listEventMeta } from "../lib/api";
 import { loadAllEvents, loadTickets, queryLogs, seatLabel } from "../lib/chain";
 import { syncGateSession } from "../lib/api";
 import { decodeEntryCode, recoverEntryHolder, windowOf } from "../lib/signing";
 import { normalizeLanes, offlineLaneAllows, offlineLaneOf } from "../lib/gate";
-import { errorName } from "../lib/errors";
+import { errorName, explainError } from "../lib/errors";
 import { ErrorBox, Loading, NeedAccount } from "../components/ui";
 import Mascot from "../components/Mascot";
 import { CountUp } from "../lib/motion";
 
 export default function GateScan() {
+  const { address, cfg, isLocal } = useApp();
+  const demo = !isLocal && cfg?.identityMode === "mock";
   return (
     <div className="page narrow">
       <h1>驗票</h1>
-      <NeedAccount text="請先在右上角選擇驗票人員帳號">
-        <Content />
-      </NeedAccount>
+      {!address && demo ? <DemoGateGuide /> : (
+        <NeedAccount text="請先在右上角選擇驗票人員帳號">
+          <Content />
+        </NeedAccount>
+      )}
+    </div>
+  );
+}
+
+/** 體驗模式的驗票教學：示範活動是平台錢包建立的，體驗錢包沒有權限，要自己建一場才能從頭到尾體驗 */
+function DemoGateGuide() {
+  return (
+    <div className="card">
+      <h2>怎麼體驗驗票</h2>
+      <p className="muted">
+        只有活動的主辦方能授權驗票人員。首頁的示範活動是平台建立的，你的體驗錢包沒有權限驗它們的票，
+        所以要自己建一場小活動，從賣票到驗票完整走一次，大約 3 分鐘。
+      </p>
+      <ol style={{ paddingLeft: "1.4em", lineHeight: 1.8 }}>
+        <li>右上角「選擇帳號」→「＋ 建立主辦方錢包」（會自動領測試幣）。</li>
+        <li>到 <Link to="/org/new">主辦方 → 建立活動</Link>：售票方式選「分批搶購」，把「開賣時間」改成 2 分鐘後，其他照預設，按建立。</li>
+        <li>回到這一頁，在活動旁按「授權自己驗票」。</li>
+        <li>右上角「＋ 建立粉絲錢包」，回售票網站買這場活動的票（開賣時間到了才能買）。</li>
+        <li>到「我的票券」打開這張票，點「入場碼文字」展開並複製。</li>
+        <li>右上角切回主辦方錢包，回到這一頁，把入場碼貼到下方「或貼上入場碼文字」，按「驗證」。</li>
+      </ol>
+      <p className="hint">入場碼每 30 秒更新一次，複製後約 1 分鐘內要貼上，過期就回粉絲錢包重新複製。也可以用另一支手機登入主辦方錢包，直接用相機掃 QR code。</p>
     </div>
   );
 }
 
 function Content() {
-  const { contract, signer, address, cfg, chainNow, send } = useApp();
+  const { contract, provider, signer, address, cfg, chainNow, send, isLocal } = useApp();
+  const demo = !isLocal && cfg?.identityMode === "mock";
   const [eventId, setEventId] = useState(null);
   const [result, setResult] = useState(null);
   const [log, setLog] = useState([]);
@@ -39,6 +67,10 @@ function Content() {
   const [pending, setPending] = useState([]);
   const [syncing, setSyncing] = useState(false);
   const [lanes, setLanes] = useState({ lane: 1, lanes: 1 }); // 離線分流：第幾號入口／共幾個入口（1＝不分流）
+  const [gasLow, setGasLow] = useState(false); // 驗票錢包付不出手續費
+  const [retryReason, setRetryReason] = useState(null); // 待補送最近一次失敗的原因
+  const [alerts, setAlerts] = useState([]); // 已放行但被合約拒絕的票：鏈上仍是未使用，要讓驗票員看到
+  const addAlert = (text) => setAlerts((a) => [text, ...a.filter((x) => x !== text)].slice(0, 5));
   const seen = useRef(new Set());
   const seenHolders = useRef(new Set()); // 一人一張入場：已放行的持票人（匿名代號）
   const busy = useRef(false);
@@ -88,6 +120,24 @@ function Content() {
     setPending(list);
     store?.set("pending", list);
   }, [store]);
+
+  // 驗票錢包要有少量 MEC 才能把核銷寫上鏈。2026-12-03 線上真實模式：驗票錢包餘額 0，
+  // 畫面顯示通過、背景核銷卻全部失敗，鏈上票券仍是未使用，驗過的票還能轉讓。
+  const checkGas = useCallback(async () => {
+    if (offline || !provider || !address) return;
+    try {
+      const [bal, fee] = await Promise.all([provider.getBalance(address), provider.getFeeData()]);
+      const need = (fee.gasPrice ?? fee.maxFeePerGas ?? 0n) * 400000n; // 約一筆核銷
+      setGasLow(bal === 0n || bal < need);
+    } catch {
+      /* 讀不到餘額就不提醒 */
+    }
+  }, [offline, provider, address]);
+  useEffect(() => {
+    checkGas();
+    const t = setInterval(checkGas, 60000);
+    return () => clearInterval(t);
+  }, [checkGas]);
 
   const { data, error, loading } = useLoad(async () => {
     const [events, metas] = await Promise.all([loadAllEvents(contract), listEventMeta().catch(() => [])]);
@@ -206,22 +256,32 @@ function Content() {
       store?.set("seen", [...seen.current]);
       if (!t.companion) rememberHolder(t.holder);
       done(true, seatText({ zone: Number(t.zone), seat: Number(t.seat), companion: t.companion }, tokenId), { tokenId, chain: "pending" });
-      // 背景核銷
+      // 背景核銷：失敗不能只在紀錄裡標一下（鏈上仍是未使用，票還能轉讓、退票）
+      const mark = (chain) => setLog((l) => l.map((x) => (x.tokenId === tokenId && x.ok ? { ...x, chain } : x)));
       const gate = contract.connect(signer);
       (code.v === 2
         ? gate.checkInDelegated(code.tokenId, code.window, code.entryKey, code.validUntil, code.auth, code.sig)
         : gate.checkIn(code.tokenId, code.window, code.sig))
         .then((tx) => tx.wait())
-        .then(() => setLog((l) => l.map((x) => (x.tokenId === tokenId && x.ok ? { ...x, chain: "done" } : x))))
+        .then(() => mark("done"))
         .catch((e) => {
           const name = errorName(e, contract.interface);
-          setLog((l) => l.map((x) => (x.tokenId === tokenId && x.ok ? { ...x, chain: name === "TicketUsed" ? "dup" : "failed" } : x)));
+          if (name === "TicketUsed") return mark("dup");
+          if (name) {
+            mark("failed");
+            return addAlert(`票券 #${tokenId} 已放行，但核銷被拒（${explainError(e, contract.interface)}），鏈上仍是未使用`);
+          }
+          // 錢包拒絕、餘額不足、網路問題：排入待補送，每 15 秒重試到寫上鏈為止
+          savePending([...pendingRef.current, { text: String(text).trim(), tokenId, scannedAt: Date.now(), retry: true }]);
+          mark("queued");
+          setRetryReason(chainFailReason(e, contract.interface));
+          checkGas();
         });
     } catch (e) {
       console.error(e);
       done(false, "讀取失敗，請再掃一次");
     }
-  }, [cfg, chainNow, contract, signer, eventId, offline, snapshot, store, savePending, evObj, lanes]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [cfg, chainNow, contract, signer, eventId, offline, snapshot, store, savePending, evObj, lanes, checkGas]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function rememberHolder(h) {
     seenHolders.current.add(h);
@@ -248,21 +308,31 @@ function Content() {
           ? await gate.checkInLateDelegated(code.tokenId, code.window, code.entryKey, code.validUntil, code.auth, code.sig)
           : await gate.checkInLate(code.tokenId, code.window, code.sig);
         await tx.wait();
-        setLog((l) => [{ ok: true, why: `票券 #${item.tokenId} 補送上鏈`, ms: 0, at: now(), chain: "done" }, ...l].slice(0, 20));
+        setLog((l) => [{ ok: true, why: `票券 #${item.tokenId} 補送上鏈`, ms: 0, at: now(), chain: "done" },
+          ...l.map((x) => (x.tokenId === item.tokenId && x.ok && x.chain === "queued" ? { ...x, chain: "done" } : x))].slice(0, 20));
       } catch (e) {
         const name = errorName(e, contract.interface);
         if (!name) {
-          left.push(item); // 網路問題：稍後再試
+          left.push(item); // 網路問題、錢包拒絕、餘額不足：稍後再試
+          setRetryReason(chainFailReason(e, contract.interface));
+          continue;
+        }
+        if (name === "TicketUsed" && item.retry) {
+          // 線上核銷其實已經上鏈（只是當時沒等到結果）：不算重複入場
+          setLog((l) => l.map((x) => (x.tokenId === item.tokenId && x.ok && x.chain === "queued" ? { ...x, chain: "done" } : x)));
           continue;
         }
         const why = name === "TicketUsed" ? `⚠ 票券 #${item.tokenId} 重複入場（其他入口已核銷）` : `票券 #${item.tokenId} 補送被拒（${name}）`;
         setLog((l) => [{ ok: false, why, ms: 0, at: now() }, ...l].slice(0, 20));
+        if (name !== "TicketUsed") addAlert(`票券 #${item.tokenId} 已放行，但補送被拒（${explainError(e, contract.interface)}），鏈上仍是未使用`);
       }
     }
     savePending(left);
+    if (!left.length) setRetryReason(null);
+    else checkGas();
     setSyncing(false);
     flushing.current = false;
-  }, [offline, contract, signer, savePending]);
+  }, [offline, contract, signer, savePending, checkGas]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (offline || !pending.length) return;
@@ -279,17 +349,40 @@ function Content() {
 
   if (loading && !data) return <Loading />;
   if (error) return <ErrorBox error={error} />;
-  if (!data.length) return ownCard || (
+  if (!data.length) return ownCard || (demo ? (
+    <>
+      <div className="notice warn">這個錢包還沒有可以驗票的活動。照下面的步驟自己建一場就能體驗。</div>
+      <DemoGateGuide />
+    </>
+  ) : (
     <div className="notice warn">
       這個錢包沒有被任何活動授權驗票，也沒有用這個錢包建立的活動。
-      驗票人員只能驗「授權給他的活動」：請用建立活動的那個錢包到「驗票」頁按「授權自己驗票」，或請主辦方在管理頁新增你的錢包地址。
-      首頁的示範活動是平台錢包建立的，要驗票請先用目前的錢包自己建一場活動。
+      驗票人員只能驗「授權給他的活動」：主辦方可以在這一頁按「授權自己驗票」，或在活動管理頁新增驗票人員的錢包地址。
     </div>
-  );
+  ));
 
   return (
     <>
       {ownCard}
+      {gasLow && (
+        <div className="notice bad">
+          <b>這個驗票錢包沒有 MEC，核銷寫不上鏈。</b>
+          畫面會顯示「通過」，但鏈上這張票仍是未使用，持票人還能轉讓或退票。
+          請先轉入少量 MEC 到 <code style={{ wordBreak: "break-all" }}>{address}</code>（0.1 MEC 就能核銷很多張）。
+        </div>
+      )}
+      {!offline && pending.length > 0 && (
+        <div className="notice bad">
+          <b>{pending.length} 張票已放行，但還沒寫上鏈</b>（{pending.map((p) => `#${p.tokenId}`).join("、")}）。
+          {retryReason && <>{retryReason}。</>}每 15 秒自動重試；寫上鏈之前，這些票仍可被轉讓或退票。
+        </div>
+      )}
+      {alerts.map((a) => (
+        <div key={a} className="notice bad row between" style={{ gap: 8 }}>
+          <span>{a}</span>
+          <button className="btn small ghost" onClick={() => setAlerts((x) => x.filter((y) => y !== a))}>知道了</button>
+        </div>
+      ))}
       {result && (
         <div className={`gate-result ${result.ok ? "pass" : "fail"}`} onClick={() => { setResult(null); busy.current = false; }}>
           <div>
@@ -372,6 +465,13 @@ function Content() {
       )}
     </>
   );
+}
+
+/** 核銷交易沒送出去的原因（白話）：會重試的情況才用這個 */
+function chainFailReason(e, iface) {
+  if (e?.code === "ACTION_REJECTED" || e?.code === 4001) return "你在錢包按了拒絕：請在錢包按確認，否則這張票沒有真正核銷";
+  if (e?.code === "INSUFFICIENT_FUNDS" || /insufficient funds/i.test(e?.message || "")) return "驗票錢包的 MEC 不夠付手續費，請先轉入少量 MEC";
+  return explainError(e, iface);
 }
 
 // 入口設定的下拉選單要嵌在句子裡（全域樣式是整行寬）
