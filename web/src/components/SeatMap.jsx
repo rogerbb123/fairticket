@@ -1,10 +1,11 @@
-// 座位圖與「請選擇區域」：座位圖只給人看，選區在價位卡上點。
+// 座位圖與「請選擇區域」：選區在價位卡上點；分批搶購的自動示意圖也能直接點票區（只是捷徑，鍵盤與讀屏用價位卡）。
 // 依價位分組（例如搖滾 A、搖滾 B 同一張卡），每區是卡片裡的一格；無障礙席自成一組。
 // 主辦方沒有上傳座位圖時，依票價自動畫示意圖：每個價位一圈，同價位的票區左右分開。
 import { useState } from "react";
 import { ChevronDown, Search } from "lucide-react";
 import { mec } from "../lib/chain";
 import { areaSummary } from "../lib/tiers";
+import { zoneAt } from "../lib/seatColors";
 
 /** 票價高到低，同價位依票區編號 */
 export const byPrice = (a, b) => (b.price > a.price ? 1 : b.price < a.price ? -1 : a.index - b.index);
@@ -135,9 +136,25 @@ export function ZoneCards({ items, value, onPick, chip, groupSub, label = "票�
   );
 }
 
-/** zones：[{ index, name, color, price, accessible, disabled }]；image：座位圖網址，沒有就畫自動示意圖 */
-export function SeatMap({ zones, image, value = null }) {
+/** zones：[{ index, name, color, price, accessible, disabled, left }]；image：座位圖網址，沒有就畫自動示意圖；onPick：點票區 */
+export function SeatMap({ zones, image, value = null, onPick }) {
   if (!image && !(zones?.length > 1)) return null;
+  if (image && onPick) {
+    // 點座位圖上的色塊：用顏色對應票區（只是捷徑，鍵盤與讀屏用價位卡）
+    const pick = async (e) => {
+      const r = e.currentTarget.getBoundingClientRect();
+      const i = await zoneAt(image, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, zones);
+      if (i != null) onPick(i);
+    };
+    return (
+      <figure className="smap">
+        <div className="smap-frame is-pick" onClick={pick}>
+          <img src={image} alt="座位圖" loading="lazy" />
+        </div>
+        <figcaption className="hint">點座位圖上的區域可以直接選 · <a href={image} target="_blank" rel="noreferrer">看大圖</a></figcaption>
+      </figure>
+    );
+  }
   if (image) {
     return (
       <figure className="smap">
@@ -149,14 +166,14 @@ export function SeatMap({ zones, image, value = null }) {
   }
   return (
     <figure className="smap">
-      <AutoMap tiers={priceTiers(zones)} value={value} />
+      <AutoMap tiers={priceTiers(zones)} value={value} onPick={onPick} />
       <figcaption className="hint">示意圖</figcaption>
     </figure>
   );
 }
 
-/** 自動示意圖：舞台在上，每個價位一圈，同價位的票區把那一圈左右切開；選到的區會亮起 */
-function AutoMap({ tiers, value }) {
+/** 自動示意圖：舞台在上，每個價位一圈，同價位的票區把那一圈左右切開；選到的區會亮起；可點時標出剩餘張數 */
+function AutoMap({ tiers, value, onPick }) {
   const cx = 160, cy = 26, r0 = 40, n = tiers.length, band = Math.min(30, 120 / n), gap = 2.5;
   const rad = (d) => (d * Math.PI) / 180;
   const pt = (r, d) => [cx + r * Math.cos(rad(d)), cy - r * Math.sin(rad(d))];
@@ -175,10 +192,13 @@ function AutoMap({ tiers, value }) {
         return t.zones.map((z, j) => {
           const a = 200 + j * (span + gap), b = a + span;
           const [tx, ty] = pt((ri + ro) / 2, (a + b) / 2);
+          const left = onPick && band >= 24 && z.left != null; // 圈夠寬才放第二行
           return (
-            <g key={z.index} className={`zmap-zone is-static${value === z.index ? " on" : ""}${z.disabled ? " off" : ""}`} style={{ "--zone": z.color }}>
+            <g key={z.index} className={`zmap-zone${onPick ? "" : " is-static"}${value === z.index ? " on" : ""}${value != null && value !== z.index ? " dim" : ""}${z.disabled ? " off" : ""}`}
+              style={{ "--zone": z.color }} onClick={onPick ? () => onPick(z.index) : undefined}>
               <path d={sector(ri, ro, a, b)} />
-              <text x={tx} y={ty} style={k > 2 ? { fontSize: "9px" } : undefined}>{z.name}</text>
+              <text x={tx} y={left ? ty - 6 : ty} style={k > 2 ? { fontSize: "9px" } : undefined}>{z.name}</text>
+              {left && <text x={tx} y={ty + 7} className="zmap-left">剩 {z.left}</text>}
             </g>
           );
         });

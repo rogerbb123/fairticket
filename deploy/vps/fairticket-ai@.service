@@ -1,0 +1,19 @@
+# AI 風險分數服務：fairticket-ai@real（真實）、fairticket-ai@demo（體驗）
+# 設定在 /etc/fairticket/ai-<real|demo>.env；鏈上快取存在 /opt/fairticket/ai/data，重開不用重新同步
+[Unit]
+Description=FairTicket AI 服務 (%i)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=fairticket
+WorkingDirectory=/opt/fairticket/ai
+Environment=PYTHONIOENCODING=utf-8
+Environment=PATH=/opt/fairticket/.venv/bin:/usr/local/bin:/usr/bin:/bin
+EnvironmentFile=/etc/fairticket/ai-%i.env
+ExecStart=/opt/fairticket/.venv/bin/uvicorn fairticket_ai.api:app --host 127.0.0.1 --port ${AI_PORT}
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

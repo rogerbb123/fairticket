@@ -708,6 +708,9 @@ textarea { min-height: 90px; resize: vertical; }
 .zmap-zone text { fill: var(--text-strong); font-size: 11px; font-weight: 800; text-anchor: middle; dominant-baseline: middle; pointer-events: none; }
 .zmap-zone.off { cursor: not-allowed; }
 .zmap-zone.off path { fill-opacity: 0.08; stroke-dasharray: 4 3; }
+.zmap-zone.dim path { fill-opacity: 0.2; }
+.zmap-zone.dim:hover path { fill-opacity: 0.6; }
+.zmap-zone text.zmap-left { font-size: 9px; font-weight: 600; }
 .zone-list { display: grid; gap: 0; border: 1px solid var(--line); }
 .zone-row { background: var(--surface); border-bottom: 1px dashed var(--line); }
 .zone-row:last-child { border-bottom: 0; }
@@ -722,8 +725,6 @@ textarea { min-height: 90px; resize: vertical; }
 .zone-swatch { width: 12px; height: 32px; }
 .zone-swatch.inline { display: inline-block; width: 10px; height: 10px; vertical-align: 0; }
 .zone-name { font-weight: 900; font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.zone-price { font-family: var(--font-num); font-stretch: 75%; font-weight: 800; font-size: 1.1rem; white-space: nowrap; }
-.zone-wait { display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding: 0 14px 12px; flex-wrap: wrap; }
 .zone-obs { margin: 0 0 0 52px; font-size: 0.86rem; }
 .zone-obs-note { margin-left: 52px; width: calc(100% - 52px); }
 .zone-obs-badge, .zone-pick .zone-obs-badge { grid-column: 2 / -1; justify-self: start; }
@@ -1196,6 +1197,7 @@ textarea { min-height: 90px; resize: vertical; }
 .smap-frame { display: block; line-height: 0; border: 1px solid var(--line); background: var(--qr-paper); cursor: zoom-in; }
 .smap-frame img { display: block; width: 100%; height: auto; }
 .smap-frame:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.smap-frame.is-pick { cursor: pointer; }
 .smap figcaption { margin: 0; }
 .zmap-zone.is-static { cursor: default; }
 .smap-inline { display: none; }
@@ -1219,6 +1221,7 @@ textarea { min-height: 90px; resize: vertical; }
 .buy-head .meta-row { margin: 0; color: var(--muted); }
 .buy-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 480px); gap: 40px; align-items: start; }
 .buy-map { position: sticky; top: 84px; min-width: 0; }
+.buy-map .zmap { max-width: 560px; }
 .buy-panel { min-width: 0; }
 
 /* 價位卡＋區塊格子 */
@@ -1249,14 +1252,9 @@ textarea { min-height: 90px; resize: vertical; }
 .zchip.is-soldout.on .zchip-name { color: var(--text); }
 .zchip.is-soldout.on .zchip-sub { color: var(--muted); }
 .zchip:disabled { cursor: not-allowed; opacity: 0.5; }
-.zone-detail { display: grid; gap: 10px; padding: 12px 14px; margin-bottom: 14px; border: 1px solid var(--line); border-left: 5px solid var(--zone); background: var(--surface); }
-.zone-detail-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.zone-detail-head b { font-weight: 900; font-size: 1.05rem; color: var(--text-strong); }
-.zone-detail .obs-ack { margin: 0; }
-.zone-detail .zone-wait { padding: 0; justify-content: space-between; }
 .buy-bar {
-  /* 停在底部導覽列上方：手機的導覽列貼底約 48px，電腦的浮在離底 20px 處約 48px 高 */
-  position: sticky; bottom: calc(52px + env(safe-area-inset-bottom)); z-index: 3; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 14px;
+  /* 貼齊畫面底部（手機貼齊底部分頁列，約 49px，多壓 1px 在分頁列下面），不留縫，下面的內容才不會從縫裡露出來 */
+  position: sticky; bottom: calc(48px + env(safe-area-inset-bottom)); z-index: 3; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 14px;
   margin: 0 0 12px; padding: 14px; background: var(--surface); border: 1px solid var(--line); border-top: 3px solid var(--brand);
   box-shadow: 0 -14px 28px var(--black-30);
 }
@@ -1264,7 +1262,9 @@ textarea { min-height: 90px; resize: vertical; }
 .buy-bar-sum b { font-weight: 900; color: var(--text-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .buy-bar-sum small { color: var(--muted); font-size: 0.78rem; }
 .buy-bar .buy-btn { grid-column: 1 / -1; min-height: 52px; font-size: 1.05rem; }
-@media (min-width: 900px) { .buy-bar { bottom: 12px; } }
+.buy-bar-note { grid-column: 1 / -1; margin: 0; }
+.buy-bar .obs-ack { margin: 0; }
+@media (min-width: 900px) { .buy-bar { bottom: 0; } }
 
 @media (max-width: 900px) {
   .buy-cols { grid-template-columns: minmax(0, 1fr); gap: 20px; }
@@ -1339,7 +1339,7 @@ textarea { min-height: 90px; resize: vertical; }
 .zcard-head .zcard-status { grid-area: status; justify-self: end; font-style: normal; font-weight: 800; font-size: 0.85rem; color: var(--brand); white-space: nowrap; }
 .zcard-chev { grid-area: chev; align-self: center; color: var(--muted); transition: transform 0.25s var(--ease-bounce); }
 .zcard.is-open .zcard-chev { transform: rotate(180deg); }
-.zcard.has-pick { box-shadow: 0 0 0 2px var(--zone); }
+.zcard.has-pick { box-shadow: inset 0 0 0 2px var(--zone); } /* 往內畫，不會從底部購買列兩側露出來 */
 .zcard-head[aria-pressed="true"] { background: color-mix(in srgb, var(--zone) 22%, transparent); }
 .zcard.is-soldout .zcard-name { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 1px; }
 .zcard.is-soldout .zcard-status, .zcard.is-few .zcard-status { color: var(--muted); }

@@ -6,7 +6,7 @@ import { Link, useParams } from "react-router-dom";
 import { ShieldAlert, ShieldCheck } from "lucide-react";
 import { useApp, useLoad } from "../lib/app";
 import { getEventMeta } from "../lib/api";
-import { fmtTime, loadEvent, queryLogs, short, zoneInfo } from "../lib/chain";
+import { batchName, fmtTime, loadEvent, queryLogs, short, zoneInfo } from "../lib/chain";
 import { batchRandomness, NONE, shuffleBatch } from "../lib/signing";
 import { verifyDraw } from "../lib/drawVerification";
 import { ErrorBox, Loading } from "../components/ui";
@@ -217,7 +217,7 @@ function BatchVerify({ ev, meta, result, refresh, address, cfg }) {
   const anchorOk = focus?.anchorTime != null ? focus.anchorTime >= focus.end : null;
   const steps = [
     { title: `每 ${ev.batchSecs} 秒一批`, time: fmtTime(ev.regStart), text: "開賣後依下單時間分批，早一批一定先處理", state: "ok" },
-    { title: focus ? `第 ${focus.batch + 1} 批結束` : "一批結束", time: focus ? fmtTime(focus.end) : null, text: "這一批的訂單從這一刻起固定", state: focus ? "ok" : "wait" },
+    { title: focus ? `${batchName(ev, focus.batch)}結束` : "一批結束", time: focus ? fmtTime(focus.end) : null, text: "這一批的訂單從這一刻起固定", state: focus ? "ok" : "wait" },
     { title: "區塊鏈產生隨機數", time: focus?.anchorTime ? fmtTime(focus.anchorTime) : null, text: focus && !focus.anchorBlock ? "這批只有一筆訂單，不用洗牌" : "批次結束後才出現，下單時沒人知道", state: !focus ? "wait" : !focus.anchorBlock ? "ok" : anchorOk ? "ok" : "bad" },
     { title: "同一批隨機排序配位", text: allOk ? "重算的順序和實際配位一樣" : checked.length ? "有批次和重算結果不一致" : "還沒有已結算的批次", state: allOk ? "ok" : checked.length ? "bad" : "wait" },
   ];
@@ -237,7 +237,7 @@ function BatchVerify({ ev, meta, result, refresh, address, cfg }) {
           <h2 style={{ marginBottom: 4 }}>你的訂單</h2>
           <ul className="list" style={{ margin: 0 }}>
             {mine.map(({ r, o, i }) => (
-              <li key={`${r.batch}-${i}`}>第 <b>{r.batch + 1}</b> 批（共 {r.n} 筆），你排第 <b>{i + 1}</b> 個：{zoneInfo(meta, ev, o.zone).name} {o.qty} 張，<b>{o.ok ? "已配位" : "售完退款"}</b></li>
+              <li key={`${r.batch}-${i}`}><b>{batchName(ev, r.batch)}</b>（共 {r.n} 筆），你排第 <b>{i + 1}</b> 個：{zoneInfo(meta, ev, o.zone).name} {o.qty} 張，<b>{o.ok ? "已配位" : "售完退款"}</b></li>
             ))}
           </ul>
         </div>
@@ -253,7 +253,7 @@ function BatchVerify({ ev, meta, result, refresh, address, cfg }) {
         {result.map((r) => (
           <div key={r.batch} style={{ marginTop: 14 }}>
             <div className="row between">
-              <b>第 {r.batch + 1} 批 · {r.n} 筆訂單</b>
+              <b>{batchName(ev, r.batch)} · {r.n} 筆訂單</b>
               {!r.settled ? <span className="badge brand">尚未結算</span> : r.randOk && r.orderOk ? <span className="badge ok">✓ 一致</span> : <span className="badge bad">✗ 不一致</span>}
             </div>
             {r.blockHash && <p className="small muted" style={{ margin: "4px 0" }}>錨定區塊 #{r.anchorBlock} · 亂數 <code>{r.randomness}</code></p>}

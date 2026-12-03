@@ -189,6 +189,13 @@ export function fmtTime(unix) {
   return new Date(unix * 1000).toLocaleString("zh-TW", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
 }
 
+// 批次名稱：開賣搶購時說「第 N 批」；賣久了批次編號會到幾千，改用這一批的開始時間
+export function batchName(ev, batch) {
+  if (batch < 100) return `第 ${batch + 1} 批`;
+  const t = new Date((ev.regStart + batch * ev.batchSecs) * 1000);
+  return `${t.toLocaleString("zh-TW", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false })} 那一批`;
+}
+
 export function fmtCountdown(sec) {
   if (sec <= 0) return "時間到";
   const d = Math.floor(sec / 86400);

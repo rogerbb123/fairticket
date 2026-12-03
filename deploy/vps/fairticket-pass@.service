@@ -1,0 +1,17 @@
+# 身分驗證服務：fairticket-pass@real（真實）、fairticket-pass@demo（體驗）
+# 設定在 /etc/fairticket/pass-<real|demo>.env
+[Unit]
+Description=FairTicket 身分驗證服務 (%i)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=fairticket
+WorkingDirectory=/opt/fairticket
+EnvironmentFile=/etc/fairticket/pass-%i.env
+ExecStart=/usr/bin/node pass-service/src/server.js
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

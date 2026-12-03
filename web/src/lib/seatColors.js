@@ -126,3 +126,62 @@ export function analyzePixels(data, w, h) {
     return { color: hex(c.r, c.g, c.b), blocks: mine.length, share: c.n / colored, y: mine.length ? mine.reduce((s, k) => s + k.cy, 0) / mine.length : 1 };
   }).filter((t) => t.blocks > 0).sort((a, b) => a.y - b.y).map(({ color, blocks, share }) => ({ color, blocks, share }));
 }
+
+// ── 座位圖點選：點到的位置換成票區 ──
+const pixelCache = new Map();
+function loadPixels(src) {
+  if (!pixelCache.has(src)) {
+    pixelCache.set(src, loadImage(src).then((img) => {
+      const scale = Math.min(1, MAX_W / (img.naturalWidth || MAX_W));
+      const w = Math.max(1, Math.round((img.naturalWidth || MAX_W) * scale));
+      const h = Math.max(1, Math.round((img.naturalHeight || MAX_W) * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(img, 0, 0, w, h);
+      return { data: ctx.getImageData(0, 0, w, h).data, w, h };
+    }).catch(() => null)); // 別的網站的圖不允許讀像素：就不支援點選
+  }
+  return pixelCache.get(src);
+}
+
+const rgbOf = (hexColor) => {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hexColor || "");
+  if (!m) return null;
+  const v = parseInt(m[1], 16);
+  return { r: v >> 16, g: (v >> 8) & 255, b: v & 255 };
+};
+
+/**
+ * 座位圖上 (fx, fy)（0–1）對應的票區：讀那一點附近的顏色，找顏色最接近的票區。
+ * 同色兩區（搖滾 A／B、看台左／右）左半邊給編號小的；同色超過兩區分不出來、或讀不到顏色時回傳 null。
+ */
+export async function zoneAt(src, fx, fy, zones) {
+  const px = await loadPixels(src);
+  if (!px) return null;
+  const { data, w, h } = px;
+  const cx = Math.round(fx * (w - 1)), cy = Math.round(fy * (h - 1));
+  let hit = null; // 點到區名文字時往外找最近的彩色像素
+  for (let r = 0; r <= 8 && !hit; r++) {
+    for (let y = cy - r; y <= cy + r && !hit; y++) {
+      for (let x = cx - r; x <= cx + r && !hit; x++) {
+        if (x < 0 || y < 0 || x >= w || y >= h) continue;
+        const i = (y * w + x) * 4;
+        if (data[i + 3] >= 128 && colorful(data[i], data[i + 1], data[i + 2])) hit = { r: data[i], g: data[i + 1], b: data[i + 2] };
+      }
+    }
+  }
+  if (!hit) return null;
+  let best = null, bd = 70 ** 2;
+  for (const z of zones) {
+    const c = rgbOf(z.color);
+    const d = c ? dist2(c, hit.r, hit.g, hit.b) : Infinity;
+    if (d < bd) { bd = d; best = z.color.toLowerCase(); }
+  }
+  if (!best) return null;
+  const same = zones.filter((z) => z.color?.toLowerCase() === best).sort((a, b) => a.index - b.index);
+  if (same.length === 1) return same[0].index;
+  if (same.length === 2) return same[fx < 0.5 ? 0 : 1].index;
+  return null;
+}

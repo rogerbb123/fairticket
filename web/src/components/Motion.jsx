@@ -101,7 +101,7 @@ export function DrawReveal({ storageKey, won, number, title, detail }) {
     <section className={`reveal ${done ? (won ? "is-win" : "is-wait") : "is-rolling"}`}>
       <Mascot mood={done ? (won ? "jump" : "sad") : "idle"} className="reveal-mascot" />
       <div className="reveal-body">
-        <span className="reveal-num" aria-hidden={!done || undefined}>#{done ? String(number).padStart(4, "0") : roll}</span>
+        {(!done || number != null) && <span className="reveal-num" aria-hidden={!done || undefined}>#{done ? String(number).padStart(4, "0") : roll}</span>}
         <span className="sr-only" aria-live="polite">{done ? `開獎結果：${title}` : ""}</span>
         {done ? (
           <>
