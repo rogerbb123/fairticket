@@ -47,6 +47,13 @@ export function NeedAccount({ children, text = "請先在右上角選擇帳號" 
 
 const GROUPS = { fan: "粉絲", organizer: "主辦方", gate: "驗票人員", attacker: "紅隊（同一個 ME ID 的 5 個錢包）", admin: "平台" };
 
+/** 帳號顯示名稱：示範帳號、體驗帳號用名字，其他用縮短的地址 */
+export function accountLabel(cfg, account, address) {
+  if (account?.kind === "demo") return (cfg?.demoAccounts || []).find((d) => d.index === account.index)?.label || short(address);
+  if (account?.kind === "burner") return loadBurners().find((b) => b.id === account.id)?.name || short(address);
+  return short(address);
+}
+
 export function AccountPicker() {
   const { cfg, isLocal, address, account, chooseAccount } = useApp();
   const [open, setOpen] = useState(false);
@@ -56,8 +63,7 @@ export function AccountPicker() {
   const demoMode = !isLocal && cfg?.identityMode === "mock"; // 體驗模式：模擬身分
   const realMode = !!cfg && !isLocal && !demoMode; // 真實模式：只接受瀏覽器錢包（MetaMask 等）
   const hasWallet = typeof window !== "undefined" && !!window.ethereum;
-  const label = account?.kind === "demo" ? demo.find((d) => d.index === account.index)?.label
-    : account?.kind === "burner" ? burners.find((b) => b.id === account.id)?.name || short(address) : short(address);
+  const label = accountLabel(cfg, account, address);
   const newBurner = (name) => {
     const b = addBurner(name);
     chooseAccount({ kind: "burner", id: b.id, key: b.key });

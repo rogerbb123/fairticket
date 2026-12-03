@@ -379,7 +379,6 @@ textarea { min-height: 90px; resize: vertical; }
 .segmented button.on { background: var(--text-strong); color: var(--bg); }
 
 .qr-wrap { display: grid; place-items: center; padding: 16px; background: var(--qr-paper); }
-.ring { width: 64px; height: 64px; }
 .bright { background: var(--qr-paper) !important; color: var(--ink-on-light) !important; }
 .table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
 .table th, .table td { padding: 8px; border-bottom: 1px dashed var(--line); text-align: left; }
@@ -612,50 +611,58 @@ textarea { min-height: 90px; resize: vertical; }
 .events-page .events-head .section-count { color: var(--ink-on-light); }
 .section-more { font-weight: 700; color: var(--brand); white-space: nowrap; }
 
-/* 節目單：一場一列——日期、海報縮圖、名稱與場地、票價 */
-.event-list { display: grid; border-top: 2px solid var(--text-strong); }
+/* 活動列：一場活動一張橫的票——左邊海報，撕線右邊是票根（日期、售票狀態、票價） */
+.event-list { display: grid; gap: 20px; --stub: #f3e7d6; --stub-ink: #1a120b; --stub-muted: #57483b; }
 .event-row {
-  display: grid; grid-template-columns: 92px 168px minmax(0, 1fr) minmax(0, 240px);
-  grid-template-areas: "date thumb main facts"; gap: 24px; align-items: center;
-  padding: 20px 0; border-bottom: 1px solid var(--line); color: var(--text);
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 240px; min-height: 150px;
+  border-radius: 14px; overflow: hidden; color: var(--text); box-shadow: 0 14px 32px rgba(0, 0, 0, 0.35);
 }
 .event-row:hover { text-decoration: none; }
-.event-row:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
-.er-date { grid-area: date; display: grid; gap: 2px; }
-.er-d { font-family: var(--font-num); font-stretch: 62%; font-weight: 800; font-size: 2.4rem; line-height: 1; color: var(--text-strong); font-variant-numeric: tabular-nums; }
-.er-w { font-size: 0.85rem; color: var(--muted); }
-.er-thumb { grid-area: thumb; position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: var(--surface-2); }
-.er-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform 0.5s var(--ease-out); }
-.event-row:hover .er-thumb img { transform: scale(1.04); }
-.er-mascot { position: absolute; left: 25%; top: 12%; width: 50%; height: 76%; }
-.er-main { grid-area: main; min-width: 0; }
-.er-kind { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 0 0 4px; font-size: 0.85rem; color: var(--muted); }
-.er-kind .badge, .er-kind .mode-tag { padding: 0; border: 0; background: none; color: var(--muted); font-size: 0.85rem; font-weight: 500; }
-.er-kind .badge.brand { color: var(--brand); font-weight: 700; }
-.er-kind .badge.ok { color: var(--ok); font-weight: 700; }
-.er-kind .badge.warn { color: var(--warn); }
-.er-kind .badge.bad { color: var(--bad); }
-.er-cat { color: var(--text-strong); font-weight: 700; }
-.event-row h3 { margin: 0; font-size: 1.4rem; line-height: 1.3; transition: color 0.2s var(--ease-out); }
-.event-row:hover h3 { color: var(--brand); }
-.er-venue { margin: 4px 0 0; color: var(--muted); font-size: 0.92rem; }
-.er-facts { grid-area: facts; display: grid; justify-items: end; gap: 2px; text-align: right; font-size: 0.88rem; color: var(--muted); }
-.er-facts b { font-family: var(--font-num); font-stretch: 75%; font-weight: 800; font-size: 1.3rem; color: var(--text-strong); }
-.er-hot { color: var(--brand); font-weight: 700; }
-@media (max-width: 900px) {
-  .event-row { grid-template-columns: 72px 140px minmax(0, 1fr); grid-template-areas: "date thumb main" "date thumb facts"; gap: 8px 18px; align-items: start; }
-  .er-facts { display: flex; flex-wrap: wrap; align-items: baseline; justify-items: start; gap: 2px 12px; text-align: left; }
+.event-row:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 3px; }
+.er-art { position: relative; display: flex; align-items: flex-end; min-height: 150px; overflow: hidden; background: #171a20; }
+.er-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 0.7s var(--ease-out); }
+.er-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(14, 16, 20, 0.92) 0%, rgba(14, 16, 20, 0.6) 50%, rgba(14, 16, 20, 0.1) 100%); }
+.event-row:hover .er-art img { transform: scale(1.05); }
+.er-mascot { position: absolute; right: 8%; top: 14%; width: 22%; height: 72%; opacity: 0.9; }
+.er-main { position: relative; z-index: 1; min-width: 0; padding: 20px 26px; }
+.er-kind { margin: 0 0 2px; font-size: 0.875rem; color: #c9ced6; }
+.event-row h3 { margin: 0; font-size: 1.5rem; font-weight: 900; line-height: 1.3; color: #fff; overflow-wrap: anywhere; }
+.er-stub {
+  position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; padding: 16px 20px;
+  background: var(--stub); color: var(--stub-ink); border-left: 2px dashed rgba(26, 18, 11, 0.35);
 }
+.er-stub::before, .er-stub::after { content: ""; position: absolute; left: -12px; width: 22px; height: 22px; border-radius: 50%; background: var(--bg); }
+.er-stub::before { top: -11px; }
+.er-stub::after { bottom: -11px; }
+.er-stub p { margin: 0; }
+.er-date { line-height: 1.1; }
+.er-d { font-family: var(--font-num); font-stretch: 62%; font-weight: 900; font-size: 2rem; font-variant-numeric: tabular-nums; }
+.er-w { margin-left: 6px; font-size: 0.875rem; color: var(--stub-muted); }
+.er-status { font-size: 0.875rem; font-weight: 700; color: var(--stub-muted); }
+.er-status.ok { color: #166534; }
+.er-status.lottery { color: #1e40af; }
+.er-status.soon { color: #4a4038; }
+.er-status.bad { color: #9f1239; }
+.er-price b { font-family: var(--font-num); font-stretch: 75%; font-weight: 800; font-size: 1.15rem; }
+.er-price span { font-size: 0.8125rem; color: var(--stub-muted); }
+.event-row.is-ended .er-art img { filter: grayscale(1) brightness(0.6); }
+.event-row.is-ended .er-stub { background: #e4ddd3; }
 @media (max-width: 640px) {
-  .event-row { grid-template-columns: 104px minmax(0, 1fr); grid-template-areas: "thumb date" "thumb main" "facts facts"; gap: 4px 14px; padding: 16px 0; }
-  .er-date { display: flex; align-items: baseline; gap: 8px; }
-  .er-d { font-size: 1.35rem; }
-  .event-row h3 { font-size: 1.15rem; }
-  .er-facts { margin-top: 8px; }
+  .event-row { grid-template-columns: minmax(0, 1fr); }
+  .er-art { min-height: 128px; }
+  .er-main { padding: 16px 18px; }
+  .event-row h3 { font-size: 1.2rem; }
+  .er-stub { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 2px 14px; padding: 12px 18px; border-left: 0; border-top: 2px dashed rgba(26, 18, 11, 0.35); }
+  .er-stub::before, .er-stub::after { top: -12px; bottom: auto; }
+  .er-stub::before { left: -11px; }
+  .er-stub::after { left: auto; right: -11px; }
+  .er-d { font-size: 1.5rem; }
+  .er-status { grid-column: 2; grid-row: 1; justify-self: end; text-align: right; }
+  .er-price { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .er-thumb img, .event-row h3 { transition: none; }
-  .event-row:hover .er-thumb img { transform: none; }
+  .er-art img { transition: none; }
+  .event-row:hover .er-art img { transform: none; }
 }
 .photo-credit { margin: 24px auto 0; font-size: 0.8rem; color: var(--muted); }
 
@@ -744,7 +751,6 @@ textarea { min-height: 90px; resize: vertical; }
 .seat-chip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 8px; border: 1.5px solid var(--line-strong); color: var(--text); font-weight: 800; font-size: 0.92rem; }
 .seat-chip::before { content: ""; width: 6px; height: 18px; background: var(--zone, var(--brand)); flex: none; }
 .seat-chip:hover { background: var(--surface-2); text-decoration: none; }
-.seat-big { font-family: var(--font-num); font-stretch: 62%; font-weight: 900; font-size: 1.9rem; margin: 2px 0 4px; }
 .dot-pulse { width: 7px; height: 7px; border-radius: 50%; background: currentColor; display: inline-block; margin-right: 2px; animation: ft-pulse 1s ease-in-out infinite; }
 @keyframes ft-pulse { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
 
@@ -777,17 +783,32 @@ textarea { min-height: 90px; resize: vertical; }
 .my-ticket-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
 /* 入場碼：通行證造型 */
-.pass { position: relative; margin-top: 16px; overflow: hidden; background: var(--surface); border: 1px solid var(--line); text-align: center; }
-.pass-head { padding: 26px 24px 22px; background: var(--g-stage); color: var(--text-strong); }
-.pass-head h2 { margin: 0; color: var(--text-strong); }
-.pass-head .seat-big { margin: 6px 0; font-size: 2.4rem; }
-.pass-meta { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; margin: 0; font-size: 0.86rem; }
-.pass-body { position: relative; padding: 24px; border-top: 2px dashed var(--line-strong); }
-.pass-body::before, .pass-body::after { content: ""; position: absolute; top: -11px; width: 20px; height: 20px; border-radius: 50%; background: var(--bg); }
-.pass-body::before { left: -11px; }
-.pass-body::after { right: -11px; }
-.pass.bright .pass-head { background: var(--qr-paper); color: var(--ink-on-light); }
-.pass.bright .pass-head h2 { color: var(--ink-on-light); }
+/* 入場碼：海報在上、撕線下面是票根（QR code、倒數、持票人／區／座號） */
+.epass { max-width: 420px; margin: 8px auto 0; }
+.pass-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; font-size: 0.875rem; color: var(--muted); }
+.pass-back { font-size: 1rem; font-weight: 700; color: var(--text-strong); }
+.pass-poster { position: relative; display: flex; align-items: flex-end; min-height: 200px; margin-top: 8px; border-radius: 16px 16px 4px 4px; overflow: hidden; background: #171a20; box-shadow: 0 24px 50px rgba(0, 0, 0, 0.45); }
+.pass-poster img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.pass-poster::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(14, 16, 20, 0.92) 0%, rgba(14, 16, 20, 0) 65%); }
+.pass-title { position: relative; z-index: 1; padding: 18px 22px; color: #fff; }
+.pass-title h2 { margin: 0; font-size: 1.6rem; font-weight: 900; line-height: 1.25; color: #fff; }
+.pass-title p { margin: 2px 0 0; color: #eceef1; }
+.pass-stub { position: relative; display: grid; justify-items: center; gap: 12px; margin-top: -1px; padding: 22px 22px 18px; background: #f3e7d6; color: #1a120b; border-top: 2px dashed rgba(26, 18, 11, 0.35); border-radius: 4px 4px 16px 16px; }
+.pass-stub::before, .pass-stub::after { content: ""; position: absolute; top: -12px; width: 22px; height: 22px; border-radius: 50%; background: var(--bg); }
+.pass-stub::before { left: -11px; }
+.pass-stub::after { right: -11px; }
+.pass-stub .qr-wrap { padding: 8px; background: #fff; }
+.qr-wait { display: grid; place-items: center; width: 232px; height: 232px; }
+.pass-timer { display: grid; gap: 6px; width: min(100%, 248px); text-align: center; font-size: 0.9375rem; color: #57483b; }
+.pass-bar { height: 6px; border-radius: 999px; background: rgba(26, 18, 11, 0.15); overflow: hidden; }
+.pass-bar span { display: block; height: 100%; border-radius: inherit; background: #b8430c; transition: width 1s linear; }
+.pass-info { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; width: 100%; margin: 4px 0 0; padding-top: 14px; border-top: 1px solid rgba(26, 18, 11, 0.2); text-align: center; }
+.pass-info dt { font-size: 0.8125rem; color: #57483b; }
+.pass-info dd { margin: 0; font-size: 1.125rem; font-weight: 900; overflow-wrap: anywhere; }
+.pass-note { margin: 0; font-size: 0.875rem; font-weight: 700; color: #9a3412; }
+.pass-foot { margin: 14px 0 0; text-align: center; font-size: 0.875rem; color: var(--muted); }
+.pass-raw { margin-top: 8px; text-align: center; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .pass-bar span { transition: none; } }
 
 /* 錢包 */
 .wallet-hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 18px 32px; align-items: end; margin-bottom: 16px; padding: 32px 36px; color: var(--text-strong); background: var(--g-stage); border-radius: var(--r-tk); }
@@ -1515,3 +1536,28 @@ a.section-count:hover { color: var(--brand); text-decoration: none; }
 .lab-result.bad { border-left-color: var(--bad); }
 .lab-result code { overflow-wrap: anywhere; font-size: 0.8rem; }
 .lab-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin: 8px 0; }
+
+/* 購票票券（C2）：米色票面，上半開賣資訊，撕線（兩側半圓缺口）下面選區域與購買；票面內換成淺色配色，裡面的元件跟著變 */
+.buy-panel { --page-bg: var(--bg); }
+.buy-ticket {
+  --bg: #f3e7d6; --surface: #f8efe3; --surface-2: #eadbc7; --text: #2a1d12; --text-strong: #1a120b; --muted: #57483b;
+  --line: #d8c4ad; --line-strong: #a88d74; --brand: #b8430c; --brand-ink: #fff; --brand-soft: #f6d9c2;
+  --ok: #166534; --ok-soft: #d9eedd; --warn: #9a520a; --warn-soft: #f6e2c6; --bad: #b8232b; --bad-soft: #f6dcd8; --focus-ring: #b8430c;
+  color-scheme: light; position: relative; margin-bottom: 16px; padding: 22px 24px 18px; border-radius: 16px;
+  background: var(--bg); color: var(--text); box-shadow: 0 24px 50px rgb(0 0 0 / 0.4);
+}
+.buy-ticket .sale-banner { overflow: visible; margin: 0 0 18px; padding: 0 0 16px; background: none; border: 0; border-bottom: 2px dashed rgb(26 18 11 / 0.3); color: var(--text-strong); }
+.buy-ticket .sale-banner::before, .buy-ticket .sale-banner::after { content: ""; position: absolute; bottom: -12px; width: 22px; height: 22px; border-radius: 50%; background: var(--page-bg); }
+.buy-ticket .sale-banner::before { left: -35px; }
+.buy-ticket .sale-banner::after { right: -35px; }
+.buy-ticket .sale-banner.selling .sale-banner__k { color: var(--ok); }
+.buy-ticket .sale-banner.cancelled { color: var(--bad); }
+.buy-ticket .card { margin: 0; padding: 0; background: none; border: 0; box-shadow: none; }
+.buy-ticket .pick-card h2 { font-size: 1.1rem; }
+.buy-ticket .zcard { border: 0; border-bottom: 1px solid var(--line); background: none; box-shadow: inset 4px 0 0 var(--zone); }
+.buy-ticket .zcard.has-pick { box-shadow: inset 4px 0 0 var(--zone), inset 0 0 0 2px var(--zone); }
+.buy-ticket .stepper { border-radius: 999px; overflow: hidden; }
+.buy-ticket .buy-btn { border-radius: 999px; background: #1a120b; color: #f3e7d6; }
+.buy-ticket .btn.buy-btn:not(.ghost):hover:not(:disabled) { background: #3a2a1d; }
+.buy-ticket .buy-btn:disabled { opacity: 1; background: #d8c4ad; color: #57483b; }
+.buy-ticket .buy-bar { margin: 12px -10px 0; border: 0; border-top: 2px dashed rgb(26 18 11 / 0.3); background: var(--bg); box-shadow: 0 -10px 20px rgb(26 18 11 / 0.12); }

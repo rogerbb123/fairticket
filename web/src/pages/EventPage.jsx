@@ -482,7 +482,8 @@ function BatchSale({ ev, meta, data, zone, setZone, onMapPick }) {
       ) : (
         <PreviewTicket ev={ev} meta={meta} zone={zone ?? 0} seat="電腦配位" />
       )}
-      {/* 開賣資訊 */}
+      {/* 購票票券（C2）：上半是開賣資訊，撕線下面選區域與購買 */}
+      <div className="buy-ticket">
       <div className={`sale-banner ${sale.key}`}>
         {sale.key === "upcoming" ? (
           <>
@@ -586,6 +587,7 @@ function BatchSale({ ev, meta, data, zone, setZone, onMapPick }) {
             </button>
           </div>
         )}
+      </div>
       </div>
 
       {/* 我的訂單與座位 */}
