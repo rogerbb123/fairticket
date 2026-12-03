@@ -5,7 +5,7 @@ import { Link, useParams } from "react-router-dom";
 import { Minus, Plus } from "lucide-react";
 import { useApp, useLoad, useNow } from "../lib/app";
 import { getEventMeta, imageUrl, requestPass } from "../lib/api";
-import { fmtCountdown, fmtTime, loadEvent, loadMyOrders, loadQueue, loadTickets, loadTransfersOut, mec, priceRange, refundOpen, saleState, seatLabel, waitlistRank, zoneInfo, zoneLabel, zoneStock } from "../lib/chain";
+import { batchName, fmtCountdown, fmtTime, loadEvent, loadMyOrders, loadQueue, loadTickets, loadTransfersOut, mec, priceRange, refundOpen, saleState, seatLabel, waitlistRank, zoneInfo, zoneLabel, zoneStock } from "../lib/chain";
 import { explainError } from "../lib/errors";
 import { ErrorBox, Loading, ModeBadge, StatusBadge } from "../components/ui";
 import Ticket from "../components/Ticket";
@@ -415,7 +415,7 @@ function BatchSale({ ev, meta, data }) {
         // 實際批次看交易被包進的區塊時間，從合約的 Ordered 事件讀，不用按下時的時間推算
         success: (rc) => {
           const log = rc.logs.map((l) => { try { return contract.interface.parseLog(l); } catch { return null; } }).find((l) => l?.name === "Ordered");
-          return log ? `已排入第 ${Number(log.args.batch) + 1} 批，電腦配位中…` : "已送出訂單，電腦配位中…";
+          return log ? `已排入${batchName(ev, Number(log.args.batch))}，電腦配位中…` : "已送出訂單，電腦配位中…";
         },
       });
     } catch (e) {
@@ -463,9 +463,9 @@ function BatchSale({ ev, meta, data }) {
   return (
     <>
       {last && !pendingOrders.length ? (
-        <DrawReveal storageKey={`reveal-b-${ev.id}-${address}-${filled.length}-${lost.length}`} won={filled.length > 0} number={last.batch + 1}
+        <DrawReveal storageKey={`reveal-b-${ev.id}-${address}-${filled.length}-${lost.length}`} won={filled.length > 0} number={tickets[tickets.length - 1]?.tokenId}
           title={filled.length ? `搶到了：${tickets.map((t) => seatLabel(meta, ev, t)).join("、") || "已配位"}` : "這次沒搶到"}
-          detail={filled.length ? `第 ${last.batch + 1} 批配位完成` : "已全額退款到「錢包」，售完的票區可以排原價候補"} />
+          detail={filled.length ? `${batchName(ev, last.batch)}配位完成` : "已全額退款到「錢包」，售完的票區可以排原價候補"} />
       ) : (
         <PreviewTicket ev={ev} meta={meta} zone={zone ?? 0} seat="電腦配位" />
       )}
@@ -745,7 +745,7 @@ function OrderRow({ ev, meta, o, now }) {
   return (
     <li className="stack">
       <div className="row between">
-        <span>{name} × {o.qty} {o.batch < 100 && <span className="muted small">· 第 {o.batch + 1} 批</span>}</span>
+        <span>{name} × {o.qty} <span className="muted small">· {batchName(ev, o.batch)}</span></span>
         {o.state === "pending" ? (
           <span className="badge brand"><span className="dot-pulse" aria-hidden />{now < batchEnd ? "等這一批結束…" : "電腦配位中…"}</span>
         ) : o.state === "filled" ? (
