@@ -698,20 +698,22 @@ textarea { min-height: 90px; resize: vertical; }
 .sale-banner__clock.small-clock { font-size: clamp(1.8rem, 6vw, 2.4rem); }
 
 /* 票區：示意圖＋清單（同一個選擇） */
-.zmap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; width: 100%; max-width: 600px; margin: 4px auto 14px; padding: 4px; }
-.zmap.has-sides { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr) minmax(0, 1fr); }
-.zmap > * { grid-column: 1; }
-.zmap.has-sides > .zmap-stage, .zmap.has-sides > .zmap-row { grid-column: 2; }
-.zmap-stage { justify-self: center; width: 70%; padding: 6px 0; border-radius: 999px; background: var(--surface-2); color: var(--text-strong); text-align: center; font-weight: 800; letter-spacing: 0.3em; }
-.zmap-row { display: flex; flex-wrap: wrap; gap: 10px; }
-.zmap-zone { flex: 1 1 3.5rem; min-width: 0; min-height: 3.75rem; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 6px 4px; border-radius: 12px; border: 1.5px solid var(--zone); background: color-mix(in srgb, var(--zone) 32%, transparent); color: var(--text-strong); text-align: center; line-height: 1.3; cursor: pointer; transition: background-color 0.2s var(--ease-out), opacity 0.2s var(--ease-out); }
-.zmap-zone b { font-weight: 800; font-size: clamp(0.8125rem, 2.6vw, 1rem); }
-.zmap-zone span { font-size: 0.8125rem; }
-.zmap-zone:hover { background: color-mix(in srgb, var(--zone) 55%, transparent); }
-.zmap-zone.on { background: var(--zone); color: var(--ink); outline: 2px solid var(--text-strong); outline-offset: 2px; }
-.zmap-zone.dim { opacity: 0.5; }
-.zmap-zone.dim:hover { opacity: 1; }
-.zmap-zone.off { cursor: not-allowed; border-style: dashed; background: transparent; color: var(--muted); }
+.zmap { display: block; width: 100%; max-width: 600px; height: auto; margin: 4px auto 14px; }
+.zmap-stage { fill: var(--text-strong); }
+.zmap-stage-t { fill: var(--bg); font-size: 11px; font-weight: 800; text-anchor: middle; dominant-baseline: middle; }
+.zmap-zone { cursor: pointer; }
+.zmap-zone path { --mix: 35%; fill: color-mix(in srgb, var(--zone) var(--mix), var(--bg)); stroke: color-mix(in srgb, var(--zone) var(--mix), var(--bg)); stroke-width: var(--r); stroke-linejoin: round; transition: fill 0.2s var(--ease-out), stroke 0.2s var(--ease-out); }
+.zmap-zone path.zmap-ring { fill: none; stroke: var(--text-strong); stroke-width: calc(var(--r) + 8px); }
+.zmap-zone path.zmap-gap { fill: none; stroke: var(--bg); stroke-width: calc(var(--r) + 3px); }
+.zmap-zone:hover path { --mix: 60%; }
+.zmap-zone.on path { --mix: 100%; }
+.zmap-zone text { fill: var(--text-strong); font-size: 11px; font-weight: 800; text-anchor: middle; dominant-baseline: middle; pointer-events: none; }
+.zmap-zone.on text { fill: var(--ink, var(--text-strong)); }
+.zmap-zone.off { cursor: not-allowed; }
+.zmap-zone.off path { --mix: 8%; }
+.zmap-zone.dim path { --mix: 20%; }
+.zmap-zone.dim:hover path { --mix: 60%; }
+.zmap-zone text.zmap-left { font-size: 9px; font-weight: 600; }
 .zone-list { display: grid; gap: 0; border: 1px solid var(--line); }
 .zone-row { background: var(--surface); border-bottom: 1px dashed var(--line); }
 .zone-row:last-child { border-bottom: 0; }
@@ -1201,7 +1203,6 @@ textarea { min-height: 90px; resize: vertical; }
 .smap-frame.is-pick { cursor: pointer; }
 .smap figcaption { margin: 0; text-align: center; }
 .zmap-zone.is-static { cursor: default; }
-.zmap-zone.is-static:hover { background: color-mix(in srgb, var(--zone) 32%, transparent); }
 .smap-inline { display: none; }
 .create-preview .zmap { margin: 0 auto; }
 
