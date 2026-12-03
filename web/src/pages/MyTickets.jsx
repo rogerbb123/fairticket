@@ -4,6 +4,7 @@ import { loadBurners, useApp, useLoad } from "../lib/app";
 import { listEventMeta, requestPass } from "../lib/api";
 import { fmtTime, loadAllEvents, loadMyOrders, loadTransfersOut, loadQueue, loadTickets, mec, queryLogs, refundOpen, seatLabel, short, waitlistRank, zoneInfo } from "../lib/chain";
 import { useState } from "react";
+import { useTilt } from "../lib/motion";
 import { QRCodeSVG } from "qrcode.react";
 import Mascot from "../components/Mascot";
 import { posterSrc } from "../data/photos";
@@ -200,11 +201,13 @@ function Content() {
 // T-08：查票碼只供驗真，入場仍使用定時更新的入場碼
 function HeldTicket({ ev, meta, t, holder, info, ribbon }) {
   const [flipped, setFlipped] = useState(false);
+  const tilt = useTilt(4); // 滑鼠移到票上會傾斜，聚光燈跟著移動
   const d = new Date(ev.startTime * 1000);
   const poster = posterSrc(meta?.poster_url);
   const no = `No.${String(t.tokenId).padStart(6, "0")}`;
   return (
-    <button type="button" className="mt-flip" aria-label={`票券 ${no}，按一下翻面`}
+    <div className="tiltable" {...tilt}>
+    <button type="button" className="mt-flip tilt-target" aria-label={`票券 ${no}，按一下翻面`}
       aria-pressed={flipped} onClick={() => setFlipped((v) => !v)}>
       <span className={`mt-faces${flipped ? " mt-flipped" : ""}`}>
         <span className="mt-front" aria-hidden={flipped}>
@@ -230,7 +233,9 @@ function HeldTicket({ ev, meta, t, holder, info, ribbon }) {
           <span><strong>查票碼 {no}</strong><span className="mt-explain">別人可以掃這個碼確認票是真的、原價多少。入場要用會每 30 秒更新的「入場碼」。</span></span>
         </span>
       </span>
+      <i className="tk-glare" aria-hidden />
     </button>
+    </div>
   );
 }
 

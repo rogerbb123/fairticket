@@ -11,7 +11,7 @@ import { ErrorBox, Loading, ModeBadge, StatusBadge } from "../components/ui";
 import { DrawReveal } from "../components/Motion";
 import { SeatMap, ZoneCards, tierRows, zoneGroups } from "../components/SeatMap";
 import { areaSummary } from "../lib/tiers";
-import { markFlip, useFlipIn } from "../lib/motion";
+import { markFlip, useFlipIn, useTilt } from "../lib/motion";
 import { posterSrc } from "../data/photos";
 import { categoryLabel } from "../lib/categories";
 import Gallery from "../components/Gallery";
@@ -747,11 +747,13 @@ function zoneTag(ev, sale, now, z) {
 
 /** C2 小票：購票時顯示選定票區、張數與合計（即時更新）；沒傳 qty（抽選）且還沒選區時顯示票區數、限購與票價 */
 function PreviewTicket({ ev, meta, zone, qty }) {
+  const tilt = useTilt(5);
   const selected = zone != null ? ev.zones[zone] : null;
   const poster = posterSrc(meta?.poster_url);
   const d = new Date(ev.startTime * 1000);
   return (
-    <div className="preview-ticket">
+    <div className="preview-ticket tiltable" {...tilt}>
+      <div className="tilt-target">
       <div className="preview-poster">
         {poster && <img src={poster} alt="" />}
         <div>
@@ -774,6 +776,8 @@ function PreviewTicket({ ev, meta, zone, qty }) {
           </>
         )}
       </dl>
+      <i className="tk-glare" aria-hidden />
+      </div>
     </div>
   );
 }

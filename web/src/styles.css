@@ -1764,3 +1764,10 @@ a.section-count:hover { color: var(--brand); text-decoration: none; }
 .zp-right { display: grid; justify-items: end; gap: 2px; text-align: right; }
 .zp-right b { font-family: var(--font-num); font-stretch: 75%; font-weight: 800; color: var(--text-strong); white-space: nowrap; }
 .zp-right .zone-state { font-size: 0.8rem; }
+
+/* 票券傾斜＋聚光燈（新版的票）：滑鼠移到票上會跟著傾斜，反光跟著游標走；手機觸控、減少動態時不做 */
+.tiltable { position: relative; perspective: 1100px; }
+.tiltable > .tilt-target { position: relative; transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform 0.5s var(--ease-bounce); }
+.tiltable[data-tilting] > .tilt-target { transition: transform 0.12s linear; }
+.tilt-target > .tk-glare { z-index: 3; border-radius: 16px; }
+.tiltable[data-tilting] .tk-glare { opacity: 1; }

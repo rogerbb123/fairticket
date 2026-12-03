@@ -4,19 +4,21 @@ import { Link } from "react-router-dom";
 import { fmtCountdown, priceRange, saleState } from "../lib/chain";
 import { categoryLabel } from "../lib/categories";
 import { STATUS_LABEL } from "../lib/config";
-import { markFlip, useFlipIn } from "../lib/motion";
+import { markFlip, useFlipIn, useTilt } from "../lib/motion";
 import { posterSrc } from "../data/photos";
 import Mascot from "./Mascot";
 
 export default function EventCard({ e, now }) {
   const ref = useRef(null);
   useFlipIn(e.id, ref);
+  const tilt = useTilt(2); // 橫的票很寬，只傾斜一點點
   const d = new Date(e.startTime * 1000);
   const poster = posterSrc(e.meta?.poster_url);
   const st = rowStatus(e, now);
   const kind = [e.meta?.category && categoryLabel(e.meta.category), e.mode === "batch" ? "分批搶購" : "抽選", e.meta?.venue].filter(Boolean).join("・");
   return (
-    <Link ref={ref} to={`/e/${e.id}`} className={`event-row${st.ended ? " is-ended" : ""}`} onClick={() => markFlip(e.id, ref.current)}>
+    <div className="tiltable" {...tilt}>
+    <Link ref={ref} to={`/e/${e.id}`} className={`event-row tilt-target${st.ended ? " is-ended" : ""}`} onClick={() => markFlip(e.id, ref.current)}>
       <div className="er-art">
         {poster && <img className="er-bg" src={poster} alt="" loading="lazy" decoding="async" />}
         <div className="er-thumb">{poster ? <img src={poster} alt="" loading="lazy" decoding="async" /> : <Mascot className="er-mascot" />}</div>
@@ -34,7 +36,9 @@ export default function EventCard({ e, now }) {
         <p className="er-price"><b>{priceRange(e)}</b> <span>{e.mode === "batch" ? `${e.zones.length} 個票區` : `共 ${e.supply} 張，${e.entrants} 人登記`}</span></p>
         <span className="er-cta">{st.cta} →</span>
       </div>
+      <i className="tk-glare" aria-hidden />
     </Link>
+    </div>
   );
 }
 
