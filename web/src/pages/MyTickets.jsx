@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { loadBurners, useApp, useLoad } from "../lib/app";
 import { listEventMeta, requestPass } from "../lib/api";
 import { fmtTime, loadAllEvents, loadMyOrders, loadTransfersOut, loadQueue, loadTickets, mec, queryLogs, refundOpen, seatLabel, short, waitlistRank, zoneInfo } from "../lib/chain";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTilt } from "../lib/motion";
 import { QRCodeSVG } from "qrcode.react";
 import Mascot from "../components/Mascot";
@@ -201,15 +201,25 @@ function Content() {
 // T-08：查票碼只供驗真，入場仍使用定時更新的入場碼
 function HeldTicket({ ev, meta, t, holder, info, ribbon }) {
   const [flipped, setFlipped] = useState(false);
-  const tilt = useTilt(4); // 滑鼠移到票上會傾斜，聚光燈跟著移動
+  // 翻面期間固定用慢速轉場（跟舊版 Ticket 一樣 1.1 秒），不被滑鼠傾斜的 0.12 秒轉場蓋掉
+  const [turning, setTurning] = useState(false);
+  const turnTimer = useRef(null);
+  useEffect(() => () => clearTimeout(turnTimer.current), []);
+  const turn = () => {
+    setFlipped((v) => !v);
+    setTurning(true);
+    clearTimeout(turnTimer.current);
+    turnTimer.current = setTimeout(() => setTurning(false), 1100);
+  };
+  const tilt = useTilt(4); // 滑鼠移到票上會傾斜，聚光燈跟著移動；傾斜和翻面合在 .mt-faces 同一個 transform
   const d = new Date(ev.startTime * 1000);
   const poster = posterSrc(meta?.poster_url);
   const no = `No.${String(t.tokenId).padStart(6, "0")}`;
   return (
     <div className="tiltable" {...tilt}>
-    <button type="button" className="mt-flip tilt-target" aria-label={`票券 ${no}，按一下翻面`}
-      aria-pressed={flipped} onClick={() => setFlipped((v) => !v)}>
-      <span className={`mt-faces${flipped ? " mt-flipped" : ""}`}>
+    <button type="button" className="mt-flip" aria-label={`票券 ${no}，按一下翻面`}
+      aria-pressed={flipped} onClick={turn}>
+      <span className={`mt-faces${flipped ? " mt-flipped" : ""}${turning ? " mt-turning" : ""}`}>
         <span className="mt-front" aria-hidden={flipped}>
           <span className="mt-art">
             {poster ? <img src={poster} alt="" loading="lazy" /> : <Mascot className="er-mascot" />}
@@ -227,13 +237,13 @@ function HeldTicket({ ev, meta, t, holder, info, ribbon }) {
             </span>
             <span className="mt-no">{no}</span>
           </span>
+          <i className="tk-glare" aria-hidden />
         </span>
         <span className="mt-back" aria-hidden={!flipped}>
           <QRCodeSVG value={`${location.origin}/check/${t.tokenId}`} size={144} marginSize={4} bgColor="#ffffff" fgColor="#1a120b" />
           <span><strong>查票碼 {no}</strong><span className="mt-explain">別人可以掃這個碼確認票是真的、原價多少。入場要用會每 30 秒更新的「入場碼」。</span></span>
         </span>
       </span>
-      <i className="tk-glare" aria-hidden />
     </button>
     </div>
   );

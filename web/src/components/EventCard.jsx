@@ -1,7 +1,7 @@
 // 活動列（首頁、瀏覽活動頁共用）：一場活動一張橫的票——左邊是同一張海報模糊鋪底＋完整的 16:9 海報縮圖與名稱，撕線右邊的票根寫日期、售票狀態、票價與下一步
 import { useRef } from "react";
 import { Link } from "react-router-dom";
-import { fmtCountdown, priceRange, saleState } from "../lib/chain";
+import { priceRange, saleState } from "../lib/chain";
 import { categoryLabel } from "../lib/categories";
 import { STATUS_LABEL } from "../lib/config";
 import { markFlip, useFlipIn, useTilt } from "../lib/motion";
@@ -46,14 +46,21 @@ export default function EventCard({ e, now }) {
 function rowStatus(e, now) {
   if (e.mode === "batch") {
     const sale = saleState(e, now);
-    if (sale.key === "upcoming") return { icon: "○", text: `${fmtCountdown(e.regStart - now)} 後開賣`, tone: "soon", cta: "查看開賣資訊" };
+    if (sale.key === "upcoming") return { icon: "○", text: `${roughCountdown(e.regStart - now)}後開賣`, tone: "soon", cta: "查看開賣資訊" };
     if (sale.key === "selling") return { icon: "●", text: `販售中・剩 ${e.supply - e.sold} 張`, tone: "ok", cta: "立即搶購" };
     if (sale.key === "soldout") return now < e.startTime ? { icon: "■", text: "已售完・可候補", tone: "", ended: true, cta: "加入候補" } : { icon: "■", text: "已售完", tone: "", ended: true, cta: "查看活動" };
     if (sale.key === "cancelled") return { icon: "✕", text: "已取消", tone: "bad", ended: true, cta: "查看活動" };
     return { icon: "■", text: "已停售", tone: "", ended: true, cta: "查看活動" };
   }
   if (e.status === "Cancelled") return { icon: "✕", text: "已取消", tone: "bad", ended: true, cta: "查看活動" };
-  if (e.status === "Created") return { icon: "○", text: `${fmtCountdown(e.regStart - now)} 後開放登記`, tone: "soon", cta: "查看活動" };
-  if (e.status === "Registering") return e.regEnd > now ? { icon: "◐", text: `登記中・${fmtCountdown(e.regEnd - now)} 後截止`, tone: "lottery", cta: "前往登記" } : { icon: "◐", text: "已截止，等待抽選", tone: "lottery", cta: "查看活動" };
+  if (e.status === "Created") return { icon: "○", text: `${roughCountdown(e.regStart - now)}後開放登記`, tone: "soon", cta: "查看活動" };
+  if (e.status === "Registering") return e.regEnd > now ? { icon: "◐", text: `登記中・${roughCountdown(e.regEnd - now)}後截止`, tone: "lottery", cta: "前往登記" } : { icon: "◐", text: "已截止，等待抽選", tone: "lottery", cta: "查看活動" };
   return { icon: "●", text: STATUS_LABEL[e.status] || e.status, tone: "", ended: now >= e.startTime, cta: "查看活動" };
+}
+
+/** 票根很窄，倒數只寫到最大的單位（3 天、18 小時、25 分），不寫到秒，免得斷成兩行 */
+function roughCountdown(sec) {
+  if (sec >= 86400) return `${Math.floor(sec / 86400)} 天`;
+  if (sec >= 3600) return `${Math.floor(sec / 3600)} 小時`;
+  return `${Math.max(1, Math.floor(sec / 60))} 分鐘`;
 }
