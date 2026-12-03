@@ -134,7 +134,6 @@ export default function EventPage({ buy = false }) {
         </div>
         <div className="event-info">
           <RefundBanner ev={ev} />
-          <SeatMapSection ev={ev} meta={meta} />
           <EventDetail ev={ev} meta={meta} />
           <Rules ev={ev} meta={meta} />
           {ev.mode === "lottery" && (ev.status === "Drawn" || ev.status === "Drawing") && (
@@ -180,11 +179,13 @@ function SaleCard({ ev, meta, data }) {
         <div className="sale-card-state">{state}</div>
         {clockTo != null && <div className="sale-banner__clock">{clock(clockTo - now)}</div>}
         <dl className="sale-card-facts">
-          <div><dt>票價</dt><dd>{priceRange(ev)}</dd></div>
-          <div><dt>票區</dt><dd>{ev.zones.length} 個</dd></div>
-          <div><dt>限購</dt><dd>每人 {ev.maxPerPerson} 張</dd></div>
+          <div><dt>時間</dt><dd>{fmtTime(ev.startTime)} 開始</dd></div>
+          {meta?.venue && <div><dt>地點</dt><dd>{meta.venue}</dd></div>}
+          {meta?.organizer_name && <div><dt>主辦</dt><dd>{meta.organizer_name}</dd></div>}
           <div><dt>售票方式</dt><dd>{ev.mode === "batch" ? `分批搶購，每 ${ev.batchSecs} 秒一批` : "實名登記抽選"}</dd></div>
+          <div><dt>限購</dt><dd>每人 {ev.maxPerPerson} 張</dd></div>
         </dl>
+        <ZonePrices ev={ev} meta={meta} />
         {mine && <div className="notice ok">{mine}，<Link to="/me">到「我的票券」</Link></div>}
         {cta && <Link to={`/e/${ev.id}/buy`} className="btn block buy-btn press">{cta}</Link>}
       </div>
@@ -659,30 +660,56 @@ function SeatMapSection({ ev, meta }) {
 
 // ═════════════ 活動詳細（KKTIX 式）：資訊框、段落導覽、介紹、分段內容、票區與票價、座位圖 ═════════════
 
-function EventDetail({ ev, meta }) {
+/** 售票卡裡的票區與票價：一列一個價位（同價位的小區合併），寫票價、張數與狀態 */
+function ZonePrices({ ev, meta }) {
   const now = useNow();
+  const sale = ev.mode === "batch" ? saleState(ev, now) : null;
+  return (
+    <div className="zone-prices">
+      <div className="zone-prices-head">票區與票價</div>
+      <ul>
+        {zoneGroups(zoneItems(ev, meta)).map((g) => {
+          const zs = g.zones.map((x) => ev.zones.find((z) => z.index === x.index));
+          const z0 = g.zones[0];
+          const supply = zs.reduce((n, z) => n + z.supply, 0);
+          const left = zs.reduce((n, z) => n + z.left, 0);
+          const tag = !sale ? null : left === 0 ? zoneStock({ left: 0, supply }) : zoneTag(ev, sale, now, zs.reduce((a, b) => (b.left > a.left ? b : a)));
+          const areas = g.zones.length > 1 ? g.zones.map((x) => x.name) : z0.areas.map((a) => a.name);
+          return (
+            <li key={g.key}>
+              <span className="zone-swatch inline" style={{ background: z0.color }} aria-hidden />
+              <span className="zp-name">
+                <b>{g.name}</b>
+                <small>{[areas.length > 0 && areaSummary(areas), `共 ${supply} 張`, g.zones.some((x) => x.obstructed) && "視線部分受限", z0.accessible && "無障礙席"].filter(Boolean).join("・")}</small>
+              </span>
+              <span className="zp-right">
+                <b>{mec(g.price)}</b>
+                {tag && <span className={`zone-state ${tag.tone}`}>{tag.label}</span>}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+function EventDetail({ ev, meta }) {
   const sections = meta?.sections || [];
   const showMap = !!meta?.seatmap_url || ev.zones.length > 1;
-  const sale = ev.mode === "batch" ? saleState(ev, now) : null;
   const links = [
     showMap && ["ev-seatmap", "座位圖"],
     meta?.description && ["ev-intro", "活動介紹"],
     meta?.gallery?.length > 0 && ["ev-gallery", "相簿"],
     ...sections.map((x, i) => [`ev-sec-${i}`, x.title]),
-    ["ev-zones", "票區與票價"],
     ["ev-rules", "購票須知"],
   ].filter(Boolean);
   return (
     <>
-      <dl className="event-facts-box">
-        <div><dt>時間</dt><dd>{fmtTime(ev.startTime)} 開始</dd></div>
-        {meta?.venue && <div><dt>地點</dt><dd>{meta.venue}</dd></div>}
-        {meta?.organizer_name && <div><dt>主辦</dt><dd>{meta.organizer_name}</dd></div>}
-        <div><dt>售票方式</dt><dd>{ev.mode === "batch" ? `分批搶購，每 ${ev.batchSecs} 秒一批` : "實名登記抽選"}</dd></div>
-      </dl>
       <nav className="event-tabs" aria-label="活動內容">
         {links.map(([id, label]) => <a key={id} href={`#${id}`}>{label}</a>)}
       </nav>
+      <SeatMapSection ev={ev} meta={meta} />
       {meta?.description && (
         <section id="ev-intro" className="ev-sec">
           <h2>活動介紹</h2>
@@ -706,35 +733,6 @@ function EventDetail({ ev, meta }) {
           )}
         </section>
       ))}
-      <section id="ev-zones" className="ev-sec">
-        <h2>票區與票價</h2>
-        <div className="scroll-x">
-          <table className="table price-table">
-            <thead><tr><th>票區</th><th>票價</th><th>張數</th>{sale && <th>狀態</th>}</tr></thead>
-            <tbody>
-              {zoneGroups(zoneItems(ev, meta)).map((g) => {
-                const zs = g.zones.map((x) => ev.zones.find((z) => z.index === x.index));
-                const z0 = g.zones[0];
-                const supply = zs.reduce((n, z) => n + z.supply, 0);
-                const left = zs.reduce((n, z) => n + z.left, 0);
-                const tag = !sale ? null : left === 0 ? zoneStock({ left: 0, supply }) : zoneTag(ev, sale, now, zs.reduce((a, b) => (b.left > a.left ? b : a)));
-                const areas = g.zones.length > 1 ? g.zones.map((x) => x.name) : z0.areas.map((a) => a.name);
-                return (
-                  <tr key={g.key}>
-                    <td><span className="zone-swatch inline" style={{ background: z0.color }} aria-hidden /> {g.name}
-                      {areas.length > 0 && <span className="muted small">（{areaSummary(areas)}）</span>}
-                      {g.zones.some((x) => x.obstructed) && <span className="badge warn" style={{ marginLeft: 8 }}>視線部分受限</span>}
-                      {z0.accessible && <span className="badge ok" style={{ marginLeft: 8 }}>無障礙席</span>}</td>
-                    <td className="num">{mec(g.price)}</td>
-                    <td className="num">{supply}</td>
-                    {tag && <td><span className={`zone-state ${tag.tone}`}>{tag.label}</span></td>}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </section>
     </>
   );
 }

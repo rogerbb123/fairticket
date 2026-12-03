@@ -1234,12 +1234,6 @@ textarea { min-height: 90px; resize: vertical; }
 
 /* ── 活動詳細（KKTIX 式）：資訊框、段落導覽、分段內容、票價表、座位圖 ── */
 .event-info { position: static; }
-.event-facts-box { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; margin: 0 0 20px; border-top: 2px solid var(--line-strong); }
-.event-facts-box > div { padding: 12px 16px 12px 0; border-bottom: 1px dashed var(--line); }
-.event-facts-box > div:nth-child(even) { padding-left: 16px; }
-.event-facts-box > div:nth-child(odd) { border-right: 1px dashed var(--line); }
-.event-facts-box dt { font-size: 0.8rem; color: var(--muted); font-weight: 700; }
-.event-facts-box dd { margin: 2px 0 0; font-weight: 800; color: var(--text-strong); }
 .event-tabs { position: sticky; top: 61px; z-index: 5; display: flex; gap: 0; overflow-x: auto; scrollbar-width: none; margin: 0 0 8px; background: var(--bg); border-bottom: 1px solid var(--line-strong); }
 .event-tabs::-webkit-scrollbar { display: none; }
 .event-tabs a { flex: none; padding: 10px 14px; color: var(--muted); font-weight: 700; font-size: 0.92rem; border-bottom: 3px solid transparent; }
@@ -1253,8 +1247,6 @@ textarea { min-height: 90px; resize: vertical; }
 .sec-gallery.n3 img:first-child { grid-column: 1 / -1; }
 .sec-gallery img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; background: var(--surface-2); }
 .sec-gallery.n1 img { aspect-ratio: auto; max-height: 520px; }
-.price-table td, .price-table th { padding: 10px 8px; }
-.price-table .num { font-family: var(--font-num); font-stretch: 75%; font-weight: 800; font-size: 1.05rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* ── 後台：圖片上傳與分段文案編輯 ── */
 .img-pick { display: grid; place-items: center; aspect-ratio: 16 / 9; overflow: hidden; background: var(--surface-2); border: 2px dashed var(--line-strong); }
@@ -1274,9 +1266,6 @@ textarea { min-height: 90px; resize: vertical; }
 .sec-add-img:hover { border-color: var(--st-2); color: var(--text-strong); }
 .sec-presets { margin-top: 10px; gap: 6px; }
 @media (max-width: 640px) {
-  .event-facts-box { grid-template-columns: minmax(0, 1fr); }
-  .event-facts-box > div:nth-child(odd) { border-right: 0; }
-  .event-facts-box > div:nth-child(even) { padding-left: 0; }
   .event-tabs { top: 53px; }
 }
 
@@ -1740,21 +1729,10 @@ a.section-count:hover { color: var(--brand); text-decoration: none; }
 .pm-logout:hover { color: var(--bad); }
 
 /* 活動介紹頁：好讀一點——基本資訊是圓角卡片、段落之間細實線、票價表在卡片裡、購票須知兩欄 */
-.event-facts-box { margin: 0 0 20px; padding: 6px 20px; border: 1px solid var(--line); border-top: 1px solid var(--line); border-radius: var(--r-box); background: var(--surface); }
-.event-facts-box > div { padding: 14px 16px 14px 0; border-bottom: 1px solid var(--line); }
-.event-facts-box > div:nth-last-child(-n + 2) { border-bottom: 0; }
-.event-facts-box > div:nth-child(odd) { border-right: 1px solid var(--line); }
-.event-facts-box dt { font-size: 0.85rem; font-weight: 600; }
-.event-facts-box dd { margin-top: 4px; font-size: 1.05rem; }
 .ev-sec + .ev-sec, .rules-block.ev-sec { border-top: 1px solid var(--line); }
 .ev-sec { padding: 32px 0 12px; }
 .ev-sec h2 { font-size: 1.4rem; margin-bottom: 16px; }
 .event-desc { font-size: 1.05rem; line-height: 1.9; max-width: 65ch; }
-#ev-zones .scroll-x { border: 1px solid var(--line); border-radius: var(--r-box); background: var(--surface); }
-.price-table { margin: 0; }
-.price-table th { padding: 12px 16px; font-size: 0.8rem; font-weight: 700; color: var(--muted); border-bottom: 1px solid var(--line); }
-.price-table td { padding: 16px; border-bottom: 1px solid var(--line); font-size: 1rem; }
-.price-table tbody tr:last-child td { border-bottom: 0; }
 .zone-state { font-size: 0.9rem; font-weight: 700; color: var(--muted); white-space: nowrap; }
 .zone-state::before { content: "● "; }
 .zone-state.brand, .zone-state.ok { color: var(--ok); }
@@ -1771,3 +1749,18 @@ a.section-count:hover { color: var(--brand); text-decoration: none; }
 }
 .ev-rules-list + * { margin-top: 14px; }
 .smap-frame { border-radius: var(--r-box); overflow: hidden; }
+
+/* 介紹頁右欄：售票卡跟著捲動（桌機），時間地點、票區與票價都在這裡，左欄只放內容 */
+@media (min-width: 901px) { .event-buy { position: sticky; top: 88px; } }
+.zone-prices { display: grid; gap: 6px; }
+.zone-prices-head { font-size: 0.85rem; font-weight: 700; color: var(--muted); }
+.zone-prices ul { margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 12px; }
+.zone-prices li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.zone-prices li:last-child { border-bottom: 0; }
+.zone-prices .zone-swatch { width: 10px; height: 10px; border-radius: 3px; }
+.zp-name { display: grid; min-width: 0; }
+.zp-name b { color: var(--text-strong); }
+.zp-name small { color: var(--muted); font-size: 0.8rem; }
+.zp-right { display: grid; justify-items: end; gap: 2px; text-align: right; }
+.zp-right b { font-family: var(--font-num); font-stretch: 75%; font-weight: 800; color: var(--text-strong); white-space: nowrap; }
+.zp-right .zone-state { font-size: 0.8rem; }
