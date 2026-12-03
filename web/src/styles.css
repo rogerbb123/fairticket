@@ -851,23 +851,43 @@ textarea { min-height: 90px; resize: vertical; }
 @media (prefers-reduced-motion: reduce) { .pass-bar span { transition: none; } }
 
 /* 錢包 */
-.wallet-hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 18px 32px; align-items: end; margin-bottom: 16px; padding: 32px 36px; color: var(--text-strong); background: var(--g-stage); border-radius: var(--r-tk); }
-.wallet-k { font-size: 0.92rem; font-weight: 700; }
-.wallet-v { font-family: var(--font-num); font-stretch: 62%; font-weight: 900; font-size: clamp(3rem, 8vw, 5rem); line-height: 1; overflow-wrap: anywhere; }
-.wallet-side { display: grid; gap: 10px; margin: 0; text-align: right; }
-.wallet-side dt { font-size: 0.8rem; }
-.wallet-side dd { margin: 0; font-family: var(--font-num); font-stretch: 75%; font-weight: 800; font-size: 1.1rem; }
-.wallet-btn { grid-column: 1 / -1; justify-self: start; }
-.wallet-hero .hint { grid-column: 1 / -1; margin: 0; color: var(--text); }
+.wallet-ticket { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 0.65fr); margin-bottom: 16px; border-radius: 16px; overflow: hidden; }
+.wallet-main { display: grid; align-content: center; gap: 18px; min-width: 0; padding: 28px; background: #171a20; color: #fff; }
+.wallet-k { font-size: 0.92rem; font-weight: 700; color: #c9ced6; }
+.wallet-v { font-family: var(--font-num); font-stretch: 62%; font-weight: 900; font-size: clamp(2.5rem, 6vw, 4rem); line-height: 1.1; overflow-wrap: anywhere; }
+.wallet-main .wallet-btn { justify-self: start; min-height: 44px; border-radius: 999px; background: #ff934f; color: #1a120b; white-space: normal; }
+.wallet-main .wallet-btn:hover:not(:disabled) { background: #ffae7a; }
+.wallet-main .wallet-btn:disabled { opacity: 1; background: #343840; color: #c9ced6; }
+.wallet-stub { position: relative; display: grid; align-content: center; gap: 18px; margin: 0; padding: 24px; background: #f3e7d6; color: #1a120b; border-left: 2px dashed rgba(26,18,11,0.35); }
+.wallet-stub::before, .wallet-stub::after { content: ""; position: absolute; left: -12px; width: 22px; height: 22px; border-radius: 50%; background: var(--bg); }
+.wallet-stub::before { top: -11px; }
+.wallet-stub::after { bottom: -11px; }
+.wallet-stub dt { font-size: 0.85rem; color: #57483b; }
+.wallet-stub dd { margin: 2px 0 0; font-weight: 700; overflow-wrap: anywhere; }
 .wallet-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.wallet-card { min-width: 0; border: 1px solid var(--line); border-radius: 14px; }
+.wallet-qr { flex: none; padding: 10px; border-radius: 14px; background: #fff; }
+.wallet-qr svg { display: block; }
+.wallet-card code { overflow-wrap: anywhere; }
+.wallet-card .btn { min-height: 44px; border-radius: 999px; }
+@media (max-width: 640px) {
+  .wallet-ticket { grid-template-columns: minmax(0, 1fr); }
+  .wallet-main { padding: 24px 20px; }
+  .wallet-stub { border-left: 0; border-top: 2px dashed rgba(26,18,11,0.35); padding: 20px; }
+  .wallet-stub::before { top: -12px; left: -11px; }
+  .wallet-stub::after { top: -12px; bottom: auto; left: auto; right: -11px; }
+  .wallet-card .share-link { grid-template-columns: minmax(0, 1fr); }
+  .wallet-qr { justify-self: start; }
+}
 
 /* 查票 */
-.check-form { display: flex; gap: 0; margin: 18px 0 24px; border: 1.5px solid var(--line-strong); background: var(--surface); }
-.check-form input { flex: 1; min-width: 0; border: 0; background: transparent; padding-left: 16px; font-size: 1.1rem; }
-.check-form .btn { padding-inline: 26px; border-radius: 0; }
+.check-form { border-radius: 999px; display: flex; gap: 0; margin: 18px 0 24px; border: 1.5px solid var(--line-strong); background: var(--surface); }
+.check-form input { border-radius: 999px 0 0 999px; flex: 1; min-width: 0; border: 0; background: transparent; padding-left: 16px; font-size: 1.1rem; }
+.check-form .btn { padding-inline: 26px; min-height: 44px; border-radius: 999px; background: #ff934f; color: #1a120b; }
+.check-form .btn:hover:not(:disabled) { background: #ffae7a; }
 .check-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; align-items: start; }
 .check-cols .rules-block { padding-top: 0; border-top: 0; }
-.check-result { display: grid; grid-template-columns: 32px 1fr; gap: 12px; align-items: start; padding: 20px; margin-bottom: 16px; border: 1px solid currentColor; }
+.check-result { border-radius: 14px; display: grid; grid-template-columns: 32px 1fr; gap: 12px; align-items: start; padding: 20px; margin-bottom: 16px; border: 1px solid currentColor; }
 .check-result p { margin: 2px 0 0; color: var(--text); }
 .check-result b { font-size: 1.2rem; }
 .check-result.ok { background: var(--ok-soft); color: var(--ok); }
@@ -1146,8 +1166,6 @@ textarea { min-height: 90px; resize: vertical; }
   .event-close { position: absolute; top: 18px; right: 18px; }
   .reveal { grid-template-columns: 84px minmax(0, 1fr); padding: 16px; }
   .reveal-mascot { width: 84px; height: 80px; }
-  .wallet-hero { grid-template-columns: minmax(0, 1fr); padding: 24px 22px; }
-  .wallet-side { text-align: left; }
   .stats, .page.wide .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stat { border-bottom: 1px dashed var(--line); }
   .stat .v { font-size: 1.4rem; }
@@ -1619,3 +1637,31 @@ a.section-count:hover { color: var(--brand); text-decoration: none; }
 .pass-auth-error { color: #9a3412; font-weight: 700; }
 .pass-auth .btn { border-radius: 999px; background: #1a120b; color: #f3e7d6; }
 .pass-auth .btn:hover:not(:disabled) { background: #3a2a1d; }
+
+/* 查票票根與候補列沿用票券的撕線及圓角。 */
+.check-ticket { max-width: none; margin: 0 0 20px; }
+.check-ticket .pass-poster { margin-top: 0; box-shadow: none; }
+.check-ticket .pass-poster::after { background: linear-gradient(0deg, rgba(14,16,20,0.95), rgba(14,16,20,0.65)); }
+.check-ticket .pass-title { overflow-wrap: anywhere; }
+.check-stub { justify-items: stretch; }
+.check-valid { display: flex; align-items: center; gap: 10px; color: #166534; font-size: 1.2rem; }
+.check-stub .list li { border-bottom: 1px solid rgba(26,18,11,0.2); gap: 12px; }
+.check-stub .list li:last-child { border-bottom: 0; }
+.check-stub .list li > :first-child { color: #57483b; }
+.check-stub .list li > :last-child { text-align: right; overflow-wrap: anywhere; }
+.check-heading h2 { margin-bottom: 4px; }
+.check-heading p { color: var(--muted); }
+.check-page .card { border-radius: 14px; }
+.check-page .btn { min-height: 44px; border-radius: 999px; }
+.check-page .rules { list-style: none; padding-left: 0; }
+.check-page .rules li { position: relative; padding-left: 20px; }
+.check-page .rules li::before { content: "•"; position: absolute; left: 2px; color: var(--muted); }
+.mt-states > li.mt-waiting { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px; padding: 20px; margin: 12px 0; border: 2px dashed var(--line-strong); border-radius: 14px; }
+.mt-waiting > .row > span { display: grid; gap: 6px; }
+.mt-waiting > .row > .mt-waiting-badge { display: none; }
+.mt-waiting-action { display: flex; align-items: center; padding-left: 20px; border-left: 2px dashed var(--line-strong); }
+.mt-waiting-action .btn { border-radius: 999px; min-height: 44px; white-space: normal; }
+@media (max-width: 640px) {
+  .mt-states > li.mt-waiting { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .mt-waiting-action { border-left: 0; border-top: 2px dashed var(--line-strong); padding: 16px 0 0; }
+}

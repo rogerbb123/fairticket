@@ -280,14 +280,14 @@ function EntryRow({ ev, meta, en, queue, send, atLimit, gone }) {
     hint = !started ? "請在活動開始前領票或放棄" : atLimit ? "已達上限，可以放棄並全額退款" : "活動已開始，不能放棄";
   } else {
     const rank = waitlistRank(queue, ev, en.position);
-    text = `${zoneName}候補第 ${rank} 位`;
-    badge = <span className="badge warn">候補中</span>;
+    text = <><b>候補第 {rank} 位・{zoneInfo(meta, ev, zone).name}</b><span className="small muted">有人釋出票時，依順序以原價配給你，配到會通知。</span></>;
+    badge = <span className="badge warn mt-waiting-badge">候補中</span>;
     actions = <button className="btn small ghost" onClick={() => act(KIND.leaveQueue, { a: ev.id, b: zone, c: en.position }, (c) => c.leaveQueue(ev.id, zone, en.position), { success: "已退出候補，全額退款已記入錢包" })}>退出候補並退款 {mec(price)}</button>;
   }
   return (
-    <li className="stack">
+    <li className={badge.props.children === "候補中" ? "mt-waiting" : "stack"}>
       <div className="row between"><span>{text}</span>{badge}</div>
-      {actions}
+      {badge.props.children === "候補中" ? <div className="mt-waiting-action">{actions}</div> : actions}
       {hint && <span className="small muted">{hint}</span>}
     </li>
   );

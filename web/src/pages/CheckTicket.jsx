@@ -8,6 +8,7 @@ import { useApp, useLoad } from "../lib/app";
 import { getEventMeta, requestPass } from "../lib/api";
 import { fmtTime, loadEvent, mec, seatLabel, short, zoneInfo } from "../lib/chain";
 import { explainError } from "../lib/errors";
+import { posterSrc } from "../data/photos";
 import { Loading } from "../components/ui";
 
 const ZERO = "0x0000000000000000000000000000000000000000";
@@ -17,7 +18,7 @@ export default function CheckTicket() {
   const nav = useNavigate();
   const [input, setInput] = useState(tokenId || "");
   return (
-    <div className="page mid">
+    <div className="page mid check-page">
       <h1 className="page-title">票券查詢</h1>
       <form className="check-form" onSubmit={(e) => { e.preventDefault(); if (/^\d+$/.test(input.trim())) nav(`/check/${input.trim()}`); }}>
         <input inputMode="numeric" value={input} onChange={(e) => setInput(e.target.value)} placeholder="票號，例如 12" aria-label="票號" />
@@ -54,7 +55,7 @@ function Result({ tokenId }) {
   }, [tokenId, address]);
 
   if (loading && !data) return <Loading text="查詢中…" />;
-  if (error) return <div className="notice bad">查詢失敗，請確認網路後再試。</div>;
+  if (error) return <div className="check-result bad"><ShieldAlert size={28} aria-hidden /><div>查詢失敗，請確認網路後再試。</div></div>;
   if (data.notFound) {
     return (
       <div className="check-result bad">
@@ -96,15 +97,22 @@ function Result({ tokenId }) {
 
   return (
     <>
-      <div className={`check-result ${state.tone}`}>
-        {state.tone === "ok" ? <ShieldCheck size={28} aria-hidden /> : <ShieldAlert size={28} aria-hidden />}
-        <div>
-          <b>{state.label}</b>
+      <div className={state.tone === "ok" ? "epass check-ticket" : "check-details"}>
+        {state.tone !== "ok" && (
+          <div className={`check-result ${state.tone}`}>
+            <ShieldAlert size={28} aria-hidden />
+            <div><b>{state.label}</b></div>
+          </div>
+        )}
+        <div className={state.tone === "ok" ? "pass-poster" : "check-heading"}>
+          {state.tone === "ok" && meta?.poster_url && <img src={posterSrc(meta.poster_url)} alt="" />}
+          <div className={state.tone === "ok" ? "pass-title" : ""}>
+            <h2>{meta?.title || `活動 #${ev.id}`}</h2>
+            <p>{fmtTime(ev.startTime)} 開始{meta?.venue && `・${meta.venue}`}</p>
+          </div>
         </div>
-      </div>
-      <div className="card">
-        <h2 style={{ marginBottom: 4 }}>{meta?.title || `活動 #${ev.id}`}</h2>
-        <p className="event-meta">{meta?.venue && <span>{meta.venue}</span>}<span>{fmtTime(ev.startTime)} 開始</span></p>
+        <div className={state.tone === "ok" ? "pass-stub check-stub" : "card check-card"}>
+          {state.tone === "ok" && <div className="check-valid"><ShieldCheck size={28} aria-hidden /><b>{state.label}</b></div>}
         <ul className="list small">
           <li className="row between"><span>票號</span><b>#{tokenId}</b></li>
           <li className="row between"><span>票區／座位</span><b><span className="zone-swatch inline" style={{ background: zone.color }} aria-hidden /> {seatLabel(meta, ev, ticket)}</b></li>
@@ -112,6 +120,7 @@ function Result({ tokenId }) {
           <li className="row between"><span>持票人錢包</span><code>{t.inPool ? "候補池" : short(owner)}</code></li>
           {meta?.zones?.[ticket.zone]?.obstructed && <li className="row between"><span>視線</span><span className="badge warn">部分受限</span></li>}
         </ul>
+        </div>
       </div>
 
       {hasOffer && !t.used && (

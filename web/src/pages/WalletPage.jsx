@@ -37,25 +37,26 @@ function Content() {
 
   return (
     <>
-      <div className="wallet-hero">
-        <div>
+      <div className="wallet-ticket">
+        <div className="wallet-main">
           <div className="wallet-k">待提領</div>
           <div className="wallet-v">{mec(data.credits)}</div>
-        </div>
-        <dl className="wallet-side">
-          <div><dt>錢包餘額</dt><dd>{mec(data.balance)}</dd></div>
-          <div><dt>{cfg.chainId === 31337 ? "本機測試鏈" : "ME Network 測試網"}</dt><dd><code>{short(address)}</code></dd></div>
-        </dl>
         <button className="btn wallet-btn" disabled={data.credits === 0n}
           onClick={() => act(KIND.withdraw, {}, (c) => c.withdraw(), { pending: "提領中…", success: "已提領到你的錢包" })}>
           {data.credits === 0n ? "目前沒有可提領的款項" : `提領 ${mec(data.credits)}`}
         </button>
+        </div>
+        <dl className="wallet-stub">
+          <div><dt>錢包餘額</dt><dd>{mec(data.balance)}</dd></div>
+          <div><dt>網路</dt><dd>{cfg.chainId === 31337 ? "本機測試鏈" : "ME Network 測試網"}</dd></div>
+          <div><dt>地址</dt><dd><code>{short(address)}</code></dd></div>
+        </dl>
       </div>
       <div className="wallet-cols">
-      <div className="card">
+      <div className="card wallet-card">
         <h2>收票地址</h2>
         <div className="share-link">
-          <QRCodeSVG value={address} size={110} marginSize={1} />
+          <div className="wallet-qr"><QRCodeSVG value={address} size={110} marginSize={1} /></div>
           <div style={{ minWidth: 0 }}>
             <p className="small" style={{ marginTop: 0 }}>朋友轉票給你時，把這個地址給他。</p>
             <code className="small">{address}</code>
@@ -63,7 +64,7 @@ function Content() {
           </div>
         </div>
       </div>
-      <div className="card">
+      <div className="card wallet-card">
         <h2>紀錄</h2>
         {!data.history.length && <p className="muted small">尚無紀錄</p>}
         <ul className="list">
