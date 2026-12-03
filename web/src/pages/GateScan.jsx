@@ -4,6 +4,7 @@
 // 離線分流（E-11）：設定「第幾號入口／共幾個入口」後，離線時只放行分配給本入口的票號，避免同一張票在兩個入口各放行一次。
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Html5Qrcode } from "html5-qrcode";
+import { Link } from "react-router-dom";
 import { useApp, useLoad } from "../lib/app";
 import { listEventMeta } from "../lib/api";
 import { loadAllEvents, loadTickets, queryLogs, seatLabel } from "../lib/chain";
@@ -16,18 +17,45 @@ import Mascot from "../components/Mascot";
 import { CountUp } from "../lib/motion";
 
 export default function GateScan() {
+  const { address, cfg, isLocal } = useApp();
+  const demo = !isLocal && cfg?.identityMode === "mock";
   return (
     <div className="page narrow">
       <h1>驗票</h1>
-      <NeedAccount text="請先在右上角選擇驗票人員帳號">
-        <Content />
-      </NeedAccount>
+      {!address && demo ? <DemoGateGuide /> : (
+        <NeedAccount text="請先在右上角選擇驗票人員帳號">
+          <Content />
+        </NeedAccount>
+      )}
+    </div>
+  );
+}
+
+/** 體驗模式的驗票教學：示範活動是平台錢包建立的，體驗錢包沒有權限，要自己建一場才能從頭到尾體驗 */
+function DemoGateGuide() {
+  return (
+    <div className="card">
+      <h2>怎麼體驗驗票</h2>
+      <p className="muted">
+        只有活動的主辦方能授權驗票人員。首頁的示範活動是平台建立的，你的體驗錢包沒有權限驗它們的票，
+        所以要自己建一場小活動，從賣票到驗票完整走一次，大約 3 分鐘。
+      </p>
+      <ol style={{ paddingLeft: "1.4em", lineHeight: 1.8 }}>
+        <li>右上角「選擇帳號」→「＋ 建立主辦方錢包」（會自動領測試幣）。</li>
+        <li>到 <Link to="/org/new">主辦方 → 建立活動</Link>：售票方式選「分批搶購」，把「開賣時間」改成 2 分鐘後，其他照預設，按建立。</li>
+        <li>回到這一頁，在活動旁按「授權自己驗票」。</li>
+        <li>右上角「＋ 建立粉絲錢包」，回售票網站買這場活動的票（開賣時間到了才能買）。</li>
+        <li>到「我的票券」打開這張票，點「入場碼文字」展開並複製。</li>
+        <li>右上角切回主辦方錢包，回到這一頁，把入場碼貼到下方「或貼上入場碼文字」，按「驗證」。</li>
+      </ol>
+      <p className="hint">入場碼每 30 秒更新一次，複製後約 1 分鐘內要貼上，過期就回粉絲錢包重新複製。也可以用另一支手機登入主辦方錢包，直接用相機掃 QR code。</p>
     </div>
   );
 }
 
 function Content() {
-  const { contract, signer, address, cfg, chainNow, send } = useApp();
+  const { contract, signer, address, cfg, chainNow, send, isLocal } = useApp();
+  const demo = !isLocal && cfg?.identityMode === "mock";
   const [eventId, setEventId] = useState(null);
   const [result, setResult] = useState(null);
   const [log, setLog] = useState([]);
@@ -279,13 +307,17 @@ function Content() {
 
   if (loading && !data) return <Loading />;
   if (error) return <ErrorBox error={error} />;
-  if (!data.length) return ownCard || (
+  if (!data.length) return ownCard || (demo ? (
+    <>
+      <div className="notice warn">這個錢包還沒有可以驗票的活動。照下面的步驟自己建一場就能體驗。</div>
+      <DemoGateGuide />
+    </>
+  ) : (
     <div className="notice warn">
       這個錢包沒有被任何活動授權驗票，也沒有用這個錢包建立的活動。
-      驗票人員只能驗「授權給他的活動」：請用建立活動的那個錢包到「驗票」頁按「授權自己驗票」，或請主辦方在管理頁新增你的錢包地址。
-      首頁的示範活動是平台錢包建立的，要驗票請先用目前的錢包自己建一場活動。
+      驗票人員只能驗「授權給他的活動」：主辦方可以在這一頁按「授權自己驗票」，或在活動管理頁新增驗票人員的錢包地址。
     </div>
-  );
+  ));
 
   return (
     <>
