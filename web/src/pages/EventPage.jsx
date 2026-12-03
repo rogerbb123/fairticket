@@ -94,7 +94,7 @@ export default function EventPage({ buy = false }) {
         {/* 桌機：左邊座位圖（捲動時固定）、右邊選區域與購買；手機：座位圖在選區域上方 */}
         <div className="buy-cols">
           <div className="buy-map">
-            <SeatMap image={imageUrl(meta?.seatmap_url)} zones={zoneItems(ev, meta)} value={pickFromMap ? zone : null} onPick={pickFromMap} />
+            <SeatMap image={imageUrl(meta?.seatmap_url)} zones={zoneItems(ev, meta)} value={pickFromMap ? zone : null} onPick={pickFromMap} always />
           </div>
           <div className="buy-panel">
             {ev.mode === "batch" ? <BatchSale ev={ev} meta={meta} data={data} zone={zone} setZone={setZone} onMapPick={pickFromMap} /> : <LotteryFlow ev={ev} meta={meta} mine={data.mine} drawn={data.drawn} transferred={data.transferred} />}

@@ -137,8 +137,9 @@ export function ZoneCards({ items, value, onPick, chip, groupSub, label = "票�
 }
 
 /** zones：[{ index, name, color, price, accessible, disabled, left }]；image：座位圖網址，沒有就畫自動示意圖；onPick：點票區 */
-export function SeatMap({ zones, image, value = null, onPick }) {
-  if (!image && !(zones?.length > 1)) return null;
+export function SeatMap({ zones, image, value = null, onPick, always = false }) {
+  // 只有一個票區又沒有座位圖時通常不畫；購票頁左欄（always）照樣畫，不讓那一欄空著
+  if (!image && !(zones?.length > 1) && !(always && zones?.length)) return null;
   if (image && onPick) {
     // 點座位圖上的色塊：用顏色對應票區（只是捷徑，鍵盤與讀屏用價位卡）
     const pick = async (e) => {
@@ -197,7 +198,8 @@ function AutoMap({ tiers, value, onPick }) {
   const outer = r0 + (n - 1) * (band + G) + band;
   const h = Math.ceil(cy + outer + 6);
   // 左右裁到最外圈：圈數少時兩側不會留一大片空白，圖才放得大
-  const x0 = Math.floor(Math.min(110, cx - outer) - 6); // 圈多時會小於 0：往外擴，不要切掉最外圈
+  // 圈多時會小於 0：往外擴，不要切掉最外圈；圈少時最多裁到 260 寬，只有一圈時才不會放得太大
+  const x0 = Math.min(30, Math.floor(Math.min(110, cx - outer) - 6));
   return (
     <svg className="zmap" viewBox={`${x0} 0 ${320 - 2 * x0} ${h}`} aria-hidden>
       <rect className="zmap-stage" x="110" y="6" width="100" height="22" rx="6" />
