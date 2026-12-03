@@ -728,8 +728,8 @@ function zoneTag(ev, sale, now, z) {
   return { tone: "", label: now < ev.startTime ? "已停售" : "已結束" };
 }
 
-/** C2：購票預覽同步顯示選定票區、張數與合計 */
-function PreviewTicket({ ev, meta, zone, qty = 1 }) {
+/** C2 小票：購票時顯示選定票區、張數與合計（即時更新）；介紹頁（沒傳 qty）顯示票區數、限購與票價 */
+function PreviewTicket({ ev, meta, zone, qty }) {
   const selected = zone != null ? ev.zones[zone] : null;
   const poster = posterSrc(meta?.poster_url);
   const d = new Date(ev.startTime * 1000);
@@ -743,9 +743,19 @@ function PreviewTicket({ ev, meta, zone, qty = 1 }) {
         </div>
       </div>
       <dl className="preview-stub" aria-live="polite">
-        <div><dt>區</dt><dd>{selected ? zoneInfo(meta, ev, zone).name : "還沒選"}</dd></div>
-        <div><dt>張數</dt><dd>{qty} 張</dd></div>
-        <div><dt>合計</dt><dd>{selected ? mec(selected.price * BigInt(qty)) : "—"}</dd></div>
+        {qty == null && !selected ? (
+          <>
+            <div><dt>票區</dt><dd>{ev.zones.length} 個</dd></div>
+            <div><dt>限購</dt><dd>{ev.maxPerPerson} 張</dd></div>
+            <div><dt>票價</dt><dd>{priceRange(ev)}</dd></div>
+          </>
+        ) : (
+          <>
+            <div><dt>區</dt><dd>{selected ? zoneLabel(meta, ev, zone) : "還沒選"}</dd></div>
+            <div><dt>張數</dt><dd>{qty ?? 1} 張</dd></div>
+            <div><dt>合計</dt><dd>{selected ? mec(selected.price * BigInt(qty ?? 1)) : "—"}</dd></div>
+          </>
+        )}
       </dl>
     </div>
   );
