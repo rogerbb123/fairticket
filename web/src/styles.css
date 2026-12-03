@@ -614,12 +614,12 @@ textarea { min-height: 90px; resize: vertical; }
 /* 活動列：一場活動一張橫的票——左邊海報，撕線右邊是票根（日期、售票狀態、票價） */
 .event-list { display: grid; gap: 20px; --stub: #f3e7d6; --stub-ink: #1a120b; --stub-muted: #57483b; }
 .event-row {
-  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 240px; min-height: 150px;
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 240px; min-height: clamp(200px, 22vw, 280px);
   border-radius: 14px; overflow: hidden; color: var(--text); box-shadow: 0 14px 32px rgba(0, 0, 0, 0.35);
 }
 .event-row:hover { text-decoration: none; }
 .event-row:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 3px; }
-.er-art { position: relative; display: flex; align-items: flex-end; min-height: 150px; overflow: hidden; background: #171a20; }
+.er-art { position: relative; display: flex; align-items: flex-end; min-height: clamp(200px, 22vw, 280px); overflow: hidden; background: #171a20; }
 .er-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 0.7s var(--ease-out); }
 .er-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(14, 16, 20, 0.92) 0%, rgba(14, 16, 20, 0.6) 50%, rgba(14, 16, 20, 0.1) 100%); }
 .event-row:hover .er-art img { transform: scale(1.05); }
@@ -649,7 +649,7 @@ textarea { min-height: 90px; resize: vertical; }
 .event-row.is-ended .er-stub { background: #e4ddd3; }
 @media (max-width: 640px) {
   .event-row { grid-template-columns: minmax(0, 1fr); }
-  .er-art { min-height: 128px; }
+  .er-art { min-height: 0; aspect-ratio: 16 / 9; }
   .er-main { padding: 16px 18px; }
   .event-row h3 { font-size: 1.2rem; }
   .er-stub { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 2px 14px; padding: 12px 18px; border-left: 0; border-top: 2px dashed rgba(26, 18, 11, 0.35); }
