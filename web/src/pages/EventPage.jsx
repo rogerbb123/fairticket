@@ -646,11 +646,11 @@ function BatchSale({ ev, meta, data, zone, setZone, onMapPick }) {
 /** 活動介紹裡的座位圖（只給人看；選區在購買頁） */
 function SeatMapSection({ ev, meta }) {
   const seatmap = imageUrl(meta?.seatmap_url);
-  if (!seatmap && ev.zones.length < 2) return null;
   return (
     <section id="ev-seatmap" className="ev-sec ev-map">
       <h2>座位圖</h2>
-      <SeatMap image={seatmap} zones={zoneItems(ev, meta)} />
+      {/* 主辦方沒上傳座位圖、只有一個票區（全區）時也畫示意圖 */}
+      <SeatMap image={seatmap} zones={zoneItems(ev, meta)} always />
       {ev.zones.map((z) => zoneInfo(meta, ev, z.index)).filter((z) => z.obstructed).map((z) => (
         <p key={z.name} className="zone-obs-text small">{z.name}視線受限：{z.note || "部分座位視線受限"}</p>
       ))}
@@ -696,9 +696,8 @@ function ZonePrices({ ev, meta }) {
 
 function EventDetail({ ev, meta }) {
   const sections = meta?.sections || [];
-  const showMap = !!meta?.seatmap_url || ev.zones.length > 1;
   const links = [
-    showMap && ["ev-seatmap", "座位圖"],
+    ["ev-seatmap", "座位圖"],
     meta?.description && ["ev-intro", "活動介紹"],
     meta?.gallery?.length > 0 && ["ev-gallery", "相簿"],
     ...sections.map((x, i) => [`ev-sec-${i}`, x.title]),
