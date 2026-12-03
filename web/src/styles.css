@@ -708,6 +708,9 @@ textarea { min-height: 90px; resize: vertical; }
 .zmap-zone text { fill: var(--text-strong); font-size: 11px; font-weight: 800; text-anchor: middle; dominant-baseline: middle; pointer-events: none; }
 .zmap-zone.off { cursor: not-allowed; }
 .zmap-zone.off path { fill-opacity: 0.08; stroke-dasharray: 4 3; }
+.zmap-zone.dim path { fill-opacity: 0.2; }
+.zmap-zone.dim:hover path { fill-opacity: 0.6; }
+.zmap-zone text.zmap-left { font-size: 9px; font-weight: 600; }
 .zone-list { display: grid; gap: 0; border: 1px solid var(--line); }
 .zone-row { background: var(--surface); border-bottom: 1px dashed var(--line); }
 .zone-row:last-child { border-bottom: 0; }
@@ -1196,6 +1199,7 @@ textarea { min-height: 90px; resize: vertical; }
 .smap-frame { display: block; line-height: 0; border: 1px solid var(--line); background: var(--qr-paper); cursor: zoom-in; }
 .smap-frame img { display: block; width: 100%; height: auto; }
 .smap-frame:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.smap-frame.is-pick { cursor: pointer; }
 .smap figcaption { margin: 0; }
 .zmap-zone.is-static { cursor: default; }
 .smap-inline { display: none; }
@@ -1219,6 +1223,7 @@ textarea { min-height: 90px; resize: vertical; }
 .buy-head .meta-row { margin: 0; color: var(--muted); }
 .buy-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 480px); gap: 40px; align-items: start; }
 .buy-map { position: sticky; top: 84px; min-width: 0; }
+.buy-map .zmap { max-width: 560px; }
 .buy-panel { min-width: 0; }
 
 /* 價位卡＋區塊格子 */

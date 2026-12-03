@@ -5,7 +5,7 @@ import { Link, useParams } from "react-router-dom";
 import { Minus, Plus } from "lucide-react";
 import { useApp, useLoad, useNow } from "../lib/app";
 import { getEventMeta, imageUrl, requestPass } from "../lib/api";
-import { batchName, fmtCountdown, fmtTime, loadEvent, loadMyOrders, loadQueue, loadTickets, loadTransfersOut, mec, priceRange, refundOpen, saleState, seatLabel, waitlistRank, zoneInfo, zoneLabel, zoneStock } from "../lib/chain";
+import { fmtCountdown, fmtTime, loadEvent, loadMyOrders, loadQueue, loadTickets, loadTransfersOut, mec, priceRange, refundOpen, saleState, seatLabel, waitlistRank, zoneInfo, zoneLabel, zoneStock } from "../lib/chain";
 import { explainError } from "../lib/errors";
 import { ErrorBox, Loading, ModeBadge, StatusBadge } from "../components/ui";
 import Ticket from "../components/Ticket";
@@ -67,6 +67,8 @@ export default function EventPage({ buy = false }) {
   // 卡片展開：從首頁那張卡片的位置放大成主視覺
   const heroRef = useRef(null);
   useFlipIn(id, heroRef, !!data?.ev);
+  // 分批搶購選到的票區：左邊座位圖與右邊清單共用
+  const [zone, setZone] = useState(null);
 
   if (loading && !data) return <Loading />;
   if (error) return <div className="page"><ErrorBox error={error} /></div>;
@@ -75,6 +77,7 @@ export default function EventPage({ buy = false }) {
   const start = new Date(ev.startTime * 1000);
 
   if (buy) {
+    const pickFromMap = ev.mode === "batch" ? (i) => { setZone(i); jumpToBuy(); } : undefined;
     return (
       <div className="page wide event buy-page">
         <header className="buy-head">
@@ -92,10 +95,10 @@ export default function EventPage({ buy = false }) {
         {/* 桌機：左邊座位圖（捲動時固定）、右邊選區域與購買；手機：座位圖在選區域上方 */}
         <div className="buy-cols">
           <div className="buy-map">
-            <SeatMap image={imageUrl(meta?.seatmap_url)} zones={zoneItems(ev, meta)} />
+            <SeatMap image={imageUrl(meta?.seatmap_url)} zones={zoneItems(ev, meta)} value={pickFromMap ? zone : null} onPick={pickFromMap} />
           </div>
           <div className="buy-panel">
-            {ev.mode === "batch" ? <BatchSale ev={ev} meta={meta} data={data} /> : <LotteryFlow ev={ev} meta={meta} mine={data.mine} drawn={data.drawn} transferred={data.transferred} />}
+            {ev.mode === "batch" ? <BatchSale ev={ev} meta={meta} data={data} zone={zone} setZone={setZone} onMapPick={pickFromMap} /> : <LotteryFlow ev={ev} meta={meta} mine={data.mine} drawn={data.drawn} transferred={data.transferred} />}
           </div>
         </div>
       </div>
@@ -225,11 +228,21 @@ function IdentityCard({ code, onRetry, retryLabel }) {
 const zoneItems = (ev, meta, extra = () => ({})) =>
   ev.zones.map((z) => ({ index: z.index, price: z.price, accessible: z.accessible, left: z.left, ...zoneInfo(meta, ev, z.index), ...extra(z) }));
 
+/** 在座位圖點了票區：捲到購買按鈕並把焦點移過去 */
+function jumpToBuy() {
+  requestAnimationFrame(() => {
+    const b = document.querySelector(".buy-panel .buy-btn");
+    if (!b) return;
+    b.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
+    b.focus({ preventScroll: true });
+  });
+}
+
 /** 購買頁在手機上：座位圖放在選區域上方（電腦版在左欄） */
-function InlineSeatMap({ ev, meta, value, extra }) {
+function InlineSeatMap({ ev, meta, value, extra, onPick }) {
   return (
     <div className="smap-inline">
-      <SeatMap image={imageUrl(meta?.seatmap_url)} value={value} zones={zoneItems(ev, meta, extra)} />
+      <SeatMap image={imageUrl(meta?.seatmap_url)} value={value} zones={zoneItems(ev, meta, extra)} onPick={onPick} />
     </div>
   );
 }
@@ -360,7 +373,7 @@ function LotteryFlow({ ev, meta, mine, drawn, transferred }) {
 // 通行證有效 10 分鐘（pass-service PASS_TTL_SEC）；開賣前 9 分鐘內先拿，開賣後至少還有 1 分鐘可用
 const PREFETCH_SECS = 540;
 
-function BatchSale({ ev, meta, data }) {
+function BatchSale({ ev, meta, data, zone, setZone, onMapPick }) {
   const { address, signer, contract, send, notify, refresh, chainNow, cfg } = useApp();
   const now = useNow();
   const idn = useIdentityError(address);
@@ -368,7 +381,6 @@ function BatchSale({ ev, meta, data }) {
   const [ready, setReady] = useState(null); // { p, access, address }
   const [preparing, setPreparing] = useState(false);
   useEffect(() => setReady(null), [address]);
-  const [zone, setZone] = useState(null);
   const [qty, setQty] = useState(1);
   const [busy, setBusy] = useState(false);
   const [ackObstructed, setAckObstructed] = useState(false);
@@ -415,7 +427,8 @@ function BatchSale({ ev, meta, data }) {
         // 實際批次看交易被包進的區塊時間，從合約的 Ordered 事件讀，不用按下時的時間推算
         success: (rc) => {
           const log = rc.logs.map((l) => { try { return contract.interface.parseLog(l); } catch { return null; } }).find((l) => l?.name === "Ordered");
-          return log ? `已排入${batchName(ev, Number(log.args.batch))}，電腦配位中…` : "已送出訂單，電腦配位中…";
+          const b = log ? Number(log.args.batch) : Infinity;
+          return b < 100 ? `已排入第 ${b + 1} 批，電腦配位中…` : "已送出訂單，排隊配位中…";
         },
       });
     } catch (e) {
@@ -465,7 +478,7 @@ function BatchSale({ ev, meta, data }) {
       {last && !pendingOrders.length ? (
         <DrawReveal storageKey={`reveal-b-${ev.id}-${address}-${filled.length}-${lost.length}`} won={filled.length > 0} number={tickets[tickets.length - 1]?.tokenId}
           title={filled.length ? `搶到了：${tickets.map((t) => seatLabel(meta, ev, t)).join("、") || "已配位"}` : "這次沒搶到"}
-          detail={filled.length ? `${batchName(ev, last.batch)}配位完成` : "已全額退款到「錢包」，售完的票區可以排原價候補"} />
+          detail={filled.length ? (last.batch < 100 ? `第 ${last.batch + 1} 批配位完成` : "配位完成") : "已全額退款到「錢包」，售完的票區可以排原價候補"} />
       ) : (
         <PreviewTicket ev={ev} meta={meta} zone={zone ?? 0} seat="電腦配位" />
       )}
@@ -513,7 +526,7 @@ function BatchSale({ ev, meta, data }) {
       {/* 選擇區域：價位卡＋區塊格子；售完的區可以選來加入候補 */}
       <div className="card pick-card">
         <h2>請選擇區域</h2>
-        <InlineSeatMap ev={ev} meta={meta} value={zone} extra={(zz) => ({ disabled: zoneStock(zz).key === "soldout" })} />
+        <InlineSeatMap ev={ev} meta={meta} value={zone} extra={(zz) => ({ disabled: zoneStock(zz).key === "soldout" })} onPick={onMapPick} />
         <ZoneCards items={zoneItems(ev, meta)} value={zone} onPick={setZone} label="票區"
           chip={(it) => {
             const zz = ev.zones.find((x) => x.index === it.index);
@@ -745,9 +758,9 @@ function OrderRow({ ev, meta, o, now }) {
   return (
     <li className="stack">
       <div className="row between">
-        <span>{name} × {o.qty} <span className="muted small">· {batchName(ev, o.batch)}</span></span>
+        <span>{name} × {o.qty} {o.batch < 100 && <span className="muted small">· 第 {o.batch + 1} 批</span>}</span>
         {o.state === "pending" ? (
-          <span className="badge brand"><span className="dot-pulse" aria-hidden />{now < batchEnd ? "等這一批結束…" : "電腦配位中…"}</span>
+          <span className="badge brand"><span className="dot-pulse" aria-hidden />{now < batchEnd ? "排隊中…" : "電腦配位中…"}</span>
         ) : o.state === "filled" ? (
           <span className="badge ok">已配位</span>
         ) : (
