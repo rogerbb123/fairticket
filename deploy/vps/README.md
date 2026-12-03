@@ -119,9 +119,10 @@ sudo /opt/fairticket/deploy/vps/update.sh
 另一份程式只用來建置網頁，給組長看還沒合併的畫面；後端共用正式站（另開後端會和正式站搶同一個代付錢包），所以後端的修改要在本機測。
 
 ```bash
-sudo -u fairticket git clone https://github.com/rogerbb123/fairticket.git /opt/fairticket-test   # 私人 repo：用 gh 登入的權杖
+sudo install -d -o fairticket -g fairticket /opt/fairticket-test
+sudo -u fairticket git clone https://github.com/rogerbb123/fairticket.git /opt/fairticket-test   # 私人 repo：用 gh 登入的權杖（同 update.sh 的作法）
 # 四個後端的 CORS_ORIGINS 加上測試網址（逗號分隔），再重啟
-sudo sed -i 's#^CORS_ORIGINS=.*#&,https://fairticket-test.kevinlinlab.com#' /etc/fairticket/{pass,ai}-*.env
+sudo bash -c 'sed -i "s#^CORS_ORIGINS=.*#&,https://fairticket-test.kevinlinlab.com#" /etc/fairticket/{pass,ai}-*.env'   # 只做一次
 sudo systemctl restart fairticket-pass@real fairticket-pass@demo fairticket-ai@real fairticket-ai@demo
 sudo cp deploy/vps/Caddyfile /etc/caddy/Caddyfile && sudo systemctl reload caddy
 sudo /opt/fairticket/deploy/vps/update-test.sh redteam-testnet   # 之後換分支或更新都用這行
