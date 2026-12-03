@@ -175,13 +175,14 @@ function SaleCard({ ev, meta, data }) {
   }
   return (
     <div className="sale-card">
-      <PreviewTicket ev={ev} meta={meta} />
+      {/* 上面的橫幅已經有海報、名稱、時間，這裡不再放一張小票，票價與票區寫在下面 */}
       <div className="sale-card-body">
         <div className="sale-card-state">{state}</div>
         {clockTo != null && <div className="sale-banner__clock">{clock(clockTo - now)}</div>}
         <dl className="sale-card-facts">
           <div><dt>票價</dt><dd>{priceRange(ev)}</dd></div>
           <div><dt>票區</dt><dd>{ev.zones.length} 個</dd></div>
+          <div><dt>限購</dt><dd>每人 {ev.maxPerPerson} 張</dd></div>
           <div><dt>售票方式</dt><dd>{ev.mode === "batch" ? `分批搶購，每 ${ev.batchSecs} 秒一批` : "實名登記抽選"}</dd></div>
         </dl>
         {mine && <div className="notice ok">{mine}，<Link to="/me">到「我的票券」</Link></div>}
@@ -747,7 +748,7 @@ function zoneTag(ev, sale, now, z) {
   return { tone: "", label: now < ev.startTime ? "已停售" : "已結束" };
 }
 
-/** C2 小票：購票時顯示選定票區、張數與合計（即時更新）；介紹頁（沒傳 qty）顯示票區數、限購與票價 */
+/** C2 小票：購票時顯示選定票區、張數與合計（即時更新）；沒傳 qty（抽選）且還沒選區時顯示票區數、限購與票價 */
 function PreviewTicket({ ev, meta, zone, qty }) {
   const selected = zone != null ? ev.zones[zone] : null;
   const poster = posterSrc(meta?.poster_url);

@@ -1770,3 +1770,4 @@ a.section-count:hover { color: var(--brand); text-decoration: none; }
   .ev-rules-list li { grid-template-columns: minmax(0, 1fr); gap: 2px; }
 }
 .ev-rules-list + * { margin-top: 14px; }
+.smap-frame { border-radius: var(--r-box); overflow: hidden; }
