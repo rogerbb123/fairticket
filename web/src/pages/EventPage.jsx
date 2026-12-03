@@ -226,7 +226,7 @@ function IdentityCard({ code, onRetry, retryLabel }) {
 
 /** 票區的顯示資訊（座位圖與「請選擇區域」清單用） */
 const zoneItems = (ev, meta, extra = () => ({})) =>
-  ev.zones.map((z) => ({ index: z.index, price: z.price, accessible: z.accessible, left: z.left, ...zoneInfo(meta, ev, z.index), ...extra(z) }));
+  ev.zones.map((z) => ({ index: z.index, price: z.price, accessible: z.accessible, left: z.left, supply: z.supply, ...zoneInfo(meta, ev, z.index), ...extra(z) }));
 
 /** 在座位圖點了票區：捲到購買按鈕並把焦點移過去 */
 function jumpToBuy() {
@@ -535,14 +535,14 @@ function BatchSale({ ev, meta, data, zone, setZone, onMapPick }) {
             // 標籤以整場狀態為準：還沒開賣、已停售、已取消時不顯示剩餘張數
             const tag = zoneTag(ev, sale, now, zz);
             return {
-              sub: selling && !soldout ? `剩 ${zz.left} 張` : tag.label,
+              sub: selling && !soldout ? stock.label : tag.label,
               tone: soldout ? "soldout" : selling && stock.key === "few" ? "few" : "",
               disabled: sale.key === "cancelled" || (now >= ev.startTime && (soldout || sale.key === "ended")),
             };
           }}
           groupSub={(g) => {
-            const left = g.zones.reduce((s, z) => s + ev.zones.find((x) => x.index === z.index).left, 0);
-            return selling ? (left > 0 ? `剩 ${left} 張` : "已售完") : zoneTag(ev, sale, now, ev.zones.find((x) => x.index === g.zones[0].index)).label;
+            const zs = g.zones.map((z) => ev.zones.find((x) => x.index === z.index));
+            return selling ? zoneStock({ left: zs.reduce((s, z) => s + z.left, 0), supply: zs.reduce((s, z) => s + z.supply, 0) }).label : zoneTag(ev, sale, now, ev.zones.find((x) => x.index === g.zones[0].index)).label;
           }} />
 
         {/* 底部購買列：選到的區、注意事項（無障礙、視線受限要勾選）、購買或加入候補，都在同一塊 */}

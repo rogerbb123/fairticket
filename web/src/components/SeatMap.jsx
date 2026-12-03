@@ -3,7 +3,7 @@
 // 主辦方沒有上傳座位圖時，依票價自動畫示意圖：每個價位一圈，同價位的票區左右分開。
 import { useState } from "react";
 import { ChevronDown, Search } from "lucide-react";
-import { mec } from "../lib/chain";
+import { mec, zoneStock } from "../lib/chain";
 import { areaSummary } from "../lib/tiers";
 import { zoneAt } from "../lib/seatColors";
 
@@ -172,7 +172,7 @@ export function SeatMap({ zones, image, value = null, onPick }) {
   );
 }
 
-/** 自動示意圖：舞台在上，每個價位一圈，同價位的票區把那一圈左右切開；選到的區會亮起；可點時標出剩餘張數 */
+/** 自動示意圖：舞台在上，每個價位一圈，同價位的票區把那一圈左右切開；選到的區會亮起；可點時標出熱賣中／剩幾張 */
 function AutoMap({ tiers, value, onPick }) {
   const cx = 160, cy = 26, r0 = 40, n = tiers.length, band = Math.min(30, 120 / n), gap = 2.5;
   const rad = (d) => (d * Math.PI) / 180;
@@ -200,7 +200,7 @@ function AutoMap({ tiers, value, onPick }) {
               style={{ "--zone": z.color }} onClick={onPick ? () => onPick(z.index) : undefined}>
               <path d={sector(ri, ro, a, b)} />
               <text x={tx} y={left ? ty - 6 : ty} style={k > 2 ? { fontSize: "9px" } : undefined}>{z.name}</text>
-              {left && <text x={tx} y={ty + 7} className="zmap-left">剩 {z.left} 張</text>}
+              {left && <text x={tx} y={ty + 7} className="zmap-left">{zoneStock(z).label}</text>}
             </g>
           );
         });
