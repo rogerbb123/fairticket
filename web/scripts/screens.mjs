@@ -90,8 +90,8 @@ const plan = [
     await p.getByRole("button", { name: "載入範例假貼文" }).click();
     await p.getByRole("button", { name: "使用" }).nth(4).click({ timeout: 15000 });
     await p.getByRole("button", { name: "比對這則貼文" }).click();
-    await p.getByText(/目前持有人|沒有找到票號|鏈上沒有/).first().waitFor({ timeout: 90000 });
-    await p.getByText(/目前持有人/).first().scrollIntoViewIfNeeded();
+    await p.getByText(/比對時的持有人|沒有找到票號|鏈上沒有/).first().waitFor({ timeout: 90000 });
+    await p.getByText(/比對時的持有人/).first().scrollIntoViewIfNeeded();
   } }],
   ["16-verify-1", { url: "/verify/1", wait: 3000 }],
   ["17-not-found", { url: "/nope" }],
