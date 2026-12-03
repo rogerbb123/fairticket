@@ -211,7 +211,7 @@ code, .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; f
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
 .wrap { width: 100%; max-width: var(--wrap); margin-inline: auto; padding-inline: var(--gutter); }
-.shell { padding: 0 0 72px; }
+.shell { padding: 0 0 72px; min-height: 100vh; } /* 載入中內容很短時，頁尾不會跳上來 */
 .area-org, .area-gate, .area-live { padding-bottom: 112px; }
 .page { max-width: calc(720px + var(--gutter) * 2); margin-inline: auto; padding: 24px var(--gutter) 0; }
 .page.mid { max-width: calc(900px + var(--gutter) * 2); }

@@ -4,7 +4,7 @@ LLM_BACKEND（.env）：
 - claude-cli：本機 Claude Code（`claude -p`），用登入的 Claude 訂閱。只適合本機 demo；公開部署請用 api。
 - api：Anthropic API（ANTHROPIC_API_KEY）。
 - gemini：Google Gemini API（GEMINI_API_KEY，模型 GEMINI_MODEL）。
-- opencode：C-22，本機 demo 的無工具代理；旗標與設定格式已對 opencode 1.19.5 驗證（2026-11-12）。
+- opencode：C-22，無工具代理（自架的公開部署也可用，搭配 LLM_DAILY_LIMIT）；旗標與設定格式已對 opencode 1.19.5 驗證（2026-11-12）。
 - template：不呼叫 LLM（呼叫端改用模板或規則）。
 任何失敗都丟出 LLMUnavailable，由呼叫端退回不用 LLM 的做法。
 """
@@ -17,6 +17,8 @@ import re
 import shutil
 import subprocess
 import tempfile
+import threading
+import time
 from pathlib import Path
 
 import anthropic
@@ -37,6 +39,8 @@ def call_json(system: str, prompt: str, schema: dict, mode: str | None = None) -
     mode = mode or backend()
     # C-22、AI-6：外部貼文也不能把鏈上地址或匿名代號送入提示詞。
     system, prompt = (_hide_chain_identity(s) for s in (system, prompt))
+    if mode in ("claude-cli", "api", "gemini", "opencode"):
+        _take_quota()
     if mode == "claude-cli":
         return _cli(system, prompt, schema)
     if mode == "api":
@@ -46,6 +50,23 @@ def call_json(system: str, prompt: str, schema: dict, mode: str | None = None) -
     if mode == "opencode":
         return _opencode(system, prompt, schema)
     raise LLMUnavailable("未啟用 LLM")
+
+
+_quota_lock = threading.Lock()
+_quota = {"day": "", "used": 0}
+
+
+def _take_quota() -> None:
+    """每天（UTC）最多 LLM_DAILY_LIMIT 次，超過就退回模板，避免公開服務刷爆額度。"""
+    if config.LLM_DAILY_LIMIT <= 0:
+        return
+    day = time.strftime("%Y-%m-%d", time.gmtime())
+    with _quota_lock:
+        if _quota["day"] != day:
+            _quota.update(day=day, used=0)
+        if _quota["used"] >= config.LLM_DAILY_LIMIT:
+            raise LLMUnavailable("今天的 LLM 呼叫次數已達上限")
+        _quota["used"] += 1
 
 
 def _hide_chain_identity(text: str) -> str:

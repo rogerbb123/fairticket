@@ -193,3 +193,12 @@ def test_c22_posts_field_types(field, value):
     payload[field] = value
     with pytest.raises(llm.LLMUnavailable):
         llm.parse_opencode_output(stream(json.dumps(payload)), posts.SCHEMA)
+
+
+def test_daily_limit_falls_back_to_template(fake, monkeypatch, scored):
+    monkeypatch.setattr(config, "LLM_DAILY_LIMIT", 1)
+    monkeypatch.setattr(llm, "_quota", {"day": "", "used": 0})
+    assert ex.explain(scored).iloc[0] == PAYLOAD["explanations"][0]["text"]
+    fake.clear()
+    assert ex.explain(scored).iloc[0] != PAYLOAD["explanations"][0]["text"]
+    assert "command" not in fake  # 超過上限就不再呼叫 OpenCode
