@@ -219,7 +219,7 @@ function HeldTicket({ ev, meta, t, holder, info, ribbon }) {
           <span className="mt-stub">
             <strong className="mt-holder">{holder}</strong>
             <span className="mt-fields">
-              <span><span className="mt-label">區</span><strong>{info.name}</strong>{ribbon && <small>{ribbon}</small>}</span>
+              <span><span className="mt-label">票區</span><strong>{info.name}</strong>{ribbon && <small>{ribbon}</small>}</span>
               <span><span className="mt-label">座號</span><strong>{t.seat ? String(t.seat).padStart(3, "0") : "配位中"}</strong></span>
             </span>
             <span className="mt-no">{no}</span>

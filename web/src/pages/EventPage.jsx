@@ -138,10 +138,10 @@ export default function EventPage({ buy = false }) {
           <EventDetail ev={ev} meta={meta} />
           <Rules ev={ev} meta={meta} />
           {ev.mode === "lottery" && (ev.status === "Drawn" || ev.status === "Drawing") && (
-            <Link className="verify-link" to={`/verify/${ev.id}`}>驗證抽選結果</Link>
+            <Link className="btn ghost verify-link" to={`/verify/${ev.id}`}>驗證抽選結果 →</Link>
           )}
           {ev.mode === "batch" && ev.orders > 0 && (
-            <Link className="verify-link" to={`/verify/${ev.id}`}>驗證配位結果</Link>
+            <Link className="btn ghost verify-link" to={`/verify/${ev.id}`}>驗證配位結果 →</Link>
           )}
         </div>
       </div>
@@ -726,7 +726,7 @@ function EventDetail({ ev, meta }) {
                       {z0.accessible && <span className="badge ok" style={{ marginLeft: 8 }}>無障礙席</span>}</td>
                     <td className="num">{mec(g.price)}</td>
                     <td className="num">{supply}</td>
-                    {tag && <td><span className={`badge ${tag.tone}`}>{tag.label}</span></td>}
+                    {tag && <td><span className={`zone-state ${tag.tone}`}>{tag.label}</span></td>}
                   </tr>
                 );
               })}
@@ -826,22 +826,22 @@ function Rules({ ev, meta }) {
   return (
     <div className="rules-block ev-sec" id="ev-rules">
       <h2>購票須知</h2>
-      <ul className="small rules">
+      <ul className="rules ev-rules-list">
         {ev.mode === "batch" ? (
-          <li><b>分批搶購：</b>每 {ev.batchSecs} 秒一批，早一批優先，同批隨機配位。</li>
+          <li><b>分批搶購</b>每 {ev.batchSecs} 秒一批，早一批優先，同批隨機配位。</li>
         ) : (
-          <li><b>抽選：</b>截止後公開抽選，沒中籤自動候補，可隨時全額退款。</li>
+          <li><b>抽選</b>截止後公開抽選，沒中籤自動候補，可隨時全額退款。</li>
         )}
-        <li><b>限購：</b>每人每場最多 {ev.maxPerPerson} 張，換錢包也一樣。</li>
+        <li><b>限購</b>每人每場最多 {ev.maxPerPerson} 張，換錢包也一樣。</li>
         <li>
-          <b>轉讓：</b>
-          {ev.transferLimit === 0 && ev.maxPerPerson <= 1
+          <b>轉讓</b>
+          <span>{ev.transferLimit === 0 && ev.maxPerPerson <= 1
             ? "不開放指定轉讓，可釋出給候補的人。"
-            : <>只能原價轉給朋友，{ev.transferLimit === 0 ? "不開放一般轉讓" : `每人 ${ev.transferLimit} 次`}，主辦方抽成 {royalty}%。</>}
+            : <>只能原價轉給朋友，{ev.transferLimit === 0 ? "不開放一般轉讓" : `每人 ${ev.transferLimit} 次`}，主辦方抽成 {royalty}%。</>}</span>
         </li>
-        {ev.onePerHolder && <li><b>一人一張入場：</b>多買的票要在活動前分給朋友。</li>}
-        {ev.mode === "batch" && ev.zones.some((z) => z.accessible) && <li><b>無障礙席：</b>需資格確認，可帶 1 位陪同。</li>}
-        {ev.mode === "batch" && <li><b>售完後：</b>可排原價候補。</li>}
+        {ev.onePerHolder && <li><b>一人一張入場</b>多買的票要在活動前分給朋友。</li>}
+        {ev.mode === "batch" && ev.zones.some((z) => z.accessible) && <li><b>無障礙席</b>需資格確認，可帶 1 位陪同。</li>}
+        {ev.mode === "batch" && <li><b>售完後</b>可排原價候補。</li>}
       </ul>
       {meta?.notice && <p className="small" style={{ whiteSpace: "pre-wrap", marginBottom: 0 }}>{meta.notice}</p>}
     </div>

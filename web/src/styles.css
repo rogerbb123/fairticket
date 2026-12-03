@@ -306,7 +306,7 @@ code, .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; f
 hr { border: 0; border-top: 1px dashed var(--line); margin: 16px 0; }
 
 .btn {
-  appearance: none; border: 0; border-radius: 999px; cursor: pointer;
+  appearance: none; border: 0; border-radius: 12px; cursor: pointer; /* 一般按鈕圓角方形；票上的主要動作另外用膠囊 */
   padding: 12px 20px; min-height: 46px; font: inherit; font-weight: 800;
   background: var(--g-btn); color: var(--ink-on-light);
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
@@ -786,7 +786,7 @@ textarea { min-height: 90px; resize: vertical; }
 .mt-flipped { transform: rotateY(180deg); }
 .mt-front, .mt-back { grid-area: 1 / 1; min-width: 0; border-radius: 16px; backface-visibility: hidden; }
 .mt-front { display: grid; grid-template-columns: minmax(0, 1fr) 240px; }
-.mt-art { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 28px; min-height: 230px; overflow: hidden; padding: 22px; border-radius: 16px 0 0 16px; background: #171a20; color: #fff; }
+.mt-art { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 28px; min-height: 230px; overflow: hidden; padding: 34px 38px; border-radius: 16px 0 0 16px; /* 內容放在票框裡面，不貼著框角 */ background: #171a20; color: #fff; }
 .mt-art > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .mt-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(14,16,20,0.92), rgba(14,16,20,0.65)); }
 .mt-status, .mt-when { position: relative; z-index: 1; }
@@ -803,8 +803,8 @@ textarea { min-height: 90px; resize: vertical; }
 .mt-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 12px 0; border-bottom: 1px dashed rgba(26, 18, 11, 0.3); }
 .mt-fields > span { display: flex; flex-direction: column; overflow-wrap: anywhere; }
 .mt-label, .mt-fields small, .mt-no { color: #57483b; }
-.mt-label { font-size: 0.85rem; }
-.mt-fields strong { font-size: 1.4rem; }
+.mt-label { font-size: 0.95rem; }
+.mt-fields strong { font-size: 1.6rem; }
 .mt-no { padding-top: 12px; font-family: var(--font-num); }
 .mt-back { display: flex; align-items: center; gap: 24px; padding: 24px; background: #f3e7d6; color: #1a120b; transform: rotateY(180deg); overflow-wrap: anywhere; }
 .mt-back svg { flex: none; max-width: 100%; height: auto; }
@@ -816,7 +816,7 @@ textarea { min-height: 90px; resize: vertical; }
 .mt-states .btn, .mt-states .linkish { min-height: 44px; }
 @media (max-width: 640px) {
   .mt-front { grid-template-columns: minmax(0, 1fr); }
-  .mt-art { min-height: 140px; border-radius: 16px 16px 0 0; gap: 18px; }
+  .mt-art { min-height: 140px; padding: 28px 30px; border-radius: 16px 16px 0 0; gap: 18px; }
   .mt-stub { border-left: 0; border-top: 2px dashed rgba(26,18,11,0.35); border-radius: 0 0 16px 16px; }
   .mt-stub::before { top: -12px; left: -11px; }
   .mt-stub::after { top: -12px; bottom: auto; left: auto; right: -11px; }
@@ -876,7 +876,7 @@ textarea { min-height: 90px; resize: vertical; }
 .wallet-qr { flex: none; padding: 10px; border-radius: 14px; background: #fff; }
 .wallet-qr svg { display: block; }
 .wallet-card code { overflow-wrap: anywhere; }
-.wallet-card .btn { min-height: 44px; border-radius: 999px; }
+.wallet-card .btn { min-height: 44px; }
 @media (max-width: 640px) {
   .wallet-ticket { grid-template-columns: minmax(0, 1fr); }
   .wallet-main { padding: 24px 20px; }
@@ -888,10 +888,11 @@ textarea { min-height: 90px; resize: vertical; }
 }
 
 /* 查票 */
-.check-form { border-radius: 999px; display: flex; gap: 0; margin: 18px 0 24px; border: 1.5px solid var(--line-strong); background: var(--surface); }
-.check-form input { border-radius: 999px 0 0 999px; flex: 1; min-width: 0; border: 0; background: transparent; padding-left: 16px; font-size: 1.1rem; }
-.check-form .btn { padding-inline: 26px; min-height: 44px; border-radius: 999px; background: #ff934f; color: #1a120b; }
-.check-form .btn:hover:not(:disabled) { background: #ffae7a; }
+/* 查票：輸入框和按鈕分開，都是圓角方形，不把按鈕包在輸入框裡 */
+.check-form { display: flex; gap: 10px; margin: 18px 0 24px; }
+.check-form input { flex: 1; min-width: 0; min-height: 52px; padding: 0 16px; border: 1.5px solid var(--line-strong); border-radius: 12px; background: var(--surface); font-size: 1.1rem; }
+.check-form input:focus { border-color: var(--brand); }
+.check-form .btn { min-height: 52px; padding-inline: 28px; border-radius: 12px; }
 .check-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; align-items: start; }
 .check-cols .rules-block { padding-top: 0; border-top: 0; }
 .check-result { border-radius: 14px; display: grid; grid-template-columns: 32px 1fr; gap: 12px; align-items: start; padding: 20px; margin-bottom: 16px; border: 1px solid currentColor; }
@@ -1662,7 +1663,7 @@ a.section-count:hover { color: var(--brand); text-decoration: none; }
 .check-heading h2 { margin-bottom: 4px; }
 .check-heading p { color: var(--muted); }
 .check-page .card { border-radius: 14px; }
-.check-page .btn { min-height: 44px; border-radius: 999px; }
+.check-page .btn { min-height: 44px; }
 .check-page .rules { list-style: none; padding-left: 0; }
 .check-page .rules li { position: relative; padding-left: 20px; }
 .check-page .rules li::before { content: "•"; position: absolute; left: 2px; color: var(--muted); }
@@ -1737,3 +1738,35 @@ a.section-count:hover { color: var(--brand); text-decoration: none; }
 .pm-foot { padding: 12px 8px 8px; border-top: 1px solid var(--line); }
 .pm-logout { display: block; margin: 12px 4px 0 auto; padding: 6px 10px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 0.875rem; cursor: pointer; }
 .pm-logout:hover { color: var(--bad); }
+
+/* 活動介紹頁：好讀一點——基本資訊是圓角卡片、段落之間細實線、票價表在卡片裡、購票須知兩欄 */
+.event-facts-box { margin: 0 0 20px; padding: 6px 20px; border: 1px solid var(--line); border-top: 1px solid var(--line); border-radius: var(--r-box); background: var(--surface); }
+.event-facts-box > div { padding: 14px 16px 14px 0; border-bottom: 1px solid var(--line); }
+.event-facts-box > div:nth-last-child(-n + 2) { border-bottom: 0; }
+.event-facts-box > div:nth-child(odd) { border-right: 1px solid var(--line); }
+.event-facts-box dt { font-size: 0.85rem; font-weight: 600; }
+.event-facts-box dd { margin-top: 4px; font-size: 1.05rem; }
+.ev-sec + .ev-sec, .rules-block.ev-sec { border-top: 1px solid var(--line); }
+.ev-sec { padding: 32px 0 12px; }
+.ev-sec h2 { font-size: 1.4rem; margin-bottom: 16px; }
+.event-desc { font-size: 1.05rem; line-height: 1.9; max-width: 65ch; }
+#ev-zones .scroll-x { border: 1px solid var(--line); border-radius: var(--r-box); background: var(--surface); }
+.price-table { margin: 0; }
+.price-table th { padding: 12px 16px; font-size: 0.8rem; font-weight: 700; color: var(--muted); border-bottom: 1px solid var(--line); }
+.price-table td { padding: 16px; border-bottom: 1px solid var(--line); font-size: 1rem; }
+.price-table tbody tr:last-child td { border-bottom: 0; }
+.zone-state { font-size: 0.9rem; font-weight: 700; color: var(--muted); white-space: nowrap; }
+.zone-state::before { content: "● "; }
+.zone-state.brand, .zone-state.ok { color: var(--ok); }
+.zone-state.warn { color: var(--warn); }
+.zone-state.bad { color: var(--bad); }
+.zone-state:not(.brand):not(.ok):not(.warn):not(.bad)::before { content: "○ "; }
+.ev-rules-list { display: grid; margin: 0; padding: 4px 20px; list-style: none; border: 1px solid var(--line); border-radius: var(--r-box); background: var(--surface); }
+.ev-rules-list li { display: grid; grid-template-columns: 7.5em minmax(0, 1fr); gap: 16px; margin: 0; padding: 14px 0; border-bottom: 1px solid var(--line); line-height: 1.7; }
+.ev-rules-list li:last-child { border-bottom: 0; }
+.ev-rules-list b { color: var(--text-strong); }
+.verify-link.btn { margin-top: 20px; text-decoration: none; }
+@media (max-width: 640px) {
+  .ev-rules-list li { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}
+.ev-rules-list + * { margin-top: 14px; }
