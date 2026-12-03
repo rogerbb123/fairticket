@@ -5,6 +5,7 @@
 | 網址 | 本機埠 | systemd 服務 |
 | --- | --- | --- |
 | `https://fairticket.kevinlinlab.com` | （靜態檔 `web/dist`） | caddy |
+| `https://fairticket-test.kevinlinlab.com` | （靜態檔 `/opt/fairticket-test/web/dist`） | caddy（測試網站，見第 10 步） |
 | `https://ft-pass.kevinlinlab.com` | 8401 | `fairticket-pass@real` |
 | `https://ft-pass-demo.kevinlinlab.com` | 8402 | `fairticket-pass@demo` |
 | `https://ft-ai.kevinlinlab.com` | 8411 | `fairticket-ai@real` |
@@ -112,3 +113,17 @@ main 有新提交時：
 ```bash
 sudo /opt/fairticket/deploy/vps/update.sh
 ```
+
+## 10. 測試網站（可選）
+
+另一份程式只用來建置網頁，給組長看還沒合併的畫面；後端共用正式站（另開後端會和正式站搶同一個代付錢包），所以後端的修改要在本機測。
+
+```bash
+sudo -u fairticket git clone https://github.com/rogerbb123/fairticket.git /opt/fairticket-test   # 私人 repo：用 gh 登入的權杖
+# 四個後端的 CORS_ORIGINS 加上測試網址（逗號分隔），再重啟
+sudo sed -i 's#^CORS_ORIGINS=.*#&,https://fairticket-test.kevinlinlab.com#' /etc/fairticket/{pass,ai}-*.env
+sudo systemctl restart fairticket-pass@real fairticket-pass@demo fairticket-ai@real fairticket-ai@demo
+sudo cp deploy/vps/Caddyfile /etc/caddy/Caddyfile && sudo systemctl reload caddy
+sudo /opt/fairticket/deploy/vps/update-test.sh redteam-testnet   # 之後換分支或更新都用這行
+```
+
