@@ -231,11 +231,15 @@ export async function loadTransfersOut(contract, fromBlock, address, eventId = n
   return [...out.values()];
 }
 
-export async function queryLogs(contract, filter, fromBlock = 0, step = 9000) {
+export async function queryLogs(contract, filter, fromBlock = 0, step = 9000, parallel = 6) {
   const latest = await contract.runner.provider.getBlockNumber();
-  const out = [];
-  for (let start = Number(fromBlock) || 0; start <= latest; start += step) {
-    out.push(...(await contract.queryFilter(filter, start, Math.min(start + step - 1, latest))));
+  const starts = [];
+  for (let start = Number(fromBlock) || 0; start <= latest; start += step) starts.push(start);
+  // 測試網越跑越久、段數越多：一次送 parallel 段，不要一段等一段（每段約 0.3 秒）；結果照區塊順序接回去
+  const pages = new Array(starts.length);
+  for (let i = 0; i < starts.length; i += parallel) {
+    await Promise.all(starts.slice(i, i + parallel).map((start, j) =>
+      contract.queryFilter(filter, start, Math.min(start + step - 1, latest)).then((logs) => { pages[i + j] = logs; })));
   }
-  return out;
+  return pages.flat();
 }
