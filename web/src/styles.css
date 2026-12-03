@@ -370,9 +370,6 @@ textarea { min-height: 90px; resize: vertical; }
   position: absolute; right: 0; top: calc(100% + 6px); width: 320px; max-width: calc(100vw - 32px); max-height: 70vh; overflow: auto;
   background: var(--surface); border: 1px solid var(--line-strong); box-shadow: var(--shadow-lift); padding: 8px; z-index: 30;
 }
-.picker-menu button { display: flex; width: 100%; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 0; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
-.picker-menu button:hover, .picker-menu button.on { background: var(--surface-2); }
-.picker-menu .group { font-size: 0.78rem; color: var(--muted); padding: 10px 10px 2px; font-weight: 700; }
 
 .segmented { display: inline-flex; gap: 0; border: 1.5px solid var(--line-strong); }
 .segmented button { appearance: none; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 0.88rem; font-weight: 700; padding: 6px 12px; cursor: pointer; }
@@ -1443,8 +1440,6 @@ textarea { min-height: 90px; resize: vertical; }
 }
 
 /* ── 瀏覽活動、分類、頁尾、相簿（2026-11-24） ───────────────── */
-.picker-menu .picker-link { display: block; padding: 8px 10px; color: var(--text); }
-.picker-menu .picker-link:hover { background: var(--surface-2); text-decoration: none; }
 
 .badge.cat { background: var(--surface); color: var(--text-strong); border-color: var(--line-strong); }
 a.badge.cat:hover { text-decoration: none; border-color: var(--brand); }
@@ -1689,3 +1684,56 @@ a.section-count:hover { color: var(--brand); text-decoration: none; }
 .stats { overflow: hidden; }
 .zchip, .stepper, .zsearch, .segmented { border-radius: var(--r-ctl); }
 .segmented { overflow: hidden; }
+
+/* 持有的票（我的票券、入場碼）：海報上加細外框＋四角折角，像實體票；販售中的列表與預覽不加，跟「已經是你的票」區分 */
+.mt-art::before, .epass .pass-poster::before {
+  content: ""; position: absolute; inset: 12px; z-index: 1; pointer-events: none;
+  border: 1px solid rgb(255 255 255 / 0.28);
+  --c: rgb(243 231 214 / 0.9);
+  background:
+    linear-gradient(var(--c), var(--c)) left top / 22px 3px, linear-gradient(var(--c), var(--c)) left top / 3px 22px,
+    linear-gradient(var(--c), var(--c)) right top / 22px 3px, linear-gradient(var(--c), var(--c)) right top / 3px 22px,
+    linear-gradient(var(--c), var(--c)) left bottom / 22px 3px, linear-gradient(var(--c), var(--c)) left bottom / 3px 22px,
+    linear-gradient(var(--c), var(--c)) right bottom / 22px 3px, linear-gradient(var(--c), var(--c)) right bottom / 3px 22px;
+  background-repeat: no-repeat; background-origin: border-box;
+}
+.epass .pass-title { padding: 22px 28px; }
+
+/* 頂端搜尋框：膠囊 */
+.esearch { border-radius: 999px; padding: 0 14px; }
+.esearch-list { border-radius: 14px; overflow: hidden; }
+
+/* 帳號選單：最上面是目前帳號；模式切換、帳號清單（頭像＋名字＋地址，使用中打勾）、新增錢包、進階、工作人員入口，各段用細線分開 */
+.picker-btn { display: inline-flex !important; align-items: center; gap: 8px; }
+.picker-btn-name { overflow: hidden; text-overflow: ellipsis; }
+.picker-menu { width: 340px; border-radius: 18px; padding: 6px; background: var(--surface); }
+.pm-avatar { flex: none; display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #f3e7d6; color: #1a120b; font-weight: 900; font-size: 0.95rem; }
+.pm-avatar.sm { width: 24px; height: 24px; font-size: 0.75rem; }
+.pm-avatar.lg { width: 48px; height: 48px; font-size: 1.25rem; }
+.pm-me { display: flex; align-items: center; gap: 12px; margin: 4px 4px 2px; padding: 14px; border-radius: 14px; background: var(--surface-2); }
+.pm-me-text, .pm-item-text { display: grid; min-width: 0; text-align: left; }
+.pm-me-text b { font-size: 1.05rem; color: var(--text-strong); }
+.pm-me-text small, .pm-item-text small { color: var(--muted); font-size: 0.8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pm-sec { padding: 12px 8px; border-top: 1px solid var(--line); }
+.pm-me + .pm-sec { border-top: 0; }
+.pm-title { margin: 0 4px 6px; font-size: 0.8rem; font-weight: 800; color: var(--muted); }
+.pm-title small { font-weight: 500; }
+.pm-hint { margin: 8px 4px 0; font-size: 0.8rem; color: var(--muted); }
+.pm-mode { display: grid; grid-template-columns: 1fr 1fr; width: 100%; padding: 3px; border-radius: 999px; }
+.pm-mode button { min-height: 38px; border-radius: 999px; white-space: nowrap; }
+.pm-mode button.on { background: #f3e7d6; color: #1a120b; }
+.pm-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px; border: 0; border-radius: 12px; background: transparent; color: var(--text); font: inherit; cursor: pointer; }
+.pm-item:hover { background: var(--surface-2); }
+.pm-item.on { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.pm-item-text b { color: var(--text-strong); font-weight: 700; }
+.pm-check { margin-left: auto; color: var(--ok); font-weight: 900; }
+.pm-new, .pm-staff { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.pm-chip { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 999px; background: transparent; color: var(--text-strong); font: inherit; font-size: 0.875rem; font-weight: 700; cursor: pointer; }
+.pm-chip:hover { border-color: var(--text-strong); text-decoration: none; }
+.pm-adv summary { min-height: 36px; display: flex; align-items: center; padding: 0 4px; font-size: 0.875rem; font-weight: 700; color: var(--muted); cursor: pointer; }
+.pm-adv summary:hover { color: var(--text-strong); }
+.pm-adv input { width: 100%; margin-top: 8px; }
+.pm-steps { margin: 0 4px; padding-left: 18px; font-size: 0.875rem; }
+.pm-foot { padding: 12px 8px 8px; border-top: 1px solid var(--line); }
+.pm-logout { display: block; margin: 12px 4px 0 auto; padding: 6px 10px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 0.875rem; cursor: pointer; }
+.pm-logout:hover { color: var(--bad); }

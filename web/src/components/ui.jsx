@@ -70,58 +70,70 @@ export function AccountPicker() {
     setOpen(false);
   };
 
+  const modeName = HAS_MODES ? (siteMode() === "demo" ? "體驗模式" : "真實模式") : isLocal ? "本機 demo" : "";
+  const close = () => setOpen(false);
+  const item = (key, on, name, sub, onClick) => (
+    <button key={key} type="button" className={`pm-item${on ? " on" : ""}`} aria-current={on || undefined} onClick={onClick}>
+      <span className="pm-avatar" aria-hidden>{avatarOf(name)}</span>
+      <span className="pm-item-text"><b>{name}</b><small>{sub}</small></span>
+      {on && <span className="pm-check" aria-label="使用中">✓</span>}
+    </button>
+  );
+
   return (
     <div className="picker">
-      <button className="btn small ghost" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-        {address ? label || short(address) : "選擇帳號"} ▾
+      <button className="btn small ghost picker-btn" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+        {address && <span className="pm-avatar sm" aria-hidden>{avatarOf(label)}</span>}
+        <span className="picker-btn-name">{address ? label || short(address) : "選擇帳號"}</span> ▾
       </button>
       {open && (
-        <div className="picker-menu" onMouseLeave={() => setOpen(false)}>
-          {isLocal &&
-            Object.entries(GROUPS).map(([role, title]) => {
-              const items = demo.filter((d) => d.role === role);
-              if (!items.length) return null;
-              return (
-                <div key={role}>
-                  <div className="group">{title}</div>
-                  {items.map((d) => (
-                    <button key={d.index} className={account?.kind === "demo" && account.index === d.index ? "on" : ""}
-                      onClick={() => { chooseAccount({ kind: "demo", index: d.index }); setOpen(false); }}>
-                      <span>{d.label}</span>
-                      <span className="muted small">#{d.index}</span>
-                    </button>
-                  ))}
-                </div>
-              );
-            })}
+        <div className="picker-menu" onMouseLeave={close}>
+          {/* 目前帳號 */}
+          <div className="pm-me">
+            <span className="pm-avatar lg" aria-hidden>{address ? avatarOf(label) : "?"}</span>
+            <div className="pm-me-text">
+              <b>{address ? label : "還沒選帳號"}</b>
+              <small>{address ? short(address) : "選一個帳號就能買票"}{modeName && `・${modeName}`}</small>
+            </div>
+          </div>
+
           {HAS_MODES && (
-            <div style={{ padding: 8 }}>
-              <div className="group" style={{ padding: "0 0 4px" }}>模式</div>
-              <div className="segmented" role="tablist" aria-label="模式">
+            <div className="pm-sec">
+              <div className="segmented pm-mode" role="tablist" aria-label="模式">
                 <button type="button" className={siteMode() === "demo" ? "on" : ""} onClick={() => siteMode() !== "demo" && setSiteMode("demo")}>體驗模式</button>
                 <button type="button" className={siteMode() === "real" ? "on" : ""} onClick={() => siteMode() !== "real" && setSiteMode("real")}>真實 ME ID</button>
               </div>
-              <p className="hint">{siteMode() === "demo" ? "不用裝錢包就能玩" : "需要 ME Pass 錢包"}</p>
+              <p className="pm-hint">{siteMode() === "demo" ? "不用裝錢包就能玩，用的是測試幣" : "用 ME Pass 綁定的 MetaMask 錢包"}</p>
             </div>
           )}
+
+          {isLocal && Object.entries(GROUPS).map(([role, title]) => {
+            const items = demo.filter((d) => d.role === role);
+            if (!items.length) return null;
+            return (
+              <div key={role} className="pm-sec">
+                <div className="pm-title">{title}</div>
+                {items.map((d) => item(d.index, account?.kind === "demo" && account.index === d.index, d.label, `示範帳號 #${d.index}`,
+                  () => { chooseAccount({ kind: "demo", index: d.index }); close(); }))}
+              </div>
+            );
+          })}
+
           {demoMode && (
-            <>
-              <div className="group">體驗錢包（存在這台裝置，只有測試幣）</div>
-              {burners.map((b) => (
-                <button key={b.id} className={account?.kind === "burner" && account.id === b.id ? "on" : ""}
-                  onClick={() => { chooseAccount({ kind: "burner", id: b.id }); setOpen(false); }}>
-                  <span>{b.name}</span>
-                  <span className="muted small">{short(b.id)}</span>
-                </button>
-              ))}
-              <button onClick={() => newBurner(`粉絲 ${burners.filter((b) => b.name.startsWith("粉絲")).length + 1}`)}>＋ 建立粉絲錢包</button>
-              <button onClick={() => newBurner(`主辦方 ${burners.filter((b) => b.name.startsWith("主辦方")).length + 1}`)}>＋ 建立主辦方錢包</button>
-            </>
+            <div className="pm-sec">
+              <div className="pm-title">體驗錢包 <small>存在這台裝置</small></div>
+              {burners.map((b) => item(b.id, account?.kind === "burner" && account.id === b.id, b.name, short(b.id),
+                () => { chooseAccount({ kind: "burner", id: b.id }); close(); }))}
+              <div className="pm-new">
+                <button type="button" className="pm-chip" onClick={() => newBurner(`粉絲 ${burners.filter((b) => b.name.startsWith("粉絲")).length + 1}`)}>＋ 粉絲錢包</button>
+                <button type="button" className="pm-chip" onClick={() => newBurner(`主辦方 ${burners.filter((b) => b.name.startsWith("主辦方")).length + 1}`)}>＋ 主辦方錢包</button>
+              </div>
+            </div>
           )}
-          {typeof window !== "undefined" && window.ethereum && (
-            <>
-              <div className="group">瀏覽器錢包</div>
-              <button onClick={async () => {
+
+          {hasWallet && (
+            <div className="pm-sec">
+              <button type="button" className="btn block pm-wallet" onClick={async () => {
                 // 每次都讓錢包跳出帳戶選擇（eth_requestAccounts 只會沿用已授權的帳戶，換了帳戶也選不到）
                 try {
                   await window.ethereum.request({ method: "wallet_requestPermissions", params: [{ eth_accounts: {} }] });
@@ -130,45 +142,50 @@ export function AccountPicker() {
                   await window.ethereum.request({ method: "eth_requestAccounts" }); // 不支援選帳戶的錢包
                 }
                 chooseAccount({ kind: "injected" });
-                setOpen(false);
+                close();
               }}>
                 連接 MetaMask
               </button>
-            </>
+            </div>
           )}
           {realMode && !hasWallet && (
-            <div style={{ padding: 8 }}>
-              <div className="group" style={{ padding: "0 0 4px" }}>真實模式需要瀏覽器錢包</div>
-              <ol className="hint" style={{ margin: 0, paddingLeft: 18 }}>
+            <div className="pm-sec">
+              <div className="pm-title">真實模式需要瀏覽器錢包</div>
+              <ol className="pm-steps">
                 <li>安裝 <a href="https://metamask.io/download/" target="_blank" rel="noreferrer">MetaMask</a></li>
                 <li>在 ME Pass App 把 MetaMask 的錢包地址綁成子帳戶</li>
                 <li>重新整理這一頁，選「連接 MetaMask」</li>
               </ol>
-              <p className="hint">網站不會要你貼上私鑰；簽名都在錢包裡確認。</p>
+              <p className="pm-hint">網站不會要你貼上私鑰；簽名都在錢包裡確認。</p>
             </div>
           )}
+
           {/* 匯入私鑰只留給體驗模式（測試幣）：真實模式的錢包綁著 ME ID，私鑰不該貼進網頁 */}
           {demoMode && (
-            <div style={{ padding: 8 }}>
-              <div className="group" style={{ padding: "0 0 4px" }}>匯入測試子帳戶私鑰</div>
-              <p className="hint">僅供測試，關閉分頁即清除。</p>
-              <input type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder="0x…" />
-              <button className="btn small block" style={{ marginTop: 6 }} onClick={() => { chooseAccount({ kind: "key", key: key.trim() }); setKey(""); setOpen(false); }}>
+            <details className="pm-sec pm-adv">
+              <summary>進階：匯入測試子帳戶私鑰</summary>
+              <p className="pm-hint">僅供測試，關閉分頁即清除。</p>
+              <input type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder="0x…" aria-label="測試子帳戶私鑰" />
+              <button className="btn small block" style={{ marginTop: 8 }} onClick={() => { chooseAccount({ kind: "key", key: key.trim() }); setKey(""); close(); }}>
                 使用此帳戶
               </button>
+            </details>
+          )}
+
+          <div className="pm-foot">
+            <div className="pm-title">工作人員</div>
+            <div className="pm-staff">
+              <Link className="pm-chip" to="/org" onClick={close}>主辦方後台</Link>
+              <Link className="pm-chip" to="/gate" onClick={close}>驗票</Link>
+              <Link className="pm-chip" to="/live" onClick={close}>幕後看板</Link>
             </div>
-          )}
-          <div className="group">工作人員</div>
-          <Link className="picker-link" to="/org" onClick={() => setOpen(false)}>主辦方後台</Link>
-          <Link className="picker-link" to="/gate" onClick={() => setOpen(false)}>驗票</Link>
-          <Link className="picker-link" to="/live" onClick={() => setOpen(false)}>幕後看板</Link>
-          {address && (
-            <button onClick={() => { chooseAccount(null); setOpen(false); }}>
-              <span className="muted">登出</span>
-            </button>
-          )}
+            {address && <button type="button" className="pm-logout" onClick={() => { chooseAccount(null); close(); }}>登出</button>}
+          </div>
         </div>
       )}
     </div>
   );
 }
+
+/** 頭像字：名字的最後一個字（粉絲 小貝 → 貝）；只有地址時用「錢」 */
+const avatarOf = (name) => (!name || /^0x/i.test(name) ? "錢" : [...name.trim()].pop());

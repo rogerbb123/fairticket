@@ -59,7 +59,7 @@ export default function Events() {
         </div>
       </div>
 
-      {data && <p className="events-count">{filtered ? `${shown.length} 場活動（共 ${data.length} 場）` : `${data.length} 場活動`}・開放中的排前面</p>}
+      {data && <p className="events-count">{filtered ? `${shown.length} 場活動（共 ${data.length} 場）` : `${data.length} 場活動`}</p>}
 
       <ErrorBox error={error} />
       {loading && !data && <Loading />}
