@@ -1,4 +1,5 @@
 const { loadConfig } = require("./config");
+const { createLogCache } = require("./logcache");
 const { createApp } = require("./app");
 const { createChain } = require("./chain");
 const { createStore } = require("./store");
@@ -26,7 +27,9 @@ async function main() {
   const sponsorWallet = cfg.abi.length ? keeperWallet(process.env.KEEPER_KEY, chainId) : null;
   const sponsor = sponsorWallet ? new NonceManager(sponsorWallet.connect(chain.provider)) : null;
   const relayer = sponsor && process.env.RELAY !== "off" ? createRelayer({ signer: sponsor, contractAddress: cfg.contractAddress, abi: cfg.abi }) : null;
-  const app = createApp({ cfg, identity, store, chain, relayer, sponsor });
+  const logCache = cfg.contractAddress && process.env.LOG_CACHE !== "0"
+    ? createLogCache({ rpc: chain.rpc, address: cfg.contractAddress, fromBlock: cfg.deployBlock }) : null;
+  const app = createApp({ cfg, identity, store, chain, relayer, sponsor, logCache });
 
   // 本機鏈專用：快轉時間、定時出塊（讓鏈上時間跟上真實時間，動態 QR code 的時間窗才準）
   if (chainId === 31337) {

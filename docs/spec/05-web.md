@@ -62,7 +62,7 @@
 - 連續送多筆交易（例如主辦方「代為領票」）時每筆之間等 300ms：連線對相同查詢有 250ms 快取，本機鏈出塊太快會拿到舊的交易序號。
 - 申請通行證：`requestPass(signer, eventId, {access})` 傳**簽章者**；本人證明存在分頁內重複使用。
 - 鏈上時間：每 15 秒由 `/v1/health` 校正偏移，`chainNow()` 給所有倒數與時間窗使用。
-- 查事件一律 `queryLogs(contract, filter, cfg.deployBlock)`（每 9,000 塊一段）。
+- 查事件一律 `queryLogs(contract, filter, cfg.deployBlock)`（先整段查，pass-service 快取會回答；失敗才每 9,000 塊一段、最多 6 段並行）。公開抽選驗證的 `readLogs` 也先整段查，失敗才依序分段。
 - 已知限制：`loadTickets` 與 `loadAllEvents` 讀全站資料，活動與票數多時會變慢。
 
 ## 5. 文案規則

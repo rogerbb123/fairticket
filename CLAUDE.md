@@ -24,7 +24,7 @@
 
 ## 不能破壞的約定
 - **簽章格式各處一致**：`contracts/contracts/FairTicket.sol`（`passHash`、`checkInHash`、`entryKeyHash`）、`contracts/lib/signing.js`、`pass-service/src/signing.js`、`web/src/lib/signing.js`。改任何一處都要同步改，`pass-service/test/signing-web.test.js` 與 `contracts/test/EntryKey.test.js` 有交叉比對。入場碼格式 `FT1`（持票人簽）／`FT2`（手機入場金鑰簽）。
-- **查鏈上事件一律分段**：ME 測試網 `eth_getLogs` 一次最多 10,000 塊。前端用 `web/src/lib/chain.js` 的 `queryLogs(contract, filter, cfg.deployBlock)`，不要寫 `queryFilter(..., 0)`；AI 用 `indexer.py` 的快取。
+- **前端查鏈上事件一律用 `queryLogs`**：使用 `web/src/lib/chain.js` 的 `queryLogs(contract, filter, cfg.deployBlock)`，先整段查（pass-service 的鏈上紀錄快取會回答），被節點拒絕才每 9,000 塊分段；不要寫 `queryFilter(..., 0)`。快取預設開啟，`LOG_CACHE=0` 可關閉；瀏覽器仍一律走 `/v1/rpc`。公開抽選驗證的 `readLogs` 採相同回退方式；AI 用 `indexer.py` 的快取。
 - **換行一律 LF**（`.gitattributes`）。用 Node 腳本做多行取代前先確認檔案不是 CRLF。
 - **抽選重算**：`contracts/lib/lottery.js` 與 `web/src/lib/signing.js` 的 `shuffle` 必須與合約 `draw` 相同。
 - **批次重算**：`contracts/lib/batch.js` 與 `web/src/lib/signing.js` 的 `batchRandomness`、`shuffleBatch` 必須與合約 `settleBatch` 相同（亂數 = keccak(錨定區塊雜湊, 活動, 批次)；洗牌用「批次內的位置」）。`BatchSale.test.js` 有第二批的重算測試。

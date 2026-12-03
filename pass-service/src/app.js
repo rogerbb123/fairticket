@@ -55,7 +55,7 @@ const wallNow = () => Math.floor(Date.now() / 1000);
  * 測試網的區塊時間可能與伺服器有落差，本機鏈更會被快轉。
  * wallNow：主辦方簽章的時效以真實時間檢查（瀏覽器用 Date.now() 簽章）。
  */
-function createApp({ cfg, identity, store, chain, chainNow, relayer = null, sponsor = null, now = wallNow, log = console, fetchImpl = fetch }) {
+function createApp({ cfg, identity, store, chain, chainNow, relayer = null, sponsor = null, logCache = null, now = wallNow, log = console, fetchImpl = fetch }) {
   chainNow = chainNow || (async () => Number((await chain.latestBlock()).timestamp));
   const app = express();
   if (cfg.trustProxy) app.set("trust proxy", cfg.trustProxy);
@@ -151,7 +151,7 @@ function createApp({ cfg, identity, store, chain, chainNow, relayer = null, spon
     try {
       const [chainId, block] = await Promise.all([chain.chainId(), chain.latestBlock()]);
       const platform = sponsor ? { platformLow: await platformLow() } : {};
-      res.json({ ...platform, ok: true, chainId, latestBlock: block.number, chainTime: block.timestamp, contract: cfg.contractAddress, identityMode: identity.mode, store: store.kind });
+      res.json({ ...platform, ...(logCache ? { logCache: logCache.status() } : {}), ok: true, chainId, latestBlock: block.number, chainTime: block.timestamp, contract: cfg.contractAddress, identityMode: identity.mode, store: store.kind });
     } catch {
       res.status(502).json({ ok: false, error: { code: "CHAIN_UNAVAILABLE", message: ERR.CHAIN_UNAVAILABLE[1] } });
     }
@@ -268,6 +268,17 @@ function createApp({ cfg, identity, store, chain, chainNow, relayer = null, spon
       }
       if (window.count + calls.length > rpcRate) return fail(res, "RATE_LIMITED");
       window.count += calls.length;
+    }
+    if (logCache && calls.every((c) => c.method === "eth_getLogs")) {
+      try {
+        const results = await Promise.all(calls.map((c) => logCache.query(c.params?.[0])));
+        if (results.every((result) => result !== null)) {
+          const replies = calls.map((c, i) => ({ jsonrpc: "2.0", id: c.id, result: results[i] }));
+          return res.json(Array.isArray(body) ? replies : replies[0]);
+        }
+      } catch {
+        log.warn?.("[logs] 快取查詢失敗，改由節點回答");
+      }
     }
     // 讀取最多試 3 次；送交易只送一次（重送可能造成誤判失敗）
     const maxAttempts = chain.retryable && !chain.retryable(body) ? 1 : 3;

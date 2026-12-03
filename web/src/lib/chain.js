@@ -209,7 +209,7 @@ export function fmtCountdown(sec) {
 }
 
 /**
- * 分段查詢合約事件。ME 測試網的 eth_getLogs 一次最多 10,000 個區塊，所以從部署區塊開始每 9,000 塊查一次。
+ * 先整段查詢合約事件；快取無法回答且節點拒絕時，改為每 9,000 塊一段。
  * 用法：queryLogs(contract, contract.filters.Registered(id), cfg.deployBlock)
  */
 /**
@@ -233,6 +233,10 @@ export async function loadTransfersOut(contract, fromBlock, address, eventId = n
 
 export async function queryLogs(contract, filter, fromBlock = 0, step = 9000, parallel = 6) {
   const latest = await contract.runner.provider.getBlockNumber();
+  const from = Number(fromBlock) || 0;
+  if (from > latest) return [];
+  try { return await contract.queryFilter(filter, from, latest); }
+  catch { /* 快取尚未備妥或節點拒絕，沿用分段查詢。 */ }
   const starts = [];
   for (let start = Number(fromBlock) || 0; start <= latest; start += step) starts.push(start);
   // 測試網越跑越久、段數越多：一次送 parallel 段，不要一段等一段（每段約 0.3 秒）；結果照區塊順序接回去
