@@ -8,7 +8,6 @@ import { getEventMeta, imageUrl, requestPass } from "../lib/api";
 import { fmtCountdown, fmtTime, loadEvent, loadMyOrders, loadQueue, loadTickets, loadTransfersOut, mec, priceRange, refundOpen, saleState, seatLabel, waitlistRank, zoneInfo, zoneLabel, zoneStock } from "../lib/chain";
 import { explainError } from "../lib/errors";
 import { ErrorBox, Loading, ModeBadge, StatusBadge } from "../components/ui";
-import Ticket from "../components/Ticket";
 import { DrawReveal } from "../components/Motion";
 import { SeatMap, ZoneCards, tierRows, zoneGroups } from "../components/SeatMap";
 import { areaSummary } from "../lib/tiers";
@@ -153,7 +152,6 @@ export default function EventPage({ buy = false }) {
 /** 介紹頁右邊的售票卡：狀態、倒數、票價，一顆按鈕進選位購買頁；買過或登記過的人看到自己的狀態 */
 function SaleCard({ ev, meta, data }) {
   const now = useNow();
-  const top = ev.zones.reduce((a, z) => (z.price > a.price ? z : a), ev.zones[0]);
   let state, clockTo = null, cta = null, mine = null;
   if (ev.mode === "batch") {
     const sale = saleState(ev, now);
@@ -177,7 +175,7 @@ function SaleCard({ ev, meta, data }) {
   }
   return (
     <div className="sale-card">
-      <PreviewTicket ev={ev} meta={meta} zone={top?.index ?? 0} seat={ev.mode === "batch" ? "電腦配位" : "抽選"} />
+      <PreviewTicket ev={ev} meta={meta} />
       <div className="sale-card-body">
         <div className="sale-card-state">{state}</div>
         {clockTo != null && <div className="sale-banner__clock">{clock(clockTo - now)}</div>}
@@ -327,7 +325,7 @@ function LotteryFlow({ ev, meta, mine, drawn, transferred }) {
           title={won ? (won.en.settled ? (transferred ? "中籤，票已轉讓" : "中籤，已領票") : "中籤！") : first.en.withdrawn ? "已退出候補，款項已退回" : `候補第 ${first.rank} 位`}
           detail={won ? (won.en.settled ? (transferred ? "這張票已經轉給別人，紀錄在「我的票券」" : "到「我的票券」看你的票") : "到「我的票券」領票") : "有人釋出票時，依候補順序以原價配給你"} />
       ) : (
-        <PreviewTicket ev={ev} meta={meta} zone={pref1} seat="抽選" />
+        <PreviewTicket ev={ev} meta={meta} zone={pref1} />
       )}
       <div className="stats" style={{ marginBottom: 14 }}>
         <div className="stat"><div className="k">票價</div><div className="v">{multi ? priceRange(ev) : mec(ev.price)}</div></div>
@@ -480,7 +478,7 @@ function BatchSale({ ev, meta, data, zone, setZone, onMapPick }) {
           title={filled.length ? `搶到了：${tickets.map((t) => seatLabel(meta, ev, t)).join("、") || "已配位"}` : "這次沒搶到"}
           detail={filled.length ? (last.batch < 100 ? `第 ${last.batch + 1} 批配位完成` : "配位完成") : "已全額退款到「錢包」，售完的票區可以排原價候補"} />
       ) : (
-        <PreviewTicket ev={ev} meta={meta} zone={zone ?? 0} seat="電腦配位" />
+        <PreviewTicket ev={ev} meta={meta} zone={zone} qty={qty} />
       )}
       {/* 購票票券（C2）：上半是開賣資訊，撕線下面選區域與購買 */}
       <div className="buy-ticket">
@@ -730,15 +728,25 @@ function zoneTag(ev, sale, now, z) {
   return { tone: "", label: now < ev.startTime ? "已停售" : "已結束" };
 }
 
-/** 購票欄上方的票券預覽：選哪個票區，票面就換成那個票區；跟著滑鼠傾斜 */
-function PreviewTicket({ ev, meta, zone, seat }) {
-  const info = zoneInfo(meta, ev, zone || 0);
-  const top = ev.zones.length > 1 && ev.zones.every((z) => z.price <= ev.zones[zone || 0].price);
-  const ribbon = ev.zones[zone || 0]?.accessible ? "無障礙" : top ? "VIP" : null;
+/** C2：購票預覽同步顯示選定票區、張數與合計 */
+function PreviewTicket({ ev, meta, zone, qty = 1 }) {
+  const selected = zone != null ? ev.zones[zone] : null;
+  const poster = posterSrc(meta?.poster_url);
+  const d = new Date(ev.startTime * 1000);
   return (
     <div className="preview-ticket">
-      <Ticket title={meta?.title || `活動 #${ev.id}`} start={ev.startTime} venue={meta?.venue} zone={zoneLabel(meta, ev, zone || 0)} seat={seat}
-        holder="你的名字" color={info.color} ribbon={ribbon} poster={posterSrc(meta?.poster_url)} compact />
+      <div className="preview-poster">
+        {poster && <img src={poster} alt="" />}
+        <div>
+          <h3>{meta?.title || `活動 #${ev.id}`}</h3>
+          <p>{d.getMonth() + 1}/{d.getDate()}（{d.toLocaleString("zh-TW", { weekday: "narrow" })}）{d.toLocaleString("zh-TW", { hour: "2-digit", minute: "2-digit", hour12: false })}{meta?.venue && `・${meta.venue}`}</p>
+        </div>
+      </div>
+      <dl className="preview-stub" aria-live="polite">
+        <div><dt>區</dt><dd>{selected ? zoneInfo(meta, ev, zone).name : "還沒選"}</dd></div>
+        <div><dt>張數</dt><dd>{qty} 張</dd></div>
+        <div><dt>合計</dt><dd>{selected ? mec(selected.price * BigInt(qty)) : "—"}</dd></div>
+      </dl>
     </div>
   );
 }

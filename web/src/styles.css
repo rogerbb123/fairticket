@@ -768,19 +768,59 @@ textarea { min-height: 90px; resize: vertical; }
 
 /* ── 我的票券 ─────────────────────────────────────────── */
 .my-event { margin-bottom: 48px; }
-.my-event-head { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 18px; padding-bottom: 14px; margin-bottom: 18px; border-bottom: 1px dashed var(--line-strong); }
-.ticket-stub { display: grid; justify-items: center; gap: 2px; padding: 10px 14px; background: var(--g-ticket); color: var(--ink-on-light); border-radius: var(--r-tk); }
-.ticket-stub:hover { text-decoration: none; }
-.ticket-stub .date-d { font-size: 2.6rem; line-height: 0.9; }
-.ticket-stub .date-m { font-size: 0.78rem; font-weight: 700; }
-.stub-time { font-family: var(--font-num); font-stretch: 75%; font-weight: 700; font-size: 0.85rem; }
-.my-event-title { display: grid; gap: 8px; min-width: 0; }
-.my-event-title h2 { margin: 0; font-size: clamp(1.5rem, 3vw, 2rem); }
-.my-event-title a:hover { text-decoration: none; }
-.my-tickets { display: grid; gap: 28px; margin-bottom: 18px; }
-.my-ticket { display: grid; gap: 10px; }
-.my-ticket .tk-wrap { grid-template-columns: minmax(0, 1fr); }
-.my-ticket-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.mt-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-bottom: 18px; }
+.mt-head h2 { margin: 0; font-size: clamp(1.5rem, 3vw, 2rem); }
+.mt-head h2 a { display: inline-flex; align-items: center; min-height: 44px; }
+.mt-head p { margin: 0; color: var(--muted); font-size: 0.9rem; }
+.mt-tickets { display: grid; gap: 28px; margin-bottom: 18px; }
+.mt-ticket { display: grid; gap: 12px; min-width: 0; }
+.mt-flip { display: block; width: 100%; padding: 0; border: 0; border-radius: 16px; background: transparent; font: inherit; text-align: left; cursor: pointer; perspective: 1400px; }
+.mt-flip:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 5px; }
+.mt-faces { display: grid; transform-style: preserve-3d; transition: transform 0.9s ease; }
+.mt-flipped { transform: rotateY(180deg); }
+.mt-front, .mt-back { grid-area: 1 / 1; min-width: 0; border-radius: 16px; backface-visibility: hidden; }
+.mt-front { display: grid; grid-template-columns: minmax(0, 1fr) 240px; }
+.mt-art { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 28px; min-height: 230px; overflow: hidden; padding: 22px; border-radius: 16px 0 0 16px; background: #171a20; color: #fff; }
+.mt-art > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.mt-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(14,16,20,0.92), rgba(14,16,20,0.65)); }
+.mt-status, .mt-when { position: relative; z-index: 1; }
+.mt-status { color: #86efac; font-weight: 700; }
+.mt-used { color: #e0e0e0; }
+.mt-when { display: grid; gap: 6px; overflow-wrap: anywhere; }
+.mt-date { font-family: var(--font-num); font-size: 3.6rem; font-weight: 700; line-height: 1; }
+.mt-stub { position: relative; display: flex; flex-direction: column; gap: 20px; padding: 22px; border-left: 2px dashed rgba(26,18,11,0.35); border-radius: 0 16px 16px 0; background: #f3e7d6; color: #1a120b; }
+.mt-stub::before, .mt-stub::after { content: ""; position: absolute; left: -12px; width: 22px; height: 22px; border-radius: 50%; background: var(--bg); }
+.mt-stub::before { top: -11px; }
+.mt-stub::after { bottom: -11px; }
+.mt-holder { font-size: 1.1rem; overflow-wrap: anywhere; }
+.mt-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.mt-fields > span { display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.mt-label, .mt-fields small, .mt-no { color: #57483b; }
+.mt-label { font-size: 0.85rem; }
+.mt-fields strong { font-size: 1.4rem; }
+.mt-no { margin-top: auto; font-family: var(--font-num); }
+.mt-back { display: flex; align-items: center; gap: 24px; padding: 24px; background: #f3e7d6; color: #1a120b; transform: rotateY(180deg); overflow-wrap: anywhere; }
+.mt-back svg { flex: none; max-width: 100%; height: auto; }
+.mt-explain { display: block; margin-top: 12px; color: #57483b; }
+.mt-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.mt-actions .btn { border-radius: 999px; min-height: 44px; }
+.mt-actions .btn:not(.ghost) { background: #ff934f; color: #1a120b; }
+.mt-states > li { border-bottom-style: solid; }
+.mt-states .btn, .mt-states .linkish { min-height: 44px; }
+@media (max-width: 640px) {
+  .mt-front { grid-template-columns: minmax(0, 1fr); }
+  .mt-art { min-height: 140px; border-radius: 16px 16px 0 0; gap: 18px; }
+  .mt-stub { border-left: 0; border-top: 2px dashed rgba(26,18,11,0.35); border-radius: 0 0 16px 16px; gap: 12px; }
+  .mt-stub::before { top: -12px; left: -11px; }
+  .mt-stub::after { top: -12px; bottom: auto; left: auto; right: -11px; }
+  .mt-back { flex-direction: column; justify-content: center; gap: 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mt-faces, .mt-back, .mt-flipped { transition: none; transform: none; }
+  .mt-back { visibility: hidden; }
+  .mt-flipped .mt-front { visibility: hidden; }
+  .mt-flipped .mt-back { visibility: visible; }
+}
 
 /* 入場碼：通行證造型 */
 /* 入場碼：海報在上、撕線下面是票根（QR code、倒數、持票人／區／座號） */
@@ -1106,8 +1146,6 @@ textarea { min-height: 90px; resize: vertical; }
   .event-close { position: absolute; top: 18px; right: 18px; }
   .reveal { grid-template-columns: 84px minmax(0, 1fr); padding: 16px; }
   .reveal-mascot { width: 84px; height: 80px; }
-  .my-event-head { grid-template-columns: minmax(0, 1fr); }
-  .ticket-stub { justify-self: start; grid-auto-flow: column; align-items: baseline; gap: 10px; }
   .wallet-hero { grid-template-columns: minmax(0, 1fr); padding: 24px 22px; }
   .wallet-side { text-align: left; }
   .stats, .page.wide .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1561,3 +1599,23 @@ a.section-count:hover { color: var(--brand); text-decoration: none; }
 .buy-ticket .btn.buy-btn:not(.ghost):hover:not(:disabled) { background: #3a2a1d; }
 .buy-ticket .buy-btn:disabled { opacity: 1; background: #d8c4ad; color: #57483b; }
 .buy-ticket .buy-bar { margin: 12px -10px 0; border: 0; border-top: 2px dashed rgb(26 18 11 / 0.3); background: var(--bg); box-shadow: 0 -10px 20px rgb(26 18 11 / 0.12); }
+
+/* C2：預覽票與購票票根使用相同的米色 */
+.preview-poster { position: relative; display: flex; align-items: flex-end; min-height: 120px; overflow: hidden; border-radius: 16px 16px 0 0; background: #171a20; }
+.preview-poster img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.preview-poster::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(14,16,20,0.95), rgba(14,16,20,0.65)); }
+.preview-poster > div { position: relative; z-index: 1; padding: 18px 22px; color: #fff; }
+.preview-poster h3 { margin: 0; color: #fff; }
+.preview-poster p { margin: 4px 0 0; }
+.preview-stub { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 20px 22px; border-top: 2px dashed rgba(26,18,11,0.35); border-radius: 0 0 16px 16px; background: #f3e7d6; color: #1a120b; }
+.preview-stub::before, .preview-stub::after { content: ""; position: absolute; top: -12px; width: 22px; height: 22px; border-radius: 50%; background: var(--bg); }
+.preview-stub::before { left: -11px; }
+.preview-stub::after { right: -11px; }
+.preview-stub dt { color: #57483b; font-size: 0.85rem; }
+.preview-stub dd { margin: 4px 0 0; font-weight: 800; font-size: 1.1rem; overflow-wrap: anywhere; }
+.pass-back { display: inline-flex; align-items: center; min-height: 44px; }
+.pass-auth { justify-items: stretch; }
+.pass-auth p { margin: 0; }
+.pass-auth-error { color: #9a3412; font-weight: 700; }
+.pass-auth .btn { border-radius: 999px; background: #1a120b; color: #f3e7d6; }
+.pass-auth .btn:hover:not(:disabled) { background: #3a2a1d; }

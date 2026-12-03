@@ -3,12 +3,14 @@ import { Link } from "react-router-dom";
 import { loadBurners, useApp, useLoad } from "../lib/app";
 import { listEventMeta, requestPass } from "../lib/api";
 import { fmtTime, loadAllEvents, loadMyOrders, loadTransfersOut, loadQueue, loadTickets, mec, queryLogs, refundOpen, seatLabel, short, waitlistRank, zoneInfo } from "../lib/chain";
-import Ticket from "../components/Ticket";
+import { useState } from "react";
+import { QRCodeSVG } from "qrcode.react";
+import Mascot from "../components/Mascot";
 import { posterSrc } from "../data/photos";
 import { AppealBox, reasonLabel } from "../components/Transparency";
 import { KIND } from "../lib/relay";
 import { explainError } from "../lib/errors";
-import { ErrorBox, Loading, ModeBadge, NeedAccount, StatusBadge } from "../components/ui";
+import { ErrorBox, Loading, NeedAccount } from "../components/ui";
 
 export default function MyTickets() {
   return (
@@ -94,45 +96,29 @@ function Content() {
     const refunded = orders.filter((o) => o.state === "refunded");
     const d = new Date(ev.startTime * 1000);
     return (
-      // 每場活動一段：日期票根＋名稱，下面是持有的實體票（點了翻面看查票碼），再下面是其他狀態
+      // F4：每場活動一段，持票狀態直接顯示於票面
       <article className="my-event" key={ev.id}>
-        <header className="my-event-head">
-        <Link to={`/e/${ev.id}`} className="ticket-stub" aria-label={`${title} 活動頁`}>
-          <span className="date-d">{d.getDate()}</span>
-          <span className="date-m">{d.getMonth() + 1} 月 {d.toLocaleString("zh-TW", { weekday: "short" })}</span>
-          <span className="stub-time">{d.toLocaleString("zh-TW", { hour: "2-digit", minute: "2-digit", hour12: false })}</span>
-        </Link>
-        <div className="my-event-title">
-          <Link to={`/e/${ev.id}`}><h2>{title}</h2></Link>
-          <div className="row" style={{ gap: 6 }}><ModeBadge ev={ev} /><StatusBadge ev={ev} /></div>
-        </div>
+        <header className="mt-head">
+          <h2><Link to={`/e/${ev.id}`}>{title}</Link></h2>
+          <p>{d.getMonth() + 1}/{d.getDate()}（{d.toLocaleString("zh-TW", { weekday: "narrow" })}）{d.toLocaleString("zh-TW", { hour: "2-digit", minute: "2-digit", hour12: false })}{meta?.venue && `・${meta.venue}`}{owned.length > 0 && `・${owned.length} 張`}</p>
         </header>
         {owned.length > 0 && (
-          <div className="my-tickets">
+          <div className="mt-tickets">
             {owned.map((t) => {
               const zone = ev.zones[t.zone || 0];
               const top = ev.zones.length > 1 && ev.zones.every((z) => z.price <= zone.price);
               const info = zoneInfo(meta, ev, t.zone || 0);
               return (
-                <div key={t.tokenId} className="my-ticket">
-                  <Ticket flip title={title} start={ev.startTime} venue={meta?.venue} zone={info.name} color={info.color} poster={posterSrc(meta?.poster_url)}
-                    seat={t.seat ? String(t.seat).padStart(3, "0") : null} tokenId={t.tokenId} holder={holder}
-                    ribbon={t.companion ? "陪同" : zone?.accessible ? "無障礙" : top ? "VIP" : null}
-                    back={<>
-                      <b>{seatLabel(meta, ev, t)}</b>
-                      <span>票券 #{t.tokenId}，{t.used ? "已使用" : "持票中"}</span>
-                      {!t.used && ev.status === "Drawn"
-                        ? <Link className="btn press tk-entry" to={`/ticket/${t.tokenId}`}>出示入場碼</Link>
-                        : <span className="small">入場時出示入場碼</span>}
-                    </>} />
-                  <div className="my-ticket-actions">
-                    {t.used ? <span className="badge">已使用</span> : <span className="badge ok">持票中</span>}
+                <div key={t.tokenId} className="mt-ticket">
+                  <HeldTicket ev={ev} meta={meta} t={t} holder={holder} info={info}
+                    ribbon={t.companion ? "陪同" : zone?.accessible ? "無障礙" : top ? "VIP" : null} />
+                  <div className="mt-actions">
                     {ev.status === "Cancelled" && !t.refunded ? (
                       <button className="btn small press" onClick={() => send((c) => c.refundCancelledTicket(t.tokenId), { success: "退款已記入錢包，可到「錢包」提領" })}>申請退款</button>
                     ) : !t.used && ev.status === "Drawn" ? (
                       <>
-                        <Link className="btn small press" to={`/ticket/${t.tokenId}`}>入場碼</Link>
-                        <Link className="btn small ghost press" to={`/ticket/${t.tokenId}/manage`}>{owned.length > 1 ? "分票／釋出" : "釋出／轉讓"}</Link>
+                        <Link className="btn small press" to={`/ticket/${t.tokenId}`}>出示入場碼</Link>
+                        <Link className="btn small ghost press" to={`/ticket/${t.tokenId}/manage`}>{owned.length > 1 ? "分票給朋友／釋出" : "釋出／轉讓"}</Link>
                       </>
                     ) : null}
                   </div>
@@ -141,7 +127,7 @@ function Content() {
             })}
           </div>
         )}
-        <ul className="list">
+        <ul className="list mt-states">
           {pending.length > 0 && (
             <li className="stack">
               <div className="row between">
@@ -209,6 +195,43 @@ function Content() {
       </article>
     );
   });
+}
+
+// T-08：查票碼只供驗真，入場仍使用定時更新的入場碼
+function HeldTicket({ ev, meta, t, holder, info, ribbon }) {
+  const [flipped, setFlipped] = useState(false);
+  const d = new Date(ev.startTime * 1000);
+  const poster = posterSrc(meta?.poster_url);
+  const no = `No.${String(t.tokenId).padStart(6, "0")}`;
+  return (
+    <button type="button" className="mt-flip" aria-label={`票券 ${no}，按一下翻面`}
+      aria-pressed={flipped} onClick={() => setFlipped((v) => !v)}>
+      <span className={`mt-faces${flipped ? " mt-flipped" : ""}`}>
+        <span className="mt-front" aria-hidden={flipped}>
+          <span className="mt-art">
+            {poster ? <img src={poster} alt="" loading="lazy" /> : <Mascot className="er-mascot" />}
+            <span className={`mt-status${t.used ? " mt-used" : ""}`}>{t.used ? "已使用" : "● 持票中"}</span>
+            <span className="mt-when">
+              <span className="mt-date">{String(d.getMonth() + 1).padStart(2, "0")}.{String(d.getDate()).padStart(2, "0")}</span>
+              <span>週{d.toLocaleString("zh-TW", { weekday: "narrow" })} {d.toLocaleString("zh-TW", { hour: "2-digit", minute: "2-digit", hour12: false })}{meta?.venue && `・${meta.venue}`}</span>
+            </span>
+          </span>
+          <span className="mt-stub">
+            <strong className="mt-holder">{holder}</strong>
+            <span className="mt-fields">
+              <span><span className="mt-label">區</span><strong>{info.name}</strong>{ribbon && <small>{ribbon}</small>}</span>
+              <span><span className="mt-label">座號</span><strong>{t.seat ? String(t.seat).padStart(3, "0") : "配位中"}</strong></span>
+            </span>
+            <span className="mt-no">{no}</span>
+          </span>
+        </span>
+        <span className="mt-back" aria-hidden={!flipped}>
+          <QRCodeSVG value={`${location.origin}/check/${t.tokenId}`} size={144} marginSize={4} bgColor="#ffffff" fgColor="#1a120b" />
+          <span><strong>查票碼 {no}</strong><span className="mt-explain">別人可以掃這個碼確認票是真的、原價多少。入場要用會每 30 秒更新的「入場碼」。</span></span>
+        </span>
+      </span>
+    </button>
+  );
 }
 
 function RefundHint({ ev }) {

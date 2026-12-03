@@ -99,20 +99,29 @@ function Content() {
   if (!isOwner) return <div className="notice bad">這張票不在你的錢包裡。<Link to="/me">回到我的票券</Link></div>;
   if (data.used) return <div className="notice ok">這張票已經入場使用過了。</div>;
 
+  const left = CHECKIN_WINDOW - (now % CHECKIN_WINDOW);
+  const d = data.startTime ? new Date(data.startTime * 1000) : null;
+  const when = d && `${d.getMonth() + 1}/${d.getDate()}（${d.toLocaleString("zh-TW", { weekday: "narrow" })}）${d.toLocaleString("zh-TW", { hour: "2-digit", minute: "2-digit", hour12: false })}`;
   if (useKey && !keyState?.wallet) {
     return (
-      <div className="card">
-        <h2>{data.title || `活動 #${data.eventId}`}</h2>
-        <p>請在<strong>到了驗票口</strong>再授權，約 13 分鐘後失效，不會花費任何款項。</p>
-        {keyState?.error && <div className="notice warn" style={{ marginBottom: 10 }}>{keyState.error}</div>}
-        <button className="btn block" onClick={authorizeDevice}>授權這支手機產生入場碼</button>
+      <div className="epass">
+        <div className="pass-top"><Link to="/me" className="pass-back">← 我的票券</Link></div>
+        <div className="pass-poster">
+          {data.poster && <img src={data.poster} alt="" />}
+          <div className="pass-title">
+            <h2>{data.title || `活動 #${data.eventId}`}</h2>
+            <p>{[when, data.venue].filter(Boolean).join("・")}</p>
+          </div>
+        </div>
+        <div className="pass-stub pass-auth">
+          <p>請在到了驗票口再授權，約 13 分鐘後失效，不會花費任何款項。</p>
+          {keyState?.error && <p className="pass-auth-error" role="alert">{keyState.error}</p>}
+          <button type="button" className="btn block" onClick={authorizeDevice}>授權這支手機產生入場碼</button>
+        </div>
       </div>
     );
   }
 
-  const left = CHECKIN_WINDOW - (now % CHECKIN_WINDOW);
-  const d = data.startTime ? new Date(data.startTime * 1000) : null;
-  const when = d && `${d.getMonth() + 1}/${d.getDate()}（${d.toLocaleString("zh-TW", { weekday: "narrow" })}）${d.toLocaleString("zh-TW", { hour: "2-digit", minute: "2-digit", hour12: false })}`;
   return (
     <div className="epass">
       <div className="pass-top">
