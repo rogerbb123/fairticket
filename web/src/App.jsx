@@ -53,7 +53,7 @@ export default function App() {
           <nav className="sitenav" aria-label="主選單">
             <NavLink to="/events">活動</NavLink>
             <NavLink to="/me">我的票券</NavLink>
-            <NavLink to="/check">查票</NavLink>
+            <NavLink to="/check">票券查詢</NavLink>
             <NavLink to="/wallet">錢包</NavLink>
             <NavLink to="/about">平台資訊</NavLink>
           </nav>

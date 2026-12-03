@@ -182,8 +182,10 @@ function AutoMap({ tiers, value, onPick }) {
     return `M${x1} ${y1} A${ro} ${ro} 0 0 0 ${x2} ${y2} L${x3} ${y3} A${ri} ${ri} 0 0 1 ${x4} ${y4} Z`;
   };
   const h = Math.ceil(cy + r0 + (n - 1) * (band + 3) + band + 6);
+  // 左右裁到最外圈：圈數少時兩側不會留一大片空白，圖才放得大
+  const x0 = Math.max(0, Math.floor(Math.min(110, cx - (r0 + (n - 1) * (band + 3) + band)) - 6));
   return (
-    <svg className="zmap" viewBox={`0 0 320 ${h}`} aria-hidden>
+    <svg className="zmap" viewBox={`${x0} 0 ${320 - 2 * x0} ${h}`} aria-hidden>
       <rect className="zmap-stage" x="110" y="6" width="100" height="22" />
       <text x="160" y="17" className="zmap-stage-t">舞台</text>
       {tiers.map((t, i) => {
@@ -198,7 +200,7 @@ function AutoMap({ tiers, value, onPick }) {
               style={{ "--zone": z.color }} onClick={onPick ? () => onPick(z.index) : undefined}>
               <path d={sector(ri, ro, a, b)} />
               <text x={tx} y={left ? ty - 6 : ty} style={k > 2 ? { fontSize: "9px" } : undefined}>{z.name}</text>
-              {left && <text x={tx} y={ty + 7} className="zmap-left">剩 {z.left}</text>}
+              {left && <text x={tx} y={ty + 7} className="zmap-left">剩 {z.left} 張</text>}
             </g>
           );
         });

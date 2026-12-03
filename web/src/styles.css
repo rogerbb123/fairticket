@@ -698,7 +698,7 @@ textarea { min-height: 90px; resize: vertical; }
 .sale-banner__clock.small-clock { font-size: clamp(1.8rem, 6vw, 2.4rem); }
 
 /* 票區：示意圖＋清單（同一個選擇） */
-.zmap { display: block; width: 100%; max-width: 420px; height: auto; margin: 4px auto 14px; }
+.zmap { display: block; width: 100%; max-width: 600px; height: auto; margin: 4px auto 14px; }
 .zmap-stage { fill: var(--text-strong); }
 .zmap-stage-t { fill: var(--bg); font-size: 11px; font-weight: 800; text-anchor: middle; dominant-baseline: middle; }
 .zmap-zone { cursor: pointer; }
@@ -1198,7 +1198,7 @@ textarea { min-height: 90px; resize: vertical; }
 .smap-frame img { display: block; width: 100%; height: auto; }
 .smap-frame:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .smap-frame.is-pick { cursor: pointer; }
-.smap figcaption { margin: 0; }
+.smap figcaption { margin: 0; text-align: center; }
 .zmap-zone.is-static { cursor: default; }
 .smap-inline { display: none; }
 .create-preview .zmap { margin: 0 auto; }
@@ -1221,7 +1221,7 @@ textarea { min-height: 90px; resize: vertical; }
 .buy-head .meta-row { margin: 0; color: var(--muted); }
 .buy-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 480px); gap: 40px; align-items: start; }
 .buy-map { position: sticky; top: 84px; min-width: 0; }
-.buy-map .zmap { max-width: 560px; }
+.buy-map .zmap { max-width: 640px; }
 .buy-panel { min-width: 0; }
 
 /* 價位卡＋區塊格子 */

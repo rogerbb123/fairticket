@@ -155,11 +155,12 @@ export function priceRange(ev) {
   return lo === hi ? mec(lo) : `${mec(lo).replace(" MEC", "")} – ${mec(hi)}`;
 }
 
-/** 票區剩餘狀態 */
+/** 票區剩餘狀態：快賣完時寫剩幾張；賣出一半以上才叫熱賣中，其他都是販售中 */
 export function zoneStock(z) {
   if (z.left <= 0) return { key: "soldout", label: "已售完", tone: "" };
   if (z.left <= Math.max(3, Math.ceil(z.supply * 0.1))) return { key: "few", label: `剩 ${z.left} 張`, tone: "warn" };
-  return { key: "hot", label: "熱賣中", tone: "ok" };
+  if (z.left <= z.supply / 2) return { key: "hot", label: "熱賣中", tone: "ok" };
+  return { key: "selling", label: "販售中", tone: "brand" };
 }
 
 /**

@@ -127,7 +127,7 @@ function SpotSlide({ e, now }) {
   const status = phase === "open"
     ? (e.mode === "batch" ? "販售中" : "抽選登記中")
     : phase === "soon" ? `${fmtCountdown(e.regStart - now)} 後${e.mode === "batch" ? "開賣" : "開放登記"}` : null;
-  const cta = phase === "open" ? (e.mode === "batch" ? "立即購票" : "前往登記") : "查看活動";
+  const cta = phase === "open" ? (e.mode === "batch" ? "立即搶購" : "前往登記") : "查看活動";
   return (
     <div ref={ref} className="spot-slide">
       <p className="spot-kind">

@@ -23,7 +23,7 @@ export default function SiteFooter() {
           <h2 id="foot-me">我的</h2>
           <ul>
             <li><Link to="/me">我的票券</Link></li>
-            <li><Link to="/check">查票</Link></li>
+            <li><Link to="/check">票券查詢</Link></li>
             <li><Link to="/wallet">錢包</Link></li>
           </ul>
         </nav>

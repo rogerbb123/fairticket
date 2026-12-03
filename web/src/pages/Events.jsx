@@ -57,7 +57,7 @@ export default function Events() {
           <button type="button" className={!phase ? "on" : ""} aria-pressed={!phase} onClick={() => setParam("phase", "")}>全部</button>
           {PHASES.map((p) => (
             <button key={p.key} type="button" className={phase === p.key ? "on" : ""} aria-pressed={phase === p.key} onClick={() => setParam("phase", p.key)}>
-              {p.label}（{phaseCount(p.key)}）
+              {p.label} {phaseCount(p.key)}
             </button>
           ))}
         </div>
