@@ -172,39 +172,38 @@ export function SeatMap({ zones, image, value = null, onPick }) {
   );
 }
 
-/** 自動示意圖：舞台在上，每個價位一圈，同價位的票區把那一圈左右切開；選到的區會亮起；可點時標出熱賣中／剩幾張 */
+/** 選到的區塗滿票區顏色，字色依底色深淺選黑或白 */
+function inkOn(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || "");
+  if (!m) return "#fff";
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.3 ? "#1a120b" : "#fff";
+}
+
+/**
+ * 自動示意圖：舞台在上，每個價位一排圓角方塊，越後排越寬；最便宜的價位剛好分兩區時放在左右兩側（像看台）；無障礙席在最下面。
+ * 方塊之間留固定間距，選到的區外框往外畫也不會壓到旁邊；可點時標出熱賣中／剩幾張
+ */
 function AutoMap({ tiers, value, onPick }) {
-  const cx = 160, cy = 26, r0 = 40, n = tiers.length, band = Math.min(30, 120 / n), gap = 2.5;
-  const rad = (d) => (d * Math.PI) / 180;
-  const pt = (r, d) => [cx + r * Math.cos(rad(d)), cy - r * Math.sin(rad(d))];
-  const sector = (ri, ro, a, b) => {
-    const [x1, y1] = pt(ro, a), [x2, y2] = pt(ro, b), [x3, y3] = pt(ri, b), [x4, y4] = pt(ri, a);
-    return `M${x1} ${y1} A${ro} ${ro} 0 0 0 ${x2} ${y2} L${x3} ${y3} A${ri} ${ri} 0 0 1 ${x4} ${y4} Z`;
-  };
-  const h = Math.ceil(cy + r0 + (n - 1) * (band + 3) + band + 6);
-  // 左右裁到最外圈：圈數少時兩側不會留一大片空白，圖才放得大
-  const x0 = Math.max(0, Math.floor(Math.min(110, cx - (r0 + (n - 1) * (band + 3) + band)) - 6));
+  const regular = tiers.filter((t) => !t.accessible), acc = tiers.filter((t) => t.accessible);
+  const sides = regular.length >= 2 && regular.at(-1).zones.length === 2 ? regular.at(-1) : null;
+  const rows = [...(sides ? regular.slice(0, -1) : regular), ...acc];
+  const zone = (z, style) => (
+    <div key={z.index} className={`zmap-zone${onPick ? "" : " is-static"}${value === z.index ? " on" : ""}${value != null && value !== z.index ? " dim" : ""}${z.disabled ? " off" : ""}`}
+      style={{ "--zone": z.color, "--ink": inkOn(z.color), ...style }} onClick={onPick ? () => onPick(z.index) : undefined}>
+      <b>{z.name}</b>
+      {onPick && z.left != null && <span>{zoneStock(z).label}</span>}
+    </div>
+  );
   return (
-    <svg className="zmap" viewBox={`${x0} 0 ${320 - 2 * x0} ${h}`} aria-hidden>
-      <rect className="zmap-stage" x="110" y="6" width="100" height="22" />
-      <text x="160" y="17" className="zmap-stage-t">舞台</text>
-      {tiers.map((t, i) => {
-        const ri = r0 + i * (band + 3), ro = ri + band, k = t.zones.length;
-        const span = (140 - gap * (k - 1)) / k; // 200° 到 340° 是舞台下方的扇形（由左到右）
-        return t.zones.map((z, j) => {
-          const a = 200 + j * (span + gap), b = a + span;
-          const [tx, ty] = pt((ri + ro) / 2, (a + b) / 2);
-          const left = onPick && band >= 24 && z.left != null; // 圈夠寬才放第二行
-          return (
-            <g key={z.index} className={`zmap-zone${onPick ? "" : " is-static"}${value === z.index ? " on" : ""}${value != null && value !== z.index ? " dim" : ""}${z.disabled ? " off" : ""}`}
-              style={{ "--zone": z.color }} onClick={onPick ? () => onPick(z.index) : undefined}>
-              <path d={sector(ri, ro, a, b)} />
-              <text x={tx} y={left ? ty - 6 : ty} style={k > 2 ? { fontSize: "9px" } : undefined}>{z.name}</text>
-              {left && <text x={tx} y={ty + 7} className="zmap-left">{zoneStock(z).label}</text>}
-            </g>
-          );
-        });
-      })}
-    </svg>
+    <div className={`zmap${sides ? " has-sides" : ""}`} aria-hidden>
+      <div className="zmap-stage">舞台</div>
+      {rows.map((t, i) => (
+        <div key={t.key} className="zmap-row" style={{ gridRow: i + 2, marginInline: t.accessible ? "20%" : `${(rows.length - 1 - i) * 3}%` }}>
+          {t.zones.map((z) => zone(z))}
+        </div>
+      ))}
+      {sides && sides.zones.map((z, j) => zone(z, { gridColumn: j ? 3 : 1, gridRow: `2 / span ${rows.length}` }))}
+    </div>
   );
 }
