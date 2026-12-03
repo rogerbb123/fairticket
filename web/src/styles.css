@@ -1253,8 +1253,8 @@ textarea { min-height: 90px; resize: vertical; }
 .zchip.is-soldout.on .zchip-sub { color: var(--muted); }
 .zchip:disabled { cursor: not-allowed; opacity: 0.5; }
 .buy-bar {
-  /* 停在底部導覽列上方：手機的導覽列貼底約 48px，電腦的浮在離底 20px 處約 48px 高 */
-  position: sticky; bottom: calc(52px + env(safe-area-inset-bottom)); z-index: 3; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 14px;
+  /* 貼齊畫面底部（手機貼齊底部分頁列，約 49px，多壓 1px 在分頁列下面），不留縫，下面的內容才不會從縫裡露出來 */
+  position: sticky; bottom: calc(48px + env(safe-area-inset-bottom)); z-index: 3; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 14px;
   margin: 0 0 12px; padding: 14px; background: var(--surface); border: 1px solid var(--line); border-top: 3px solid var(--brand);
   box-shadow: 0 -14px 28px var(--black-30);
 }
@@ -1264,7 +1264,7 @@ textarea { min-height: 90px; resize: vertical; }
 .buy-bar .buy-btn { grid-column: 1 / -1; min-height: 52px; font-size: 1.05rem; }
 .buy-bar-note { grid-column: 1 / -1; margin: 0; }
 .buy-bar .obs-ack { margin: 0; }
-@media (min-width: 900px) { .buy-bar { bottom: 12px; } }
+@media (min-width: 900px) { .buy-bar { bottom: 0; } }
 
 @media (max-width: 900px) {
   .buy-cols { grid-template-columns: minmax(0, 1fr); gap: 20px; }
@@ -1339,7 +1339,7 @@ textarea { min-height: 90px; resize: vertical; }
 .zcard-head .zcard-status { grid-area: status; justify-self: end; font-style: normal; font-weight: 800; font-size: 0.85rem; color: var(--brand); white-space: nowrap; }
 .zcard-chev { grid-area: chev; align-self: center; color: var(--muted); transition: transform 0.25s var(--ease-bounce); }
 .zcard.is-open .zcard-chev { transform: rotate(180deg); }
-.zcard.has-pick { box-shadow: 0 0 0 2px var(--zone); }
+.zcard.has-pick { box-shadow: inset 0 0 0 2px var(--zone); } /* 往內畫，不會從底部購買列兩側露出來 */
 .zcard-head[aria-pressed="true"] { background: color-mix(in srgb, var(--zone) 22%, transparent); }
 .zcard.is-soldout .zcard-name { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 1px; }
 .zcard.is-soldout .zcard-status, .zcard.is-few .zcard-status { color: var(--muted); }
