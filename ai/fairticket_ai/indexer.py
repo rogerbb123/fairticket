@@ -272,10 +272,10 @@ def sync(budget: int | None = None) -> dict:
 
 
 def status() -> dict | None:
-    """背景同步進度（不連鏈，只讀快取）"""
-    try:
-        cache = get_cache()
-    except Exception:
+    """背景同步進度（不連鏈，只讀快取）：get_cache 會問 RPC，節點卡住時健康檢查也會跟著卡，所以只讀已建立的快取"""
+    with _caches_lock:
+        cache = next(reversed(_caches.values()), None)
+    if cache is None:
         return None
     return {"logsCursor": cache.logs_cursor, "scanCursor": cache.scan_cursor, "scanStart": cache.scan_start,
             "events": len(cache.logs), "fundings": len(cache.fundings)}
