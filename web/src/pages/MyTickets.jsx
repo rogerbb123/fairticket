@@ -43,16 +43,18 @@ function Content() {
     const pooled = tickets.filter((t) => t.inPool && !t.refunded);
     const sellers = await Promise.all(pooled.map((t) => contract.poolSeller(t.tokenId)));
     const myPooled = new Set(pooled.filter((_, i) => sellers[i].toLowerCase() === me).map((t) => t.tokenId));
-    const rows = [];
-    for (const ev of events) {
+    // 每場活動各自查（候補位置、訂單、手續費），所有活動同時查，不要一場等一場
+    const perEvent = await Promise.all(events.map(async (ev) => {
       // 抽選只有票區 0；搶購每個票區各有一份候補名單。一次問出自己在哪些票區有位置，只讀那幾區的名單
-      const [pz, pp] = await contract.positionsAll(ev.id, address);
+      const [[pz, pp], orders, fee] = await Promise.all([
+        contract.positionsAll(ev.id, address),
+        ev.mode === "batch" ? loadMyOrders(contract, ev.id, address) : [],
+        ev.status === "Cancelled" ? contract.returnFees(ev.id, address) : 0n,
+      ]);
       const entries = [];
-      for (const zi of [...new Set(pz.map(Number))]) {
-        const queue = await loadQueue(contract, ev.id, zi);
-        pz.forEach((z, k) => { if (Number(z) === zi) entries.push({ en: queue[Number(pp[k])], queue }); });
-      }
-      const orders = ev.mode === "batch" ? await loadMyOrders(contract, ev.id, address) : [];
+      const zones = [...new Set(pz.map(Number))];
+      const queues = await Promise.all(zones.map((zi) => loadQueue(contract, ev.id, zi)));
+      zones.forEach((zi, qi) => pz.forEach((z, k) => { if (Number(z) === zi) entries.push({ en: queues[qi][Number(pp[k])], queue: queues[qi] }); }));
       const owned = tickets.filter((t) => t.eventId === ev.id && t.owner.toLowerCase() === me);
       const offers = tickets.filter((t) => t.eventId === ev.id && t.offerTo.toLowerCase() === me);
       const released = tickets.filter((t) => t.eventId === ev.id && myPooled.has(t.tokenId));
@@ -60,12 +62,12 @@ function Content() {
       // 已轉讓：轉給朋友或釋出後被候補接手、現在不在自己手上的票
       const transferred = sentOut.filter((x) => x.eventId === ev.id && !owned.some((t) => t.tokenId === x.tokenId))
         .map((x) => ({ ...x, t: tickets.find((t) => t.tokenId === x.tokenId) }));
-      // 活動取消：當初退票扣的手續費、轉讓被扣的抽成都可以領回（票已不在手上的人也要看得到）
-      const fee = ev.status === "Cancelled" ? await contract.returnFees(ev.id, address) : 0n;
-      if (!entries.length && !orders.length && !owned.length && !offers.length && !released.length && !revoked.length && !transferred.length && !fee) continue;
+      // 活動取消：當初退票扣的手續費、轉讓被扣的抽成都可以領回（票已不在手上的人也要看得到）（fee 在上面一起查）
+      if (!entries.length && !orders.length && !owned.length && !offers.length && !released.length && !revoked.length && !transferred.length && !fee) return null;
       const meta = metaOf[ev.id];
-      rows.push({ ev, meta, title: meta?.title || `活動 #${ev.id}`, entries, orders, owned, offers, released, revoked, transferred, fee });
-    }
+      return { ev, meta, title: meta?.title || `活動 #${ev.id}`, entries, orders, owned, offers, released, revoked, transferred, fee };
+    }));
+    const rows = perEvent.filter(Boolean);
     return rows.reverse();
   }, [address]);
 
