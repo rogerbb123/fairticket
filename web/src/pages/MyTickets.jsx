@@ -212,7 +212,7 @@ function HeldTicket({ ev, meta, t, holder, info, ribbon }) {
             {poster ? <img src={poster} alt="" loading="lazy" /> : <Mascot className="er-mascot" />}
             <span className={`mt-status${t.used ? " mt-used" : ""}`}>{t.used ? "已使用" : "● 持票中"}</span>
             <span className="mt-when">
-              <span className="mt-date">{String(d.getMonth() + 1).padStart(2, "0")}.{String(d.getDate()).padStart(2, "0")}</span>
+              <span className="mt-date">{d.getMonth() + 1}/{d.getDate()}</span>
               <span>週{d.toLocaleString("zh-TW", { weekday: "narrow" })} {d.toLocaleString("zh-TW", { hour: "2-digit", minute: "2-digit", hour12: false })}{meta?.venue && `・${meta.venue}`}</span>
             </span>
           </span>
