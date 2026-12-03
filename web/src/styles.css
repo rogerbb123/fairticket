@@ -79,9 +79,9 @@
   --font-display: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
   --font-num: "Saira", "Noto Sans TC", system-ui, sans-serif;
 
-  --r-box: 0;
-  --r-ctl: 2px;
-  --r-tk: 4px;
+  --r-box: 14px; /* 卡片、提示框（改版：全站圓角，與票券一致） */
+  --r-ctl: 10px; /* 輸入框、選項 */
+  --r-tk: 14px;
   --wrap: 1200px;
   --gutter: 24px;
 
@@ -306,7 +306,7 @@ code, .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; f
 hr { border: 0; border-top: 1px dashed var(--line); margin: 16px 0; }
 
 .btn {
-  appearance: none; border: 0; border-radius: var(--r-ctl); cursor: pointer;
+  appearance: none; border: 0; border-radius: 999px; cursor: pointer;
   padding: 12px 20px; min-height: 46px; font: inherit; font-weight: 800;
   background: var(--g-btn); color: var(--ink-on-light);
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
@@ -356,11 +356,12 @@ textarea { min-height: 90px; resize: vertical; }
 
 .toast {
   position: fixed; left: 50%; transform: translateX(-50%); bottom: 88px; z-index: 50;
-  width: max-content; max-width: calc(100% - 32px); padding: 12px 16px; box-shadow: var(--shadow-lift);
+  width: max-content; max-width: calc(100% - 32px); padding: 12px 18px; border-radius: 12px; box-shadow: var(--shadow-lift);
   background: var(--text-strong); color: var(--bg); font-weight: 700; font-size: 0.95rem;
 }
 .toast.error { background: var(--bad); color: var(--on-bad); }
 .toast.success { background: var(--ok); color: var(--brand-ink); }
+.toast.info { background: var(--surface-2); color: var(--text-strong); border: 1px solid var(--line-strong); }
 .toast a { color: inherit; font-weight: 800; text-decoration: underline; pointer-events: auto; }
 
 .picker { position: relative; min-width: 0; }
@@ -606,9 +607,6 @@ textarea { min-height: 90px; resize: vertical; }
   .spot-tabs { grid-auto-columns: 62%; }
   .about-strip { padding: 18px 20px; }
 }
-.events-page .events-head { padding: 28px; background: var(--g-band); }
-.events-page .events-head h1 { color: var(--text-strong); }
-.events-page .events-head .section-count { color: var(--ink-on-light); }
 .section-more { font-weight: 700; color: var(--brand); white-space: nowrap; }
 
 /* 活動列：一場活動一張橫的票——左邊海報，撕線右邊是票根（日期、售票狀態、票價） */
@@ -799,17 +797,18 @@ textarea { min-height: 90px; resize: vertical; }
 .mt-used { color: #e0e0e0; }
 .mt-when { display: grid; gap: 6px; overflow-wrap: anywhere; }
 .mt-date { font-family: var(--font-num); font-size: 3.6rem; font-weight: 700; line-height: 1; }
-.mt-stub { position: relative; display: flex; flex-direction: column; gap: 20px; padding: 22px; border-left: 2px dashed rgba(26,18,11,0.35); border-radius: 0 16px 16px 0; background: #f3e7d6; color: #1a120b; }
+.mt-stub { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 0; padding: 18px 22px; border-left: 2px dashed rgba(26,18,11,0.35); border-radius: 0 16px 16px 0; background: #f3e7d6; color: #1a120b; }
 .mt-stub::before, .mt-stub::after { content: ""; position: absolute; left: -12px; width: 22px; height: 22px; border-radius: 50%; background: var(--bg); }
 .mt-stub::before { top: -11px; }
 .mt-stub::after { bottom: -11px; }
-.mt-holder { font-size: 1.1rem; overflow-wrap: anywhere; }
-.mt-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+/* 票根三段用虛線隔開，內容集中在中間，不再上下拉開 */
+.mt-holder { padding-bottom: 12px; border-bottom: 1px dashed rgba(26, 18, 11, 0.3); font-size: 1.1rem; overflow-wrap: anywhere; }
+.mt-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 12px 0; border-bottom: 1px dashed rgba(26, 18, 11, 0.3); }
 .mt-fields > span { display: flex; flex-direction: column; overflow-wrap: anywhere; }
 .mt-label, .mt-fields small, .mt-no { color: #57483b; }
 .mt-label { font-size: 0.85rem; }
 .mt-fields strong { font-size: 1.4rem; }
-.mt-no { margin-top: auto; font-family: var(--font-num); }
+.mt-no { padding-top: 12px; font-family: var(--font-num); }
 .mt-back { display: flex; align-items: center; gap: 24px; padding: 24px; background: #f3e7d6; color: #1a120b; transform: rotateY(180deg); overflow-wrap: anywhere; }
 .mt-back svg { flex: none; max-width: 100%; height: auto; }
 .mt-explain { display: block; margin-top: 12px; color: #57483b; }
@@ -821,7 +820,7 @@ textarea { min-height: 90px; resize: vertical; }
 @media (max-width: 640px) {
   .mt-front { grid-template-columns: minmax(0, 1fr); }
   .mt-art { min-height: 140px; border-radius: 16px 16px 0 0; gap: 18px; }
-  .mt-stub { border-left: 0; border-top: 2px dashed rgba(26,18,11,0.35); border-radius: 0 0 16px 16px; gap: 12px; }
+  .mt-stub { border-left: 0; border-top: 2px dashed rgba(26,18,11,0.35); border-radius: 0 0 16px 16px; }
   .mt-stub::before { top: -12px; left: -11px; }
   .mt-stub::after { top: -12px; bottom: auto; left: auto; right: -11px; }
   .mt-back { flex-direction: column; justify-content: center; gap: 18px; }
@@ -1463,20 +1462,25 @@ a.badge.cat:hover { text-decoration: none; border-color: var(--brand); }
 .cat-chip[aria-pressed="true"] { color: var(--text-strong); border-bottom-color: var(--brand); }
 .cat-chip:disabled { color: var(--line-strong); cursor: not-allowed; }
 .cat-chip:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
-.cat-n { font-family: var(--font-num); font-stretch: 62%; font-weight: 800; font-size: 1.05rem; color: inherit; }
-.events-filters .segmented { border: 0; gap: 4px 18px; }
-.events-filters .segmented button { padding: 6px 0; border-bottom: 2px solid transparent; }
-.events-filters .segmented button.on { background: none; color: var(--text-strong); border-bottom-color: var(--brand); }
 .events-more { margin: 28px 0 0; text-align: center; }
 a.section-count:hover { color: var(--brand); text-decoration: none; }
 
 .events-page { padding-top: 32px; }
-.events-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+.events-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin-bottom: 20px; }
 .events-head h1 { margin: 0; font-size: clamp(2rem, 5vw, 3.2rem); overflow-wrap: break-word; min-width: 0; }
-.events-filters { display: grid; gap: 14px; margin-bottom: 28px; }
-.events-filters .zsearch { margin: 0; max-width: 560px; }
-.events-filters .segmented { justify-self: start; max-width: 100%; overflow-x: auto; }
-.events-filters .segmented button { white-space: nowrap; }
+.events-filters { display: grid; gap: 10px; margin-bottom: 20px; }
+/* 搜尋：右上角一條底線輸入框 */
+.events-q { display: flex; align-items: center; gap: 10px; flex: 0 1 380px; min-height: 48px; border-bottom: 1px solid var(--line-strong); color: var(--muted); }
+.events-q:focus-within { border-bottom-color: var(--brand); }
+.events-q input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 10px 0; font: inherit; color: var(--text-strong); outline: none; }
+/* 售票狀態：膠囊，選到的是米色 */
+.phase-pills { display: flex; flex-wrap: wrap; gap: 10px; }
+.phase-pill { min-height: 44px; padding: 0 20px; border: 1px solid var(--line-strong); border-radius: 999px; background: transparent; color: var(--text-strong); font: inherit; font-weight: 800; cursor: pointer; }
+.phase-pill span { margin-left: 4px; font-weight: 600; color: var(--muted); }
+.phase-pill:hover { border-color: var(--text-strong); }
+.phase-pill[aria-pressed="true"] { border-color: #f3e7d6; background: #f3e7d6; color: #1a120b; }
+.phase-pill[aria-pressed="true"] span { color: #57483b; }
+.events-count { margin: 0 0 20px; color: var(--muted); }
 .events-empty { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 
 .site-foot { margin-top: 24px; padding: 40px 0 calc(40px + env(safe-area-inset-bottom)); border-top: 1px dashed var(--line-strong); background: var(--surface); }
@@ -1676,3 +1680,12 @@ a.section-count:hover { color: var(--brand); text-decoration: none; }
   .mt-states > li.mt-waiting { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .mt-waiting-action { border-left: 0; border-top: 2px dashed var(--line-strong); padding: 16px 0 0; }
 }
+
+/* 全站圓角（改版）：舊的方框元件跟票券一致 */
+.notice, .sale-banner, .stats, .zcard, .buy-bar, .check-result, .stat-card, .sale-card { border-radius: var(--r-box); }
+.sale-card { overflow: hidden; }
+.lottery-ticket .stats { border-color: var(--line); }
+.buy-ticket.lottery-ticket .stat:first-child { background: none; }
+.stats { overflow: hidden; }
+.zchip, .stepper, .zsearch, .segmented { border-radius: var(--r-ctl); }
+.segmented { overflow: hidden; }

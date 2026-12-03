@@ -327,6 +327,8 @@ function LotteryFlow({ ev, meta, mine, drawn, transferred }) {
       ) : (
         <PreviewTicket ev={ev} meta={meta} zone={pref1} />
       )}
+      {/* 抽選票券（C2）：跟分批搶購同一張米色票面 */}
+      <div className="buy-ticket lottery-ticket">
       <div className="stats" style={{ marginBottom: 14 }}>
         <div className="stat"><div className="k">票價</div><div className="v">{multi ? priceRange(ev) : mec(ev.price)}</div></div>
         <div className="stat"><div className="k">總張數</div><div className="v">{ev.supply}</div></div>
@@ -342,7 +344,7 @@ function LotteryFlow({ ev, meta, mine, drawn, transferred }) {
       {joined ? (
         <div className="notice ok">你已經參加這場活動了。<Link to="/me">到「我的票券」查看狀態</Link></div>
       ) : action && flow === "idle" && !idn.error ? (
-        <button className="btn block" onClick={start}>{action}</button>
+        <button className="btn block buy-btn" onClick={start}>{action}</button>
       ) : null}
 
       {idn.error && <IdentityCard code={idn.error} onRetry={start} retryLabel="返回購票確認" />}
@@ -355,13 +357,14 @@ function LotteryFlow({ ev, meta, mine, drawn, transferred }) {
             <li>預付 <b>{mec(canRegister ? payNow : ev.zones[pref1].price)}</b>{multi && canRegister && pref2 !== 255 && "（較高的志願票價，配到較便宜的會退差額）"}</li>
             <li>沒中籤自動候補，隨時可退出並<b>全額退款</b></li>
           </ul>
-          <button className="btn block" disabled={flow === "paying"} onClick={pay}>
+          <button className="btn block buy-btn" disabled={flow === "paying"} onClick={pay}>
             {flow === "paying" ? "處理中…" : `確認並付款 ${mec(canRegister ? payNow : ev.zones[pref1].price)}`}
           </button>
         </div>
       )}
 
       {flow === "done" && <div className="notice ok">完成！<Link to="/me">到「我的票券」查看</Link></div>}
+      </div>
     </>
   );
 }
@@ -400,6 +403,22 @@ function BatchSale({ ev, meta, data, zone, setZone, onMapPick }) {
     const t = setInterval(refresh, pendingOrders.length ? 2000 : 4000);
     return () => clearInterval(t);
   }, [selling, pendingOrders.length, nearOpen, refresh]);
+
+  // 訂單從「配位中」變成搶到或退款時跳通知（不然只有送出時通知一次，配好位要自己看）
+  const seenStates = useRef(null);
+  const stateKey = `${address}|${orders.map((o) => o.state).join()}`;
+  useEffect(() => {
+    const [who] = stateKey.split("|");
+    const before = seenStates.current;
+    seenStates.current = { who, states: orders.map((o) => o.state) };
+    if (!before || before.who !== who) return;
+    const done = orders.filter((o, i) => before.states[i] === "pending" && o.state !== "pending");
+    if (!done.length) return;
+    const got = done.filter((o) => o.state === "filled");
+    if (got.length) notify("success", `搶到了！${got.map((o) => `${zoneLabel(meta, ev, o.zone)} ${o.qty} 張`).join("、")}，座位在「我的票券」`);
+    else notify("info", "這次沒搶到，已全額退款到「錢包」");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stateKey]);
 
   const z = zone != null ? ev.zones[zone] : null;
   const zInfo = z ? zoneInfo(meta, ev, z.index) : null;
