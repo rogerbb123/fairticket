@@ -93,7 +93,7 @@ export function AppProvider({ children }) {
   const provider = useMemo(() => {
     if (!cfg) return null;
     const req = new FetchRequest(`${PASS_URL}/v1/rpc`);
-    return new JsonRpcProvider(req, Network.from(cfg.chainId), { staticNetwork: true, batchMaxCount: 20, pollingInterval: 2000 });
+    return new JsonRpcProvider(req, Network.from(cfg.chainId), { staticNetwork: true, batchMaxCount: 1, pollingInterval: 2000 });
   }, [cfg]);
 
   const contract = useMemo(() => (cfg && provider ? new Contract(cfg.contract, cfg.abi, provider) : null), [cfg, provider]);

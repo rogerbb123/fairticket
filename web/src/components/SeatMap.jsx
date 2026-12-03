@@ -3,7 +3,7 @@
 // 主辦方沒有上傳座位圖時，依票價自動畫示意圖：每個價位一圈，同價位的票區左右分開。
 import { useState } from "react";
 import { ChevronDown, Search } from "lucide-react";
-import { mec } from "../lib/chain";
+import { mec, zoneStock } from "../lib/chain";
 import { areaSummary } from "../lib/tiers";
 import { zoneAt } from "../lib/seatColors";
 
@@ -137,8 +137,9 @@ export function ZoneCards({ items, value, onPick, chip, groupSub, label = "票�
 }
 
 /** zones：[{ index, name, color, price, accessible, disabled, left }]；image：座位圖網址，沒有就畫自動示意圖；onPick：點票區 */
-export function SeatMap({ zones, image, value = null, onPick }) {
-  if (!image && !(zones?.length > 1)) return null;
+export function SeatMap({ zones, image, value = null, onPick, always = false }) {
+  // 只有一個票區又沒有座位圖時通常不畫；購票頁左欄（always）照樣畫，不讓那一欄空著
+  if (!image && !(zones?.length > 1) && !(always && zones?.length)) return null;
   if (image && onPick) {
     // 點座位圖上的色塊：用顏色對應票區（只是捷徑，鍵盤與讀屏用價位卡）
     const pick = async (e) => {
@@ -172,33 +173,51 @@ export function SeatMap({ zones, image, value = null, onPick }) {
   );
 }
 
-/** 自動示意圖：舞台在上，每個價位一圈，同價位的票區把那一圈左右切開；選到的區會亮起；可點時標出剩餘張數 */
+/** 選到的區塗滿票區顏色，字色依底色深淺選黑或白 */
+function inkOn(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || "");
+  if (!m) return undefined;
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.3 ? "#1a120b" : "#fff";
+}
+
+/**
+ * 自動示意圖：舞台在上，每個價位一圈，同價位的票區把那一圈左右切開；選到的區會亮起；可點時標出熱賣中／剩幾張。
+ * 每塊先往內縮再用圓角粗框撐回原大小，角就是圓的；塊與塊之間留 G 的空隙，選到的區外框畫在空隙裡，不會壓到旁邊
+ */
 function AutoMap({ tiers, value, onPick }) {
-  const cx = 160, cy = 26, r0 = 40, n = tiers.length, band = Math.min(30, 120 / n), gap = 2.5;
+  const cx = 160, cy = 26, r0 = 40, n = tiers.length, G = 6, R = 4, band = Math.min(30, 120 / n);
   const rad = (d) => (d * Math.PI) / 180;
-  const pt = (r, d) => [cx + r * Math.cos(rad(d)), cy - r * Math.sin(rad(d))];
-  const sector = (ri, ro, a, b) => {
-    const [x1, y1] = pt(ro, a), [x2, y2] = pt(ro, b), [x3, y3] = pt(ri, b), [x4, y4] = pt(ri, a);
-    return `M${x1} ${y1} A${ro} ${ro} 0 0 0 ${x2} ${y2} L${x3} ${y3} A${ri} ${ri} 0 0 1 ${x4} ${y4} Z`;
+  const pt = (r, t) => [cx + r * Math.cos(t), cy - r * Math.sin(t)];
+  // 內縮後的扇形：內外圈各縮 R，兩側沿弧線縮 R + G/2（換算成各自半徑上的角度），所以空隙在內外圈一樣寬
+  const core = (ri, ro, a, b) => {
+    const i = ri + R, o = ro - R, di = (R + G / 2) / i, dOut = (R + G / 2) / o;
+    const [x1, y1] = pt(o, rad(a) + dOut), [x2, y2] = pt(o, rad(b) - dOut), [x3, y3] = pt(i, rad(b) - di), [x4, y4] = pt(i, rad(a) + di);
+    return `M${x1} ${y1} A${o} ${o} 0 0 0 ${x2} ${y2} L${x3} ${y3} A${i} ${i} 0 0 1 ${x4} ${y4} Z`;
   };
-  const h = Math.ceil(cy + r0 + (n - 1) * (band + 3) + band + 6);
+  const outer = r0 + (n - 1) * (band + G) + band;
+  const h = Math.ceil(cy + outer + 6);
+  // 左右裁到最外圈：圈數少時兩側不會留一大片空白，圖才放得大
+  // 圈多時會小於 0：往外擴，不要切掉最外圈；圈少時最多裁到 260 寬，只有一圈時才不會放得太大
+  const x0 = Math.min(30, Math.floor(Math.min(110, cx - outer) - 6));
   return (
-    <svg className="zmap" viewBox={`0 0 320 ${h}`} aria-hidden>
-      <rect className="zmap-stage" x="110" y="6" width="100" height="22" />
+    <svg className="zmap" viewBox={`${x0} 0 ${320 - 2 * x0} ${h}`} aria-hidden>
+      <rect className="zmap-stage" x="110" y="6" width="100" height="22" rx="6" />
       <text x="160" y="17" className="zmap-stage-t">舞台</text>
       {tiers.map((t, i) => {
-        const ri = r0 + i * (band + 3), ro = ri + band, k = t.zones.length;
-        const span = (140 - gap * (k - 1)) / k; // 200° 到 340° 是舞台下方的扇形（由左到右）
+        const ri = r0 + i * (band + G), ro = ri + band, k = t.zones.length;
+        const span = 140 / k; // 200° 到 340° 是舞台下方的扇形（由左到右）
         return t.zones.map((z, j) => {
-          const a = 200 + j * (span + gap), b = a + span;
-          const [tx, ty] = pt((ri + ro) / 2, (a + b) / 2);
+          const a = 200 + j * span, b = a + span, d = core(ri, ro, a, b);
+          const [tx, ty] = pt((ri + ro) / 2, rad((a + b) / 2));
           const left = onPick && band >= 24 && z.left != null; // 圈夠寬才放第二行
           return (
             <g key={z.index} className={`zmap-zone${onPick ? "" : " is-static"}${value === z.index ? " on" : ""}${value != null && value !== z.index ? " dim" : ""}${z.disabled ? " off" : ""}`}
-              style={{ "--zone": z.color }} onClick={onPick ? () => onPick(z.index) : undefined}>
-              <path d={sector(ri, ro, a, b)} />
+              style={{ "--zone": z.color, "--ink": inkOn(z.color), "--r": `${2 * R}px` }} onClick={onPick ? () => onPick(z.index) : undefined}>
+              {value === z.index && <><path className="zmap-ring" d={d} /><path className="zmap-gap" d={d} /></>}
+              <path d={d} />
               <text x={tx} y={left ? ty - 6 : ty} style={k > 2 ? { fontSize: "9px" } : undefined}>{z.name}</text>
-              {left && <text x={tx} y={ty + 7} className="zmap-left">剩 {z.left}</text>}
+              {left && <text x={tx} y={ty + 7} className="zmap-left">{zoneStock(z).label}</text>}
             </g>
           );
         });

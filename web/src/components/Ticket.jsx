@@ -70,7 +70,7 @@ export default function Ticket({
               <h3 className="tk-title">{title}</h3>
               {d && (
                 <p className="tk-when">
-                  <span className="tk-day">{pad(d.getMonth() + 1)}.{pad(d.getDate())}</span>
+                  <span className="tk-day">{d.getMonth() + 1}/{d.getDate()}</span>
                   <span className="tk-time">{d.toLocaleString("zh-TW", { weekday: "short" })} {pad(d.getHours())}:{pad(d.getMinutes())}</span>
                 </p>
               )}

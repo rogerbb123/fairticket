@@ -155,11 +155,12 @@ export function priceRange(ev) {
   return lo === hi ? mec(lo) : `${mec(lo).replace(" MEC", "")} – ${mec(hi)}`;
 }
 
-/** 票區剩餘狀態 */
+/** 票區剩餘狀態：剩超過一半寫熱賣中；剩一半以下寫剩幾張（快賣完時加上警示色） */
 export function zoneStock(z) {
   if (z.left <= 0) return { key: "soldout", label: "已售完", tone: "" };
-  if (z.left <= Math.max(3, Math.ceil(z.supply * 0.1))) return { key: "few", label: `剩 ${z.left} 張`, tone: "warn" };
-  return { key: "hot", label: "熱賣中", tone: "ok" };
+  if (z.left > z.supply / 2) return { key: "hot", label: "熱賣中", tone: "brand" };
+  const few = z.left <= Math.max(3, Math.ceil(z.supply * 0.1));
+  return { key: few ? "few" : "left", label: `剩 ${z.left} 張`, tone: few ? "warn" : "ok" };
 }
 
 /**
@@ -208,7 +209,7 @@ export function fmtCountdown(sec) {
 }
 
 /**
- * 分段查詢合約事件。ME 測試網的 eth_getLogs 一次最多 10,000 個區塊，所以從部署區塊開始每 9,000 塊查一次。
+ * 先整段查詢合約事件；快取無法回答且節點拒絕時，改為每 9,000 塊一段。
  * 用法：queryLogs(contract, contract.filters.Registered(id), cfg.deployBlock)
  */
 /**
@@ -230,11 +231,19 @@ export async function loadTransfersOut(contract, fromBlock, address, eventId = n
   return [...out.values()];
 }
 
-export async function queryLogs(contract, filter, fromBlock = 0, step = 9000) {
+export async function queryLogs(contract, filter, fromBlock = 0, step = 9000, parallel = 6) {
   const latest = await contract.runner.provider.getBlockNumber();
-  const out = [];
-  for (let start = Number(fromBlock) || 0; start <= latest; start += step) {
-    out.push(...(await contract.queryFilter(filter, start, Math.min(start + step - 1, latest))));
+  const from = Number(fromBlock) || 0;
+  if (from > latest) return [];
+  try { return await contract.queryFilter(filter, from, latest); }
+  catch { /* 快取尚未備妥或節點拒絕，沿用分段查詢。 */ }
+  const starts = [];
+  for (let start = Number(fromBlock) || 0; start <= latest; start += step) starts.push(start);
+  // 測試網越跑越久、段數越多：一次送 parallel 段，不要一段等一段（每段約 0.3 秒）；結果照區塊順序接回去
+  const pages = new Array(starts.length);
+  for (let i = 0; i < starts.length; i += parallel) {
+    await Promise.all(starts.slice(i, i + parallel).map((start, j) =>
+      contract.queryFilter(filter, start, Math.min(start + step - 1, latest)).then((logs) => { pages[i + j] = logs; })));
   }
-  return out;
+  return pages.flat();
 }

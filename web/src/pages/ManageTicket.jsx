@@ -11,7 +11,7 @@ import { ErrorBox, Loading, NeedAccount } from "../components/ui";
 
 export default function ManageTicket() {
   return (
-    <div className="page narrow">
+    <div className="page narrow manage-ticket-page">
       <NeedAccount>
         <Content />
       </NeedAccount>
@@ -104,18 +104,20 @@ function Content() {
         </div>
       )}
 
-      <div className="card">
-        <h2>釋出到候補池</h2>
+      <div className="buy-ticket release-ticket">
+        <div className="sale-banner">
+          <h2>釋出到候補池</h2>
+          {waiting === 0 && !selling && <div className="notice" style={{ marginBottom: 10 }}>目前沒有人候補，有人接手才會入帳，之前可隨時取回。</div>}
+        </div>
         <div className="stats" style={{ marginBottom: 12 }}>
           <div className="stat"><div className="k">原價</div><div className="v">{mec(face)}</div></div>
           <div className="stat"><div className="k">主辦方抽成 {ev.royaltyBps / 100}%</div><div className="v">{mec(royalty)}</div></div>
           <div className="stat"><div className="k">你可拿回</div><div className="v">{mec(back)}</div></div>
         </div>
-        {waiting === 0 && !selling && <div className="notice" style={{ marginBottom: 10 }}>目前沒有人候補，有人接手才會入帳，之前可隨時取回。</div>}
-        <button className="btn block" onClick={release}>釋出到候補池，拿回 {mec(back)}</button>
+        <button className="btn buy-btn block" onClick={release}>釋出到候補池，拿回 {mec(back)}</button>
       </div>
 
-      <div className="card">
+      <div className="card friend-transfer">
         <h2>{splits > 0 ? "分票／轉給朋友" : "轉給朋友"}</h2>
         {ev.zones[ticket.zone]?.accessible ? (
           <div className="notice">無障礙席不能指定轉讓，可以釋出到候補池。</div>
@@ -143,7 +145,7 @@ function Content() {
               <input id="price" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder={mec(face).replace(" MEC", "")} />
               <div className="hint">上限 {mec(face)}，填 0 即送給朋友</div>
             </div>
-            <button className="btn ghost block" onClick={offerFriend}>送出轉讓</button>
+            <button className="btn transfer-submit block" onClick={offerFriend}>送出轉讓</button>
           </>
         )}
       </div>

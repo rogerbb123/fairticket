@@ -5,8 +5,11 @@ const failure = (code, message) => ({ status: "failed", code, message });
 const unavailable = (code, message) => ({ status: "unavailable", code, message });
 const sameHex = (a, b) => a.toLowerCase() === b.toLowerCase();
 
-// All reads use the same block height, including the log upper bound.
+// 所有讀取共用同一個區塊高度，包含日誌上限。
 async function readLogs(contract, filter, from, through) {
+  if (from > through) return [];
+  try { return await contract.queryFilter(filter, from, through); }
+  catch { /* 快取尚未備妥或節點拒絕，沿用分段查詢。 */ }
   const logs = [];
   for (let start = from; start <= through; start += 9000) {
     logs.push(...await contract.queryFilter(filter, start, Math.min(start + 8999, through)));

@@ -3,12 +3,15 @@ import { Link } from "react-router-dom";
 import { loadBurners, useApp, useLoad } from "../lib/app";
 import { listEventMeta, requestPass } from "../lib/api";
 import { fmtTime, loadAllEvents, loadMyOrders, loadTransfersOut, loadQueue, loadTickets, mec, queryLogs, refundOpen, seatLabel, short, waitlistRank, zoneInfo } from "../lib/chain";
-import Ticket from "../components/Ticket";
+import { useEffect, useRef, useState } from "react";
+import { useTilt } from "../lib/motion";
+import { QRCodeSVG } from "qrcode.react";
+import Mascot from "../components/Mascot";
 import { posterSrc } from "../data/photos";
 import { AppealBox, reasonLabel } from "../components/Transparency";
 import { KIND } from "../lib/relay";
 import { explainError } from "../lib/errors";
-import { ErrorBox, Loading, ModeBadge, NeedAccount, StatusBadge } from "../components/ui";
+import { ErrorBox, Loading, NeedAccount } from "../components/ui";
 
 export default function MyTickets() {
   return (
@@ -40,16 +43,18 @@ function Content() {
     const pooled = tickets.filter((t) => t.inPool && !t.refunded);
     const sellers = await Promise.all(pooled.map((t) => contract.poolSeller(t.tokenId)));
     const myPooled = new Set(pooled.filter((_, i) => sellers[i].toLowerCase() === me).map((t) => t.tokenId));
-    const rows = [];
-    for (const ev of events) {
+    // 每場活動各自查（候補位置、訂單、手續費），所有活動同時查，不要一場等一場
+    const perEvent = await Promise.all(events.map(async (ev) => {
       // 抽選只有票區 0；搶購每個票區各有一份候補名單。一次問出自己在哪些票區有位置，只讀那幾區的名單
-      const [pz, pp] = await contract.positionsAll(ev.id, address);
+      const [[pz, pp], orders, fee] = await Promise.all([
+        contract.positionsAll(ev.id, address),
+        ev.mode === "batch" ? loadMyOrders(contract, ev.id, address) : [],
+        ev.status === "Cancelled" ? contract.returnFees(ev.id, address) : 0n,
+      ]);
       const entries = [];
-      for (const zi of [...new Set(pz.map(Number))]) {
-        const queue = await loadQueue(contract, ev.id, zi);
-        pz.forEach((z, k) => { if (Number(z) === zi) entries.push({ en: queue[Number(pp[k])], queue }); });
-      }
-      const orders = ev.mode === "batch" ? await loadMyOrders(contract, ev.id, address) : [];
+      const zones = [...new Set(pz.map(Number))];
+      const queues = await Promise.all(zones.map((zi) => loadQueue(contract, ev.id, zi)));
+      zones.forEach((zi, qi) => pz.forEach((z, k) => { if (Number(z) === zi) entries.push({ en: queues[qi][Number(pp[k])], queue: queues[qi] }); }));
       const owned = tickets.filter((t) => t.eventId === ev.id && t.owner.toLowerCase() === me);
       const offers = tickets.filter((t) => t.eventId === ev.id && t.offerTo.toLowerCase() === me);
       const released = tickets.filter((t) => t.eventId === ev.id && myPooled.has(t.tokenId));
@@ -57,12 +62,12 @@ function Content() {
       // 已轉讓：轉給朋友或釋出後被候補接手、現在不在自己手上的票
       const transferred = sentOut.filter((x) => x.eventId === ev.id && !owned.some((t) => t.tokenId === x.tokenId))
         .map((x) => ({ ...x, t: tickets.find((t) => t.tokenId === x.tokenId) }));
-      // 活動取消：當初退票扣的手續費、轉讓被扣的抽成都可以領回（票已不在手上的人也要看得到）
-      const fee = ev.status === "Cancelled" ? await contract.returnFees(ev.id, address) : 0n;
-      if (!entries.length && !orders.length && !owned.length && !offers.length && !released.length && !revoked.length && !transferred.length && !fee) continue;
+      // 活動取消：當初退票扣的手續費、轉讓被扣的抽成都可以領回（票已不在手上的人也要看得到）（fee 在上面一起查）
+      if (!entries.length && !orders.length && !owned.length && !offers.length && !released.length && !revoked.length && !transferred.length && !fee) return null;
       const meta = metaOf[ev.id];
-      rows.push({ ev, meta, title: meta?.title || `活動 #${ev.id}`, entries, orders, owned, offers, released, revoked, transferred, fee });
-    }
+      return { ev, meta, title: meta?.title || `活動 #${ev.id}`, entries, orders, owned, offers, released, revoked, transferred, fee };
+    }));
+    const rows = perEvent.filter(Boolean);
     return rows.reverse();
   }, [address]);
 
@@ -94,45 +99,29 @@ function Content() {
     const refunded = orders.filter((o) => o.state === "refunded");
     const d = new Date(ev.startTime * 1000);
     return (
-      // 每場活動一段：日期票根＋名稱，下面是持有的實體票（點了翻面看查票碼），再下面是其他狀態
+      // F4：每場活動一段，持票狀態直接顯示於票面
       <article className="my-event" key={ev.id}>
-        <header className="my-event-head">
-        <Link to={`/e/${ev.id}`} className="ticket-stub" aria-label={`${title} 活動頁`}>
-          <span className="date-d">{d.getDate()}</span>
-          <span className="date-m">{d.getMonth() + 1} 月 {d.toLocaleString("zh-TW", { weekday: "short" })}</span>
-          <span className="stub-time">{d.toLocaleString("zh-TW", { hour: "2-digit", minute: "2-digit", hour12: false })}</span>
-        </Link>
-        <div className="my-event-title">
-          <Link to={`/e/${ev.id}`}><h2>{title}</h2></Link>
-          <div className="row" style={{ gap: 6 }}><ModeBadge ev={ev} /><StatusBadge ev={ev} /></div>
-        </div>
+        <header className="mt-head">
+          <h2><Link to={`/e/${ev.id}`}>{title}</Link></h2>
+          <p>{d.getMonth() + 1}/{d.getDate()}（{d.toLocaleString("zh-TW", { weekday: "narrow" })}）{d.toLocaleString("zh-TW", { hour: "2-digit", minute: "2-digit", hour12: false })}{meta?.venue && `・${meta.venue}`}{owned.length > 0 && `・${owned.length} 張`}</p>
         </header>
         {owned.length > 0 && (
-          <div className="my-tickets">
+          <div className="mt-tickets">
             {owned.map((t) => {
               const zone = ev.zones[t.zone || 0];
               const top = ev.zones.length > 1 && ev.zones.every((z) => z.price <= zone.price);
               const info = zoneInfo(meta, ev, t.zone || 0);
               return (
-                <div key={t.tokenId} className="my-ticket">
-                  <Ticket flip title={title} start={ev.startTime} venue={meta?.venue} zone={info.name} color={info.color} poster={posterSrc(meta?.poster_url)}
-                    seat={t.seat ? String(t.seat).padStart(3, "0") : null} tokenId={t.tokenId} holder={holder}
-                    ribbon={t.companion ? "陪同" : zone?.accessible ? "無障礙" : top ? "VIP" : null}
-                    back={<>
-                      <b>{seatLabel(meta, ev, t)}</b>
-                      <span>票券 #{t.tokenId}，{t.used ? "已使用" : "持票中"}</span>
-                      {!t.used && ev.status === "Drawn"
-                        ? <Link className="btn press tk-entry" to={`/ticket/${t.tokenId}`}>出示入場碼</Link>
-                        : <span className="small">入場時出示入場碼</span>}
-                    </>} />
-                  <div className="my-ticket-actions">
-                    {t.used ? <span className="badge">已使用</span> : <span className="badge ok">持票中</span>}
+                <div key={t.tokenId} className="mt-ticket">
+                  <HeldTicket ev={ev} meta={meta} t={t} holder={holder} info={info}
+                    ribbon={t.companion ? "陪同" : zone?.accessible ? "無障礙" : top ? "VIP" : null} />
+                  <div className="mt-actions">
                     {ev.status === "Cancelled" && !t.refunded ? (
                       <button className="btn small press" onClick={() => send((c) => c.refundCancelledTicket(t.tokenId), { success: "退款已記入錢包，可到「錢包」提領" })}>申請退款</button>
                     ) : !t.used && ev.status === "Drawn" ? (
                       <>
-                        <Link className="btn small press" to={`/ticket/${t.tokenId}`}>入場碼</Link>
-                        <Link className="btn small ghost press" to={`/ticket/${t.tokenId}/manage`}>{owned.length > 1 ? "分票／釋出" : "釋出／轉讓"}</Link>
+                        <Link className="btn small press" to={`/ticket/${t.tokenId}`}>出示入場碼</Link>
+                        <Link className="btn small ghost press" to={`/ticket/${t.tokenId}/manage`}>{owned.length > 1 ? "分票給朋友／釋出" : "釋出／轉讓"}</Link>
                       </>
                     ) : null}
                   </div>
@@ -141,7 +130,7 @@ function Content() {
             })}
           </div>
         )}
-        <ul className="list">
+        <ul className="list mt-states">
           {pending.length > 0 && (
             <li className="stack">
               <div className="row between">
@@ -211,6 +200,57 @@ function Content() {
   });
 }
 
+// T-08：查票碼只供驗真，入場仍使用定時更新的入場碼
+function HeldTicket({ ev, meta, t, holder, info, ribbon }) {
+  const [flipped, setFlipped] = useState(false);
+  // 翻面期間固定用慢速轉場（跟舊版 Ticket 一樣 1.1 秒），不被滑鼠傾斜的 0.12 秒轉場蓋掉
+  const [turning, setTurning] = useState(false);
+  const turnTimer = useRef(null);
+  useEffect(() => () => clearTimeout(turnTimer.current), []);
+  const turn = () => {
+    setFlipped((v) => !v);
+    setTurning(true);
+    clearTimeout(turnTimer.current);
+    turnTimer.current = setTimeout(() => setTurning(false), 1100);
+  };
+  const tilt = useTilt(4); // 滑鼠移到票上會傾斜，聚光燈跟著移動；傾斜和翻面合在 .mt-faces 同一個 transform
+  const d = new Date(ev.startTime * 1000);
+  const poster = posterSrc(meta?.poster_url);
+  const no = `No.${String(t.tokenId).padStart(6, "0")}`;
+  return (
+    <div className="tiltable" {...tilt}>
+    <button type="button" className="mt-flip" aria-label={`票券 ${no}，按一下翻面`}
+      aria-pressed={flipped} onClick={turn}>
+      <span className={`mt-faces${flipped ? " mt-flipped" : ""}${turning ? " mt-turning" : ""}`}>
+        <span className="mt-front" aria-hidden={flipped}>
+          <span className="mt-art">
+            {poster ? <img src={poster} alt="" loading="lazy" /> : <Mascot className="er-mascot" />}
+            <span className={`mt-status${t.used ? " mt-used" : ""}`}>{t.used ? "已使用" : "● 持票中"}</span>
+            <span className="mt-when">
+              <span className="mt-date">{d.getMonth() + 1}/{d.getDate()}</span>
+              <span>週{d.toLocaleString("zh-TW", { weekday: "narrow" })} {d.toLocaleString("zh-TW", { hour: "2-digit", minute: "2-digit", hour12: false })}{meta?.venue && `・${meta.venue}`}</span>
+            </span>
+          </span>
+          <span className="mt-stub">
+            <strong className="mt-holder">{holder}</strong>
+            <span className="mt-fields">
+              <span><span className="mt-label">票區</span><strong>{info.name}</strong>{ribbon && <small>{ribbon}</small>}</span>
+              <span><span className="mt-label">座號</span><strong>{t.seat ? String(t.seat).padStart(3, "0") : "配位中"}</strong></span>
+            </span>
+            <span className="mt-no">{no}</span>
+          </span>
+          <i className="tk-glare" aria-hidden />
+        </span>
+        <span className="mt-back" aria-hidden={!flipped}>
+          <QRCodeSVG value={`${location.origin}/check/${t.tokenId}`} size={144} marginSize={4} bgColor="#ffffff" fgColor="#1a120b" />
+          <span><strong>查票碼 {no}</strong><span className="mt-explain">別人可以掃這個碼確認票是真的、原價多少。入場要用會每 30 秒更新的「入場碼」。</span></span>
+        </span>
+      </span>
+    </button>
+    </div>
+  );
+}
+
 function RefundHint({ ev }) {
   const { chainNow } = useApp();
   if (!refundOpen(ev, chainNow())) return null;
@@ -225,7 +265,7 @@ function EntryRow({ ev, meta, en, queue, send, atLimit, gone }) {
   const zoneName = ev.mode === "batch" ? `${zoneInfo(meta, ev, zone).name} ` : "";
   const isWinnerSlot = ev.mode === "lottery" && en.assigned !== 255;
   const wonZone = isWinnerSlot && ev.zones.length > 1 ? `（${zoneInfo(meta, ev, en.assigned).name}）` : "";
-  let text, badge, actions = null, hint = null;
+  let text, badge, actions = null, hint = null, waiting = false;
   if (ev.status === "Cancelled") {
     text = `${zoneName}活動已取消`;
     if (!en.withdrawn && !en.settled) {
@@ -257,14 +297,15 @@ function EntryRow({ ev, meta, en, queue, send, atLimit, gone }) {
     hint = !started ? "請在活動開始前領票或放棄" : atLimit ? "已達上限，可以放棄並全額退款" : "活動已開始，不能放棄";
   } else {
     const rank = waitlistRank(queue, ev, en.position);
-    text = `${zoneName}候補第 ${rank} 位`;
-    badge = <span className="badge warn">候補中</span>;
+    text = <><b>候補第 {rank} 位・{zoneInfo(meta, ev, zone).name}</b><span className="small muted">有人釋出票時，依順序以原價配給你，配到會通知。</span></>;
+    badge = <span className="badge warn mt-waiting-badge">候補中</span>;
+    waiting = true;
     actions = <button className="btn small ghost" onClick={() => act(KIND.leaveQueue, { a: ev.id, b: zone, c: en.position }, (c) => c.leaveQueue(ev.id, zone, en.position), { success: "已退出候補，全額退款已記入錢包" })}>退出候補並退款 {mec(price)}</button>;
   }
   return (
-    <li className="stack">
+    <li className={waiting ? "mt-waiting" : "stack"}>
       <div className="row between"><span>{text}</span>{badge}</div>
-      {actions}
+      {waiting ? <div className="mt-waiting-action">{actions}</div> : actions}
       {hint && <span className="small muted">{hint}</span>}
     </li>
   );

@@ -81,7 +81,7 @@ function LotteryVerify({ data, refresh, address, cfg }) {
   ];
 
   return (
-    <div className="page mid">
+    <div className="page mid verify-page">
       <h1>抽選驗證</h1>
       <p className="muted">{meta?.title || `活動 #${ev.id}`}</p>
       {verified
@@ -141,7 +141,7 @@ function LotteryVerify({ data, refresh, address, cfg }) {
           </details>
         </>
       )}
-      <button className="btn ghost block" onClick={refresh}>重新驗證</button>
+      <button className="btn ghost verify-refresh" onClick={refresh}>重新驗證</button>
       <DataSource cfg={cfg} />
       <TransparencyReport eventId={ev.id} />
       <p className="center small"><Link to={`/e/${ev.id}`}>← 回到活動頁</Link></p>
@@ -223,7 +223,7 @@ function BatchVerify({ ev, meta, result, refresh, address, cfg }) {
   ];
 
   return (
-    <div className="page mid">
+    <div className="page mid verify-page">
       <h1>配位驗證</h1>
       <p className="muted">{meta?.title || `活動 #${ev.id}`}</p>
       {checked.length === 0
@@ -281,7 +281,7 @@ function BatchVerify({ ev, meta, result, refresh, address, cfg }) {
           <li>亂數 = keccak256(錨定區塊雜湊, 活動編號, 批次)，用它把這一批的訂單洗牌，依序配位；剩餘張數不夠的訂單全額退款。</li>
         </ol>
       </details>
-      <button className="btn ghost block" onClick={refresh}>重新驗證</button>
+      <button className="btn ghost verify-refresh" onClick={refresh}>重新驗證</button>
       <DataSource cfg={cfg} />
       <TransparencyReport eventId={ev.id} />
       <p className="center small"><Link to={`/e/${ev.id}`}>← 回到活動頁</Link></p>

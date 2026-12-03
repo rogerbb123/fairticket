@@ -51,7 +51,8 @@ export function matchEvent(e, q) {
   const k = norm(q);
   if (!k) return true;
   const m = e.meta || {};
-  return norm(`${m.title || `活動 #${e.id}`}${m.venue}${m.organizer_name}${categoryLabel(m.category)}`).includes(k);
+  // 沒填的欄位要略過，不然會變成字串 "undefined"，搜 f、u、n 都會找到
+  return norm([m.title || `活動 #${e.id}`, m.venue, m.organizer_name, m.category && categoryLabel(m.category)].filter(Boolean).join(" ")).includes(k);
 }
 
 /** 開放中、即將開放的依開演時間由近到遠；已截止的放最後、新的在前 */

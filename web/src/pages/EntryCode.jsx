@@ -5,10 +5,12 @@ import { Link, useParams } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
 import { useApp, useLoad, useNow } from "../lib/app";
 import { getEventMeta } from "../lib/api";
-import { loadEvent, seatLabel } from "../lib/chain";
+import { loadEvent, zoneInfo, zoneLabel } from "../lib/chain";
+import { areaOfSeat } from "../lib/tiers";
+import { posterSrc } from "../data/photos";
 import { Wallet } from "ethers";
 import { CHECKIN_WINDOW, MAX_ENTRY_KEY_TTL, signEntryCode, signEntryCodeWithKey, signEntryKeyAuth, windowOf } from "../lib/signing";
-import { ErrorBox, Loading, NeedAccount } from "../components/ui";
+import { accountLabel, ErrorBox, Loading, NeedAccount } from "../components/ui";
 
 export default function EntryCode() {
   return (
@@ -23,18 +25,24 @@ export default function EntryCode() {
 function Content() {
   const { tokenId } = useParams();
   const { contract, cfg, signer, address, account } = useApp();
+  const holder = accountLabel(cfg, account, address);
   const now = useNow();
   const [code, setCode] = useState(null);
-  const [bright, setBright] = useState(false);
   const signedWindow = useRef(null);
 
   const { data, error, loading } = useLoad(async () => {
     const t = await contract.tickets(tokenId);
     const owner = await contract.ownerOf(tokenId).catch(() => null);
     const [meta, ev] = await Promise.all([getEventMeta(Number(t.eventId)), loadEvent(contract, Number(t.eventId))]);
-    const seat = seatLabel(meta, ev, { zone: Number(t.zone), seat: Number(t.seat) });
-    const obstructed = meta?.zones?.[Number(t.zone)]?.obstructed;
-    return { eventId: Number(t.eventId), used: t.used, owner, title: meta?.title, seat, onePerHolder: ev?.onePerHolder, obstructed };
+    const zone = Number(t.zone), seatNo = Number(t.seat);
+    const at = seatNo ? areaOfSeat(zoneInfo(meta, ev, zone).areas, seatNo) : null;
+    const obstructed = meta?.zones?.[zone]?.obstructed;
+    return {
+      eventId: Number(t.eventId), used: t.used, owner, title: meta?.title, venue: meta?.venue, poster: posterSrc(meta?.poster_url), startTime: ev?.startTime,
+      zoneName: `${zoneLabel(meta, ev, zone)}${at ? ` ${at.area}` : ""}`,
+      seat: seatNo ? `${String(at ? at.seat : seatNo).padStart(3, "0")}${t.companion ? "（陪同）" : ""}` : "配位中",
+      onePerHolder: ev?.onePerHolder, obstructed,
+    };
   }, [tokenId]);
 
   const window_ = windowOf(now);
@@ -79,60 +87,74 @@ function Content() {
     signEntryCode(signer, base).then(setCode).catch(() => setCode(null));
   }, [window_, isOwner, signer, tokenId, cfg, data?.used, useKey, keyState, now]);
 
-  // 入場時保持螢幕常亮
+  // 開著入場碼時保持螢幕常亮
   useEffect(() => {
     let lock;
-    if (bright && navigator.wakeLock) navigator.wakeLock.request("screen").then((l) => (lock = l)).catch(() => {});
+    if (navigator.wakeLock) navigator.wakeLock.request("screen").then((l) => (lock = l)).catch(() => {});
     return () => lock?.release?.();
-  }, [bright]);
+  }, []);
 
   if (loading && !data) return <Loading />;
   if (error) return <ErrorBox error={error} />;
   if (!isOwner) return <div className="notice bad">這張票不在你的錢包裡。<Link to="/me">回到我的票券</Link></div>;
   if (data.used) return <div className="notice ok">這張票已經入場使用過了。</div>;
 
+  const left = CHECKIN_WINDOW - (now % CHECKIN_WINDOW);
+  const d = data.startTime ? new Date(data.startTime * 1000) : null;
+  const when = d && `${d.getMonth() + 1}/${d.getDate()}（${d.toLocaleString("zh-TW", { weekday: "narrow" })}）${d.toLocaleString("zh-TW", { hour: "2-digit", minute: "2-digit", hour12: false })}`;
   if (useKey && !keyState?.wallet) {
     return (
-      <div className="card">
-        <h2>{data.title || `活動 #${data.eventId}`}</h2>
-        <p>請在<strong>到了驗票口</strong>再授權，約 13 分鐘後失效，不會花費任何款項。</p>
-        {keyState?.error && <div className="notice warn" style={{ marginBottom: 10 }}>{keyState.error}</div>}
-        <button className="btn block" onClick={authorizeDevice}>授權這支手機產生入場碼</button>
+      <div className="epass">
+        <div className="pass-top"><Link to="/me" className="pass-back">← 我的票券</Link></div>
+        <div className="pass-poster">
+          {data.poster && <img src={data.poster} alt="" />}
+          <div className="pass-title">
+            <h2>{data.title || `活動 #${data.eventId}`}</h2>
+            <p>{[when, data.venue].filter(Boolean).join("・")}</p>
+          </div>
+        </div>
+        <div className="pass-stub pass-auth">
+          <p>請在到了驗票口再授權，約 13 分鐘後失效，不會花費任何款項。</p>
+          {keyState?.error && <p className="pass-auth-error" role="alert">{keyState.error}</p>}
+          <button type="button" className="btn block" onClick={authorizeDevice}>授權這支手機產生入場碼</button>
+        </div>
       </div>
     );
   }
 
-  const left = CHECKIN_WINDOW - (now % CHECKIN_WINDOW);
-  const r = 26;
-  const c = 2 * Math.PI * r;
   return (
-    <div className={`pass ${bright ? "bright" : ""}`}>
-      <div className="pass-head">
-      <h2>{data.title || `活動 #${data.eventId}`}</h2>
-      <div className="seat-big" style={bright ? { color: "#111" } : undefined}>{data.seat}{data.obstructed && <span className="badge warn" style={{ marginLeft: 8, verticalAlign: "middle" }}>視線部分受限</span>}</div>
-      <p className="pass-meta" style={bright ? { color: "#333" } : undefined}><span>票券 #{tokenId}</span>{data.onePerHolder && <span>本場一人限入場一張</span>}</p>
+    <div className="epass">
+      <div className="pass-top">
+        <Link to="/me" className="pass-back">← 我的票券</Link>
+        <span>螢幕亮度調到最高</span>
       </div>
-      <div className="pass-body">
-      <div className="qr-wrap">
-        {code ? <QRCodeSVG value={code} size={260} level="M" marginSize={2} /> : <div style={{ width: 260, height: 260, display: "grid", placeItems: "center" }}>產生中…</div>}
+      <div className="pass-poster">
+        {data.poster && <img src={data.poster} alt="" />}
+        <div className="pass-title">
+          <h2>{data.title || `活動 #${data.eventId}`}</h2>
+          <p>{[when, data.venue].filter(Boolean).join("・")}</p>
+        </div>
       </div>
-      <div className="row" style={{ justifyContent: "center", marginTop: 12 }}>
-        <svg className="ring" viewBox="0 0 64 64" aria-label={`${left} 秒後更新`}>
-          <circle cx="32" cy="32" r={r} fill="none" stroke="var(--line)" strokeWidth="6" />
-          <circle cx="32" cy="32" r={r} fill="none" stroke="var(--brand)" strokeWidth="6" strokeLinecap="round"
-            strokeDasharray={c} strokeDashoffset={c * (1 - left / CHECKIN_WINDOW)} transform="rotate(-90 32 32)" />
-          <text x="32" y="38" textAnchor="middle" fontSize="18" fontWeight="800" fill="currentColor">{left}</text>
-        </svg>
-        <span className="small">秒後更新</span>
+      <div className="pass-stub">
+        <div className="qr-wrap">
+          {code ? <QRCodeSVG value={code} size={232} level="M" marginSize={2} title="入場碼，給驗票人員掃描" /> : <div className="qr-wait">產生中…</div>}
+        </div>
+        <div className="pass-timer" role="timer" aria-label={`${left} 秒後更新`}>
+          <span className="pass-bar"><span style={{ width: `${(left / CHECKIN_WINDOW) * 100}%` }} /></span>
+          <span>{left} 秒後自動更新・截圖無效</span>
+        </div>
+        <dl className="pass-info">
+          <div><dt>持票人</dt><dd>{holder}</dd></div>
+          <div><dt>區</dt><dd>{data.zoneName}</dd></div>
+          <div><dt>座號</dt><dd>{data.seat}</dd></div>
+        </dl>
+        {data.obstructed && <p className="pass-note">這區視線部分受限</p>}
       </div>
-      <button className="btn ghost block" style={{ marginTop: 12 }} onClick={() => setBright((b) => !b)}>
-        {bright ? "恢復一般顯示" : "調亮螢幕（入場時使用）"}
-      </button>
-      <details className="small" style={{ marginTop: 10, textAlign: "left" }}>
+      <p className="pass-foot">No.{String(tokenId).padStart(6, "0")}{data.onePerHolder && "・本場一人只能入場一張"}</p>
+      <details className="small pass-raw">
         <summary>入場碼文字</summary>
         <code>{code}</code>
       </details>
-      </div>
     </div>
   );
 }

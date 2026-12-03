@@ -32,36 +32,34 @@ export default function Events() {
   return (
     <div className="page wide events-page">
       <header className="events-head">
-        <h1>所有活動</h1>
-        {data && <span className="section-count">{filtered ? `${shown.length} / ${data.length} 場` : `${data.length} 場`}</span>}
+        <h1>全部活動</h1>
+        <label className="events-q">
+          <Search size={18} aria-hidden />
+          <input type="search" value={q} onChange={(e) => setParam("q", e.target.value)} placeholder="搜尋活動、場地、主辦單位" aria-label="搜尋活動" />
+        </label>
       </header>
 
       <div className="events-filters">
-        <label className="zsearch events-q">
-          <Search size={16} aria-hidden />
-          <input type="search" value={q} onChange={(e) => setParam("q", e.target.value)} placeholder="搜尋活動名稱、場地、主辦單位" aria-label="搜尋活動" />
-        </label>
+        <div className="phase-pills" role="group" aria-label="售票狀態">
+          <button type="button" className="phase-pill press" aria-pressed={!phase} onClick={() => setParam("phase", "")}>全部 <span>{phaseCount("")}</span></button>
+          {PHASES.map((p) => (
+            <button key={p.key} type="button" className="phase-pill press" aria-pressed={phase === p.key} onClick={() => setParam("phase", p.key)}>
+              {p.label} <span>{phaseCount(p.key)}</span>
+            </button>
+          ))}
+        </div>
         <div className="cat-chips" role="group" aria-label="分類">
           <button type="button" className="cat-chip press" aria-pressed={!cat} onClick={() => setParam("cat", "")}>全部</button>
-          {CATEGORIES.map((c) => {
-            const n = catCount(c.key);
-            return (
-              <button key={c.key} type="button" className="cat-chip press" aria-pressed={cat === c.key} disabled={!n && cat !== c.key}
-                onClick={() => setParam("cat", cat === c.key ? "" : c.key)}>
-                {c.label}<span className="cat-n">{n}</span>
-              </button>
-            );
-          })}
-        </div>
-        <div className="segmented" role="group" aria-label="售票狀態">
-          <button type="button" className={!phase ? "on" : ""} aria-pressed={!phase} onClick={() => setParam("phase", "")}>全部</button>
-          {PHASES.map((p) => (
-            <button key={p.key} type="button" className={phase === p.key ? "on" : ""} aria-pressed={phase === p.key} onClick={() => setParam("phase", p.key)}>
-              {p.label}（{phaseCount(p.key)}）
+          {CATEGORIES.map((c) => (
+            <button key={c.key} type="button" className="cat-chip press" aria-pressed={cat === c.key} disabled={!catCount(c.key) && cat !== c.key}
+              onClick={() => setParam("cat", cat === c.key ? "" : c.key)}>
+              {c.label}
             </button>
           ))}
         </div>
       </div>
+
+      {data && <p className="events-count">{filtered ? `${shown.length} 場活動（共 ${data.length} 場）` : `${data.length} 場活動`}</p>}
 
       <ErrorBox error={error} />
       {loading && !data && <Loading />}
