@@ -1832,3 +1832,43 @@ a.section-count:hover { color: var(--brand); text-decoration: none; }
   .manage-ticket-page .btn:active, .verify-page .btn:active, .spot .press:active { transform: none; }
   .spot .spot-bg { transform: none; }
 }
+
+/* 首頁輪播（手機）：可以左右滑，新的一張從滑動的方向進來；上下滑照常捲頁 */
+@media (max-width: 900px) {
+  .spot { touch-action: pan-y; }
+  .spot-slide.from-next { animation: spot-from-next 0.4s var(--ease-out) both; }
+  .spot-slide.from-prev { animation: spot-from-prev 0.4s var(--ease-out) both; }
+  .spot-bg { transition-duration: 0.45s; }
+}
+@keyframes spot-from-next { from { opacity: 0; transform: translateX(56px); } to { opacity: 1; transform: none; } }
+@keyframes spot-from-prev { from { opacity: 0; transform: translateX(-56px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .spot-slide.from-next, .spot-slide.from-prev { animation: none; } }
+
+/* ── 手機版面重排 ── */
+/* 首頁分類、全部活動的狀態膠囊：一排橫向捲動，不要折成兩行 */
+@media (max-width: 640px) {
+  .home-cats, .phase-pills, .events-filters .cat-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -16px; padding-inline: 16px; }
+  .home-cats::-webkit-scrollbar, .phase-pills::-webkit-scrollbar, .events-filters .cat-chips::-webkit-scrollbar { display: none; }
+  .home-cats > *, .phase-pills > *, .events-filters .cat-chips > * { flex: none; white-space: nowrap; }
+  /* 購票頁：頁首已經有活動名稱，底部購買列也寫了區與金額，小票重複就不放 */
+  .buy-panel .preview-ticket { display: none; }
+}
+/* 活動介紹頁（手機）：售票卡的按鈕改成底部固定購買列 */
+.m-buybar { display: none; }
+@media (max-width: 900px) {
+  .event-buy .sale-card-body > .buy-btn { display: none; }
+  .m-buybar {
+    position: fixed; left: 0; right: 0; bottom: calc(48px + env(safe-area-inset-bottom)); z-index: 20;
+    display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: #f3e7d6; color: #1a120b;
+    border-top: 2px dashed rgb(26 18 11 / 0.3); box-shadow: 0 -10px 24px rgb(0 0 0 / 0.35);
+  }
+  .m-buybar-state { flex: 1; min-width: 0; font-weight: 800; font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .m-buybar .buy-btn { flex: none; min-height: 44px; padding-inline: 22px; border-radius: 999px; background: #1a120b; color: #f3e7d6; }
+  .page.event { padding-bottom: 88px; }
+}
+/* 搶到的結果卡：米色票面，跟其他票一致 */
+.reveal { border-radius: var(--r-box); }
+.reveal.is-win { background: #f3e7d6; color: #1a120b; }
+/* 驗證頁統計：空格不要露出底色，手機一排三格 */
+.verify-page .stats { background: transparent; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); }
+.verify-page .stats .stat { background: var(--surface); }

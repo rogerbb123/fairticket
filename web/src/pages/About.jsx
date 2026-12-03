@@ -87,7 +87,7 @@ function FeaturedTicket({ e }) {
       <Ticket
         title={e.meta?.title || `活動 #${e.id}`} start={e.startTime} venue={e.meta?.venue}
         zone={e.zones?.length > 1 ? `${e.zones.length} 個票區` : zoneInfo(e.meta, e, 0).name}
-        seat={e.mode === "batch" ? "電腦配位" : "抽選"} holder="你的名字" ribbon={e.mode === "batch" ? "搶購" : "抽選"} poster={posterSrc(e.meta?.poster_url)}
+        seat={e.mode === "batch" ? "電腦配位" : "抽選"} holder="實名持票人" ribbon={e.mode === "batch" ? "搶購" : "抽選"} poster={posterSrc(e.meta?.poster_url)}
       />
     </Link>
   );

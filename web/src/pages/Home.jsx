@@ -80,6 +80,32 @@ function Spotlight({ slides, now }) {
   const n = slides.length;
   const cur = slides[Math.min(i, n - 1)];
   const go = (k) => setI(((k % n) + n) % n);
+  // 手機：手指左右滑換上一張／下一張，滑的時候畫面跟著手指走；上下滑照常捲頁。電腦版不受影響（只聽觸控事件）
+  const touch = useRef(null);
+  const [dx, setDx] = useState(0);
+  const [dir, setDir] = useState(0); // 1：從右邊進來（下一張）；-1：從左邊進來（上一張）
+  const swipe = {
+    onTouchStart: (ev) => { const t = ev.touches[0]; touch.current = { x: t.clientX, y: t.clientY, axis: null }; setPaused(true); },
+    onTouchMove: (ev) => {
+      const s0 = touch.current;
+      if (!s0 || n < 2) return;
+      const t = ev.touches[0], mx = t.clientX - s0.x, my = t.clientY - s0.y;
+      if (!s0.axis && Math.hypot(mx, my) > 8) s0.axis = Math.abs(mx) > Math.abs(my) ? "x" : "y";
+      if (s0.axis === "x" && !reduce) setDx(mx);
+      if (s0.axis === "x") s0.dx = mx;
+    },
+    onTouchEnd: () => {
+      const s0 = touch.current;
+      touch.current = null;
+      setPaused(false);
+      setDx(0);
+      if (s0?.axis !== "x" || Math.abs(s0.dx || 0) < 50) return;
+      const step = s0.dx < 0 ? 1 : -1;
+      setDir(step);
+      go(i + step);
+    },
+  };
+  swipe.onTouchCancel = swipe.onTouchEnd;
 
   useEffect(() => {
     if (reduce || paused || n < 2) return;
@@ -90,15 +116,15 @@ function Spotlight({ slides, now }) {
   return (
     <section className="spot" aria-roledescription="輪播" aria-label="主打活動"
       onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}
-      onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>
+      onFocus={() => setPaused(true)} onBlur={() => setPaused(false)} {...swipe}>
       {slides.map((e, k) => {
         const poster = posterSrc(e.meta?.poster_url);
         return poster
-          ? <img key={e.id} className={`spot-bg${k === i ? " on" : ""}`} src={poster} alt="" fetchpriority={k === 0 ? "high" : undefined} loading={k === 0 ? undefined : "lazy"} />
-          : <img key={e.id} className={`spot-bg${k === i ? " on" : ""}`} src="/hero-crowd.webp" alt="" />;
+          ? <img key={e.id} className={`spot-bg${k === i ? " on" : ""}`} src={poster} alt="" fetchpriority={k === 0 ? "high" : undefined} loading={k === 0 ? undefined : "lazy"} style={k === i && dx ? { transform: `translateX(${dx}px)`, transition: "none" } : undefined} />
+          : <img key={e.id} className={`spot-bg${k === i ? " on" : ""}`} src="/hero-crowd.webp" alt="" style={k === i && dx ? { transform: `translateX(${dx}px)`, transition: "none" } : undefined} />;
       })}
-      <div className="spot-inner wrap">
-        <SpotSlide key={cur.id} e={cur} now={now} />
+      <div className="spot-inner wrap" style={dx ? { transform: `translateX(${dx}px)` } : undefined}>
+        <SpotSlide key={cur.id} e={cur} now={now} dir={dir} />
         {n > 1 && (
           <div className="spot-arrows">
             <button type="button" className="spot-arrow press" onClick={() => go(i - 1)} aria-label="上一個活動"><ChevronLeft size={22} aria-hidden /></button>
@@ -120,7 +146,7 @@ function Spotlight({ slides, now }) {
   );
 }
 
-function SpotSlide({ e, now }) {
+function SpotSlide({ e, now, dir = 0 }) {
   const ref = useRef(null);
   const d = new Date(e.startTime * 1000);
   const phase = eventPhase(e, now);
@@ -129,7 +155,7 @@ function SpotSlide({ e, now }) {
     : phase === "soon" ? `${fmtCountdown(e.regStart - now)} 後${e.mode === "batch" ? "開賣" : "開放登記"}` : null;
   const cta = phase === "open" ? (e.mode === "batch" ? "立即搶購" : "前往登記") : "查看活動";
   return (
-    <div ref={ref} className="spot-slide">
+    <div ref={ref} className={`spot-slide${dir > 0 ? " from-next" : dir < 0 ? " from-prev" : ""}`}>
       <p className="spot-kind">
         {e.meta?.category && <span>{categoryLabel(e.meta.category)}</span>}
         {status && <span className="spot-status">{status}</span>}

@@ -189,6 +189,13 @@ function SaleCard({ ev, meta, data }) {
         {mine && <div className="notice ok">{mine}，<Link to="/me">到「我的票券」</Link></div>}
         {cta && <Link to={`/e/${ev.id}/buy`} className="btn block buy-btn press">{cta}</Link>}
       </div>
+      {/* 手機：售票卡捲過去之後，底部固定一條購買列，隨時按得到 */}
+      {cta && (
+        <div className="m-buybar">
+          <span className="m-buybar-state">{state}</span>
+          <Link to={`/e/${ev.id}/buy`} className="btn buy-btn press">{cta}</Link>
+        </div>
+      )}
     </div>
   );
 }
