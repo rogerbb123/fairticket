@@ -725,8 +725,6 @@ textarea { min-height: 90px; resize: vertical; }
 .zone-swatch { width: 12px; height: 32px; }
 .zone-swatch.inline { display: inline-block; width: 10px; height: 10px; vertical-align: 0; }
 .zone-name { font-weight: 900; font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.zone-price { font-family: var(--font-num); font-stretch: 75%; font-weight: 800; font-size: 1.1rem; white-space: nowrap; }
-.zone-wait { display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding: 0 14px 12px; flex-wrap: wrap; }
 .zone-obs { margin: 0 0 0 52px; font-size: 0.86rem; }
 .zone-obs-note { margin-left: 52px; width: calc(100% - 52px); }
 .zone-obs-badge, .zone-pick .zone-obs-badge { grid-column: 2 / -1; justify-self: start; }
@@ -1254,11 +1252,6 @@ textarea { min-height: 90px; resize: vertical; }
 .zchip.is-soldout.on .zchip-name { color: var(--text); }
 .zchip.is-soldout.on .zchip-sub { color: var(--muted); }
 .zchip:disabled { cursor: not-allowed; opacity: 0.5; }
-.zone-detail { display: grid; gap: 10px; padding: 12px 14px; margin-bottom: 14px; border: 1px solid var(--line); border-left: 5px solid var(--zone); background: var(--surface); }
-.zone-detail-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.zone-detail-head b { font-weight: 900; font-size: 1.05rem; color: var(--text-strong); }
-.zone-detail .obs-ack { margin: 0; }
-.zone-detail .zone-wait { padding: 0; justify-content: space-between; }
 .buy-bar {
   /* 停在底部導覽列上方：手機的導覽列貼底約 48px，電腦的浮在離底 20px 處約 48px 高 */
   position: sticky; bottom: calc(52px + env(safe-area-inset-bottom)); z-index: 3; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 14px;
@@ -1269,6 +1262,8 @@ textarea { min-height: 90px; resize: vertical; }
 .buy-bar-sum b { font-weight: 900; color: var(--text-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .buy-bar-sum small { color: var(--muted); font-size: 0.78rem; }
 .buy-bar .buy-btn { grid-column: 1 / -1; min-height: 52px; font-size: 1.05rem; }
+.buy-bar-note { grid-column: 1 / -1; margin: 0; }
+.buy-bar .obs-ack { margin: 0; }
 @media (min-width: 900px) { .buy-bar { bottom: 12px; } }
 
 @media (max-width: 900px) {

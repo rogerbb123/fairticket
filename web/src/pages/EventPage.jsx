@@ -545,32 +545,16 @@ function BatchSale({ ev, meta, data, zone, setZone, onMapPick }) {
             return selling ? (left > 0 ? `剩餘 ${left}` : "已售完") : zoneTag(ev, sale, now, ev.zones.find((x) => x.index === g.zones[0].index)).label;
           }} />
 
-        {z && (zInfo.obstructed || z.accessible || zWait) && (
-          <div className="zone-detail" style={{ "--zone": zInfo.color }}>
-            <div className="zone-detail-head">
+        {/* 底部購買列：選到的區、注意事項（無障礙、視線受限要勾選）、購買或加入候補，都在同一塊 */}
+        {zWait && (
+          <div className="buy-bar">
+            <div className="buy-bar-sum">
               <b>{zoneLabel(meta, ev, z.index)}</b>
-              <span className="zone-price">{mec(z.price)}</span>
-              {zInfo.obstructed && <span className="badge warn">視線部分受限</span>}
-              {z.accessible && <span className="badge ok">無障礙席，可帶 1 位陪同</span>}
+              <small>這區已{zSoldout ? "售完" : "停售"}，候補 {data.queueLens?.[z.index] ?? 0} 人</small>
             </div>
-            {zInfo.obstructed && (
-              <label className="check obs-ack">
-                <input type="checkbox" checked={ackObstructed} onChange={(e) => setAckObstructed(e.target.checked)} />
-                <span>我已了解視線部分受限：{zInfo.note || "部分座位視線受限"}。</span>
-              </label>
-            )}
-            {zWait && (
-              <div className="zone-wait">
-                {inWaitlist.has(z.index) ? (
-                  <span className="badge warn">你在這區的候補名單中</span>
-                ) : (
-                  <>
-                    <span className="muted small">這區已{zSoldout ? "售完" : "停售"}，候補 {data.queueLens?.[z.index] ?? 0} 人</span>
-                    <button className="btn small press" onClick={() => joinWaitlist(z.index)}>加入候補 {mec(z.price)}</button>
-                  </>
-                )}
-              </div>
-            )}
+            {inWaitlist.has(z.index)
+              ? <p className="buy-bar-note"><span className="badge warn">你在這區的候補名單中</span></p>
+              : <button className="btn block buy-btn press" onClick={() => joinWaitlist(z.index)}>加入候補 {mec(z.price)}</button>}
           </div>
         )}
 
@@ -585,6 +569,13 @@ function BatchSale({ ev, meta, data, zone, setZone, onMapPick }) {
               <span aria-live="polite">{qty}</span>
               <button type="button" aria-label="增加" disabled={!z || qty >= maxQty} onClick={() => setQty((q) => q + 1)}><Plus size={16} /></button>
             </div>
+            {z?.accessible && <p className="buy-bar-note small">無障礙席，可帶 1 位陪同</p>}
+            {zInfo?.obstructed && (
+              <label className="check obs-ack buy-bar-note">
+                <input type="checkbox" checked={ackObstructed} onChange={(e) => setAckObstructed(e.target.checked)} />
+                <span>我已了解視線部分受限：{zInfo.note || "部分座位視線受限"}。</span>
+              </label>
+            )}
             <button className="btn block buy-btn" disabled={!selling || !z || maxQty < 1 || busy || needAck} onClick={buy}>
               {sale.key === "upcoming" ? `${clock(ev.regStart - now)} 後開賣`
                 : !z ? "請先選擇區域"
