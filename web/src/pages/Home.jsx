@@ -14,7 +14,7 @@ import { posterSrc } from "../data/photos";
 
 const SLIDES = 5;     // 輪播最多幾場
 const ROW = 4;        // 每排最多幾場
-const AUTO_MS = 6000; // 自動換下一張
+const AUTO_MS = 3000; // 自動換下一張
 
 export default function Home() {
   const now = useNow();
@@ -39,7 +39,7 @@ export default function Home() {
         </nav>
 
         <ErrorBox error={error} />
-        {loading && !data && <Loading />}
+        {loading && !data && <Loading shape="rows" count={2} />}
         {data?.length === 0 && <div className="notice">目前沒有活動。</div>}
 
         <EventRow title="販售中" list={open} more="/events?phase=open" now={now} />

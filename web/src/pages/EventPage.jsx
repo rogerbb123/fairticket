@@ -69,7 +69,7 @@ export default function EventPage({ buy = false }) {
   // 分批搶購選到的票區：左邊座位圖與右邊清單共用
   const [zone, setZone] = useState(null);
 
-  if (loading && !data) return <Loading />;
+  if (loading && !data) return <Loading shape="event" />;
   if (error) return <div className="page"><ErrorBox error={error} /></div>;
   if (!data?.ev) return <div className="page notice">找不到此活動</div>;
   const { ev, meta } = data;
@@ -618,16 +618,23 @@ function BatchSale({ ev, meta, data, zone, setZone, onMapPick }) {
 
       {/* 我的訂單與座位 */}
       {(orders.length > 0 || tickets.length > 0 || waiting.length > 0) && (
-        <div className="card">
+        <section className="my-orders">
           <h2>我的訂單</h2>
-          <ul className="list">
+          <ul className="mo-list">
             {orders.map((o, i) => (
               <OrderRow key={i} ev={ev} meta={meta} o={o} now={now} />
             ))}
             {waiting.map((w) => (
-              <li key={`w${w.zone}-${w.entry.position}`} className="row between">
-                <span>{zoneLabel(meta, ev, w.zone)} 候補</span>
-                {w.entry.settled ? (tickets.length || !data.transferredOut ? <span className="badge ok">已配到票</span> : <span className="badge">已轉讓</span>) : w.entry.withdrawn ? <span className="badge">已退出並退款</span> : <span className="badge warn">候補第 {w.rank} 位</span>}
+              <li key={`w${w.zone}-${w.entry.position}`} className="mo-item" style={{ "--zone": zoneInfo(meta, ev, w.zone).color }}>
+                <div className="mo-main">
+                  <span className="mo-kind">候補</span>
+                  <b className="mo-zone">{zoneLabel(meta, ev, w.zone)}</b>
+                </div>
+                <div className="mo-stub">
+                  {w.entry.settled ? (tickets.length || !data.transferredOut ? <span className="mo-status ok">已配到票</span> : <span className="mo-status">已轉讓</span>)
+                    : w.entry.withdrawn ? <><span className="mo-status">已退出</span><small>已全額退款</small></>
+                    : <><span className="mo-status">候補第 {w.rank} 位</span><small>有人釋出時依序以原價配給</small></>}
+                </div>
               </li>
             ))}
           </ul>
@@ -644,7 +651,7 @@ function BatchSale({ ev, meta, data, zone, setZone, onMapPick }) {
               {ev.onePerHolder && tickets.filter((t) => !t.companion).length > 1 && <p className="hint">本場一人只能入場一張，多的請在活動前分給朋友。</p>}
             </>
           )}
-        </div>
+        </section>
       )}
     </>
   );
@@ -789,28 +796,44 @@ function PreviewTicket({ ev, meta, zone, qty }) {
   );
 }
 
+const ORDER_STEPS = ["送出", "排隊", "配位", "完成"];
+
+/** 一筆訂單畫成一張小票：左邊訂單內容與進度、右邊票根放狀態（跟 C1 列表同一套設計） */
 function OrderRow({ ev, meta, o, now }) {
   const { send } = useApp();
-  const name = zoneInfo(meta, ev, o.zone).name;
+  const zone = zoneInfo(meta, ev, o.zone);
   const batchEnd = ev.regStart + (o.batch + 1) * ev.batchSecs;
   const late = o.state === "pending" && now > batchEnd + 12;
+  const queued = now < batchEnd;
+  const step = o.state === "filled" ? ORDER_STEPS.length : queued ? 1 : 2; // 目前在第幾步；完成時全部亮
   return (
-    <li className="stack">
-      <div className="row between">
-        <span>{name} × {o.qty} {o.batch < 100 && <span className="muted small">· 第 {o.batch + 1} 批</span>}</span>
-        {o.state === "pending" ? (
-          <span className="badge brand"><span className="dot-pulse" aria-hidden />{now < batchEnd ? "排隊中…" : "電腦配位中…"}</span>
-        ) : o.state === "filled" ? (
-          <span className="badge ok">已配位</span>
-        ) : (
-          <span className="badge">沒搶到，已全額退款</span>
+    <li className="mo-item" style={{ "--zone": zone.color }}>
+      <div className="mo-main">
+        <span className="mo-kind">{o.batch < 100 ? `第 ${o.batch + 1} 批` : "訂單"}</span>
+        <b className="mo-zone">{zone.name}</b>
+        <span className="mo-meta">{o.qty} 張・{mec(ev.zones[o.zone].price * BigInt(o.qty))}</span>
+        {o.state !== "refunded" && (
+          <ol className="mo-steps" aria-label="訂單進度">
+            {ORDER_STEPS.map((s, i) => (
+              <li key={s} className={i < step ? "done" : i === step ? "now" : ""} aria-current={i === step ? "step" : undefined}>{s}</li>
+            ))}
+          </ol>
+        )}
+        {late && (
+          <button className="btn small ghost mo-retry" onClick={() => send((c) => c.settleBatch(ev.id, 40), { pending: "配位中…", success: "已處理，若還沒出結果請再按一次" })}>
+            自動配位較慢，自己按一下立即配位
+          </button>
         )}
       </div>
-      {late && (
-        <button className="btn small ghost" onClick={() => send((c) => c.settleBatch(ev.id, 40), { pending: "配位中…", success: "已處理，若還沒出結果請再按一次" })}>
-          自動配位較慢，自己按一下立即配位
-        </button>
-      )}
+      <div className="mo-stub">
+        {o.state === "pending" ? (
+          <><span className="mo-status brand"><span className="dot-pulse" aria-hidden />{queued ? "排隊中" : "電腦配位中"}</span><small>{queued ? "這一批結束後開始配位" : "通常幾秒內完成"}</small></>
+        ) : o.state === "filled" ? (
+          <><span className="mo-status ok">已配位</span><small>座位在下方「我的座位」</small></>
+        ) : (
+          <><span className="mo-status">沒搶到</span><small>已全額退款</small></>
+        )}
+      </div>
     </li>
   );
 }
@@ -837,20 +860,20 @@ function Rules({ ev, meta }) {
       <h2>購票須知</h2>
       <ul className="rules ev-rules-list">
         {ev.mode === "batch" ? (
-          <li><b>分批搶購</b>每 {ev.batchSecs} 秒一批，早一批優先，同批隨機配位。</li>
+          <li><b>分批搶購</b>每 {ev.batchSecs} 秒為一批次，依批次先後配票；同一批次內隨機分配座位。</li>
         ) : (
-          <li><b>抽選</b>截止後公開抽選，沒中籤自動候補，可隨時全額退款。</li>
+          <li><b>抽選</b>報名截止後公開抽選，未中籤者自動列入候補，可隨時申請全額退款。</li>
         )}
-        <li><b>限購</b>每人每場最多 {ev.maxPerPerson} 張，換錢包也一樣。</li>
+        <li><b>限購</b>每人每場限購 {ev.maxPerPerson} 張，以 ME ID 實名計算，更換錢包不另計。</li>
         <li>
           <b>轉讓</b>
           <span>{ev.transferLimit === 0 && ev.maxPerPerson <= 1
-            ? "不開放指定轉讓，可釋出給候補的人。"
-            : <>只能原價轉給朋友，{ev.transferLimit === 0 ? "不開放一般轉讓" : `每人 ${ev.transferLimit} 次`}，主辦方抽成 {royalty}%。</>}</span>
+            ? "不開放指定轉讓，可將票券釋出給候補者。"
+            : <>僅限以原價轉讓，{ev.transferLimit === 0 ? "不開放一般轉讓" : `每人限 ${ev.transferLimit} 次`}，主辦方收取 {royalty}% 轉讓手續費。</>}</span>
         </li>
-        {ev.onePerHolder && <li><b>一人一張入場</b>多買的票要在活動前分給朋友。</li>}
-        {ev.mode === "batch" && ev.zones.some((z) => z.accessible) && <li><b>無障礙席</b>需資格確認，可帶 1 位陪同。</li>}
-        {ev.mode === "batch" && <li><b>售完後</b>可排原價候補。</li>}
+        {ev.onePerHolder && <li><b>實名入場</b>每人限持 1 張票入場，代購的票券請於活動開始前轉讓給同行者。</li>}
+        {ev.mode === "batch" && ev.zones.some((z) => z.accessible) && <li><b>無障礙席</b>須通過資格確認，可攜 1 名陪同者。</li>}
+        {ev.mode === "batch" && <li><b>候補</b>售完後可登記候補，釋出的票券以原價依序配給。</li>}
       </ul>
       {meta?.notice && <p className="small" style={{ whiteSpace: "pre-wrap", marginBottom: 0 }}>{meta.notice}</p>}
     </div>

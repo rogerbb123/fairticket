@@ -6,7 +6,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { ShieldCheck, ShieldAlert } from "lucide-react";
 import { useApp, useLoad } from "../lib/app";
 import { getEventMeta, requestPass } from "../lib/api";
-import { fmtTime, loadEvent, mec, seatLabel, short, zoneInfo } from "../lib/chain";
+import { fmtTime, loadEvent, mec, seatLabel, short, ticketNo, zoneInfo } from "../lib/chain";
 import { explainError } from "../lib/errors";
 import { posterSrc } from "../data/photos";
 import { Loading } from "../components/ui";
@@ -20,8 +20,9 @@ export default function CheckTicket() {
   return (
     <div className="page mid check-page">
       <h1 className="page-title">票券查詢</h1>
-      <form className="check-form" onSubmit={(e) => { e.preventDefault(); if (/^\d+$/.test(input.trim())) nav(`/check/${input.trim()}`); }}>
-        <input inputMode="numeric" value={input} onChange={(e) => setInput(e.target.value)} placeholder="票號，例如 12" aria-label="票號" />
+      <form className="check-form" onSubmit={(e) => { e.preventDefault(); // 接受 12、000012、No.000012、#12 等寫法，只取數字
+        const n = input.replace(/\D/g, ""); if (n) nav(`/check/${Number(n)}`); }}>
+        <input inputMode="numeric" value={input} onChange={(e) => setInput(e.target.value)} placeholder="票號，例如 No.000012" aria-label="票號" />
         <button className="btn">查詢</button>
       </form>
       <div className={tokenId ? "check-cols" : ""}>
@@ -61,7 +62,7 @@ function Result({ tokenId }) {
       <div className="check-result bad">
         <ShieldAlert size={28} aria-hidden />
         <div>
-          <b>查無票號 #{tokenId}</b>
+          <b>查無票號 {ticketNo(tokenId)}</b>
           <p className="small">可能是假票，請不要匯款。</p>
         </div>
       </div>
@@ -114,7 +115,7 @@ function Result({ tokenId }) {
         <div className={state.tone === "ok" ? "pass-stub check-stub" : "card check-card"}>
           {state.tone === "ok" && <div className="check-valid"><ShieldCheck size={28} aria-hidden /><b>{state.label}</b></div>}
         <ul className="list small">
-          <li className="row between"><span>票號</span><b>#{tokenId}</b></li>
+          <li className="row between"><span>票號</span><b>{ticketNo(tokenId)}</b></li>
           <li className="row between"><span>票區／座位</span><b><span className="zone-swatch inline" style={{ background: zone.color }} aria-hidden /> {seatLabel(meta, ev, ticket)}</b></li>
           <li className="row between"><span>原價（轉讓上限）</span><b>{mec(face)}</b></li>
           <li className="row between"><span>持票人錢包</span><code>{t.inPool ? "候補池" : short(owner)}</code></li>

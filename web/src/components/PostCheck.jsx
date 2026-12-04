@@ -5,6 +5,7 @@ import { checkPost, listPosts, postSamples } from "../lib/api";
 import { short } from "../lib/chain";
 import { useApp } from "../lib/app";
 import { explainError } from "../lib/errors";
+import { CopyButton } from "./ui";
 import { REVOKE_REASONS } from "../lib/config";
 
 const LEVEL = { high: "高風險", medium: "中風險", low: "低風險" };
@@ -65,7 +66,6 @@ export default function PostCheck({ eventId, eventTitle, liveTicket, canRevoke, 
 }
 
 function PostResult({ p, eventTitle, liveTicket, canRevoke, onRevoke }) {
-  const { notify } = useApp();
   const [code, setCode] = useState(RESALE_REASON);
   const { parsed, match } = p;
   const hit = match.tickets.find((t) => t.tokenId === match.tokenId);
@@ -74,14 +74,6 @@ function PostResult({ p, eventTitle, liveTicket, canRevoke, onRevoke }) {
   // 取消按鈕只給「判斷是轉賣、不是原價、這場的票、現在還能取消」的情況；閒聊或收票裡的數字不算
   const revocable = parsed.is_resale && !faceValue && hit?.sameEvent && live && canRevoke;
 
-  async function copyReport() {
-    try {
-      await navigator.clipboard.writeText(reportText(p, eventTitle));
-      notify("success", "已複製檢舉資料");
-    } catch {
-      notify("error", "瀏覽器不允許複製，請手動選取貼文內容");
-    }
-  }
 
   return (
     <div className="card flat" style={{ marginTop: 12 }}>
@@ -124,7 +116,7 @@ function PostResult({ p, eventTitle, liveTicket, canRevoke, onRevoke }) {
             <button className="btn small danger" onClick={() => onRevoke(hit.tokenId, code, hit.holderPrefix)}>取消票券 #{hit.tokenId} 並退款</button>
           </>
         )}
-        {hit?.found && <button className="btn ghost small" onClick={copyReport}>複製檢舉資料</button>}
+        {hit?.found && <CopyButton className="btn ghost small" text={() => reportText(p, eventTitle)} label="複製檢舉資料" />}
       </div>
       {revocable && !hit.risk && <p className="hint">這位持有人還沒有 AI 風險分數（按上方「重新分析鏈上資料」）；取消前請先確認貼文確實是這張票的持有人發的。</p>}
       {revocable && hit.risk && hit.risk.level !== "high" && <p className="hint">持有人沒有被 AI 標為高風險，可能是一般粉絲臨時轉手；取消前請先確認貼文確實是這張票的持有人發的。</p>}

@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { addBurner, loadBurners, useApp } from "../lib/app";
+import { Check } from "lucide-react";
+import { addBurner, loadBurners, rateLimitedAt, useApp } from "../lib/app";
 import { HAS_MODES, STATUS_LABEL, setSiteMode, siteMode } from "../lib/config";
 import { saleState, short } from "../lib/chain";
+import Mascot from "./Mascot";
 
 /** 狀態標籤：傳入 ev 時依售票方式顯示（搶購：即將開賣／販售中／已售完…） */
 export function StatusBadge({ status, ev }) {
@@ -19,8 +21,97 @@ export function ModeBadge({ ev }) {
   return ev.mode === "batch" ? <span className="mode-tag batch">分批搶購</span> : <span className="mode-tag lottery">抽選</span>;
 }
 
-export function Loading({ text = "載入中…" }) {
-  return <p className="muted center" style={{ padding: "32px 0" }}>{text}</p>;
+export function Loading({ text = "載入中…", shape, count = 3 }) {
+  // 被限流時 ethers 會自動重試，可能要等幾十秒：說明原因，免得使用者以為當掉
+  const [busy, setBusy] = useState(() => Date.now() - rateLimitedAt < 60_000);
+  useEffect(() => {
+    const on = () => setBusy(true);
+    window.addEventListener("ft-rate-limited", on);
+    return () => window.removeEventListener("ft-rate-limited", on);
+  }, []);
+  if (busy) return (
+    <div className="sk-busy" role="status" aria-live="polite" aria-busy="true">
+      <Mascot mood="idle" className="sk-mascot" />
+      <p>目前連線請求較多，正在自動重試，請稍候…</p>
+    </div>
+  );
+  if (!shape) return <p className="muted center" style={{ padding: "32px 0" }}>{text}</p>;
+
+  const lines = <div className="sk-lines"><span className="sk-line sk-short" /><span className="sk-line sk-title" /><span className="sk-line" /></div>;
+  return (
+    <div className={`sk-loading sk-${shape}`} role="status" aria-live="polite" aria-busy="true">
+      <span className="sr-only">{text}</span>
+      <div className="sk-content" aria-hidden="true">
+        {shape === "rows" && Array.from({ length: count }, (_, i) => (
+          <div className="sk-row" key={i}>
+            <div className="sk-art sk-sweep"><div className="sk-thumb" />{lines}</div>
+            <div className="sk-row-stub"><div className="sk-stub-content sk-sweep"><span className="sk-line sk-date" /><span className="sk-line sk-status" /><span className="sk-line sk-price" /><span className="sk-line sk-button" /></div></div>
+          </div>
+        ))}
+        {shape === "event" && <>
+          <div className="sk-banner sk-sweep">{lines}</div>
+          <div className="sk-event-cols">
+            <div className="sk-description sk-sweep">{lines}{lines}</div>
+            <div className="sk-preview"><div className="sk-preview-poster sk-sweep">{lines}</div><div className="sk-pass-stub"><div className="sk-fields sk-sweep">{lines}{lines}{lines}</div></div></div>
+          </div>
+        </>}
+        {shape === "wallet" && <>
+          {/* 錢包：沿用真實版面的 class（票面、兩欄卡片），尺寸自然一致 */}
+          <div className="wallet-ticket">
+            <div className="wallet-main sk-wallet-main sk-sweep"><span className="sk-line sk-w-k" /><span className="sk-line sk-w-v" /><span className="sk-line sk-w-btn" /></div>
+            <div className="wallet-stub sk-wallet-stub">
+              {[0, 1, 2].map((i) => <div key={i} className="sk-lines sk-w-pair"><span className="sk-line sk-w-dt" /><span className="sk-line sk-w-dd" /></div>)}
+            </div>
+          </div>
+          <div className="wallet-cols">
+            <div className="card wallet-card sk-sweep">
+              <span className="sk-line sk-w-h" />
+              <div className="share-link"><div className="sk-w-qr" /><div className="sk-lines"><span className="sk-line" /><span className="sk-line sk-short" /><span className="sk-line sk-w-copy" /></div></div>
+            </div>
+            <div className="card wallet-card sk-sweep">
+              <span className="sk-line sk-w-h" />
+              {[0, 1, 2, 3].map((i) => <div key={i} className="sk-w-row"><span className="sk-line sk-w-tag" /><div className="sk-lines"><span className="sk-line" /><span className="sk-line sk-short" /></div><span className="sk-line sk-w-amt" /></div>)}
+            </div>
+          </div>
+        </>}
+        {shape === "ticket" && <>
+          <div className="sk-pass-top"><span className="sk-line sk-short" /></div>
+          <div className="sk-pass-poster sk-sweep">{lines}</div>
+          <div className="sk-pass-stub">
+            <div className="sk-pass-content sk-sweep">
+              <div className="sk-qr" />
+              <div className="sk-timer"><span className="sk-line" /></div>
+              <div className="sk-fields">{lines}{lines}{lines}</div>
+            </div>
+          </div>
+        </>}
+      </div>
+    </div>
+  );
+}
+
+/** 複製按鈕：按下後 2 秒內變成「✓ 已複製」（只有線條的打勾，沒有底色），讀螢幕軟體也會念出來；瀏覽器不允許時跳錯誤提示 */
+export function CopyButton({ text, label, className = "btn small ghost", style }) {
+  const { notify } = useApp();
+  const [copied, setCopied] = useState(false);
+  const timer = useRef(null);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(typeof text === "function" ? text() : text);
+      setCopied(true);
+      clearTimeout(timer.current);
+      timer.current = setTimeout(() => setCopied(false), 2000);
+    } catch {
+      notify("error", "瀏覽器不允許複製，請手動選取文字");
+    }
+  }
+  return (
+    <button type="button" className={`${className} copy-btn${copied ? " is-copied" : ""}`} style={style} onClick={copy}>
+      {copied ? <><Check size={16} strokeWidth={3} aria-hidden />已複製</> : label}
+      <span className="sr-only" aria-live="polite">{copied ? `${label}：已複製` : ""}</span>
+    </button>
+  );
 }
 
 export function ErrorBox({ error }) {
