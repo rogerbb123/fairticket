@@ -39,7 +39,7 @@ export default function Home() {
         </nav>
 
         <ErrorBox error={error} />
-        {loading && !data && <Loading />}
+        {loading && !data && <Loading shape="rows" count={2} />}
         {data?.length === 0 && <div className="notice">目前沒有活動。</div>}
 
         <EventRow title="販售中" list={open} more="/events?phase=open" now={now} />

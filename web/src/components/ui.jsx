@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { addBurner, loadBurners, rateLimitedAt, useApp } from "../lib/app";
 import { HAS_MODES, STATUS_LABEL, setSiteMode, siteMode } from "../lib/config";
 import { saleState, short } from "../lib/chain";
+import Mascot from "./Mascot";
 
 /** 狀態標籤：傳入 ev 時依售票方式顯示（搶購：即將開賣／販售中／已售完…） */
 export function StatusBadge({ status, ev }) {
@@ -19,7 +20,7 @@ export function ModeBadge({ ev }) {
   return ev.mode === "batch" ? <span className="mode-tag batch">分批搶購</span> : <span className="mode-tag lottery">抽選</span>;
 }
 
-export function Loading({ text = "載入中…" }) {
+export function Loading({ text = "載入中…", shape, count = 3 }) {
   // 被限流時 ethers 會自動重試，可能要等幾十秒：說明原因，免得使用者以為當掉
   const [busy, setBusy] = useState(() => Date.now() - rateLimitedAt < 60_000);
   useEffect(() => {
@@ -27,7 +28,46 @@ export function Loading({ text = "載入中…" }) {
     window.addEventListener("ft-rate-limited", on);
     return () => window.removeEventListener("ft-rate-limited", on);
   }, []);
-  return <p className="muted center" style={{ padding: "32px 0" }}>{busy ? "目前連線請求較多，正在自動重試，請稍候…" : text}</p>;
+  if (busy) return (
+    <div className="sk-busy" role="status" aria-live="polite" aria-busy="true">
+      <Mascot mood="idle" className="sk-mascot" />
+      <p>目前連線請求較多，正在自動重試，請稍候…</p>
+    </div>
+  );
+  if (!shape) return <p className="muted center" style={{ padding: "32px 0" }}>{text}</p>;
+
+  const lines = <div className="sk-lines"><span className="sk-line sk-short" /><span className="sk-line sk-title" /><span className="sk-line" /></div>;
+  return (
+    <div className={`sk-loading sk-${shape}`} role="status" aria-live="polite" aria-busy="true">
+      <span className="sr-only">{text}</span>
+      <div className="sk-content" aria-hidden="true">
+        {shape === "rows" && Array.from({ length: count }, (_, i) => (
+          <div className="sk-row" key={i}>
+            <div className="sk-art sk-sweep"><div className="sk-thumb" />{lines}</div>
+            <div className="sk-row-stub"><div className="sk-stub-content sk-sweep"><span className="sk-line sk-date" /><span className="sk-line sk-status" /><span className="sk-line sk-price" /><span className="sk-line sk-button" /></div></div>
+          </div>
+        ))}
+        {shape === "event" && <>
+          <div className="sk-banner sk-sweep">{lines}</div>
+          <div className="sk-event-cols">
+            <div className="sk-description sk-sweep">{lines}{lines}</div>
+            <div className="sk-preview"><div className="sk-preview-poster sk-sweep">{lines}</div><div className="sk-pass-stub"><div className="sk-fields sk-sweep">{lines}{lines}{lines}</div></div></div>
+          </div>
+        </>}
+        {shape === "ticket" && <>
+          <div className="sk-pass-top"><span className="sk-line sk-short" /></div>
+          <div className="sk-pass-poster sk-sweep">{lines}</div>
+          <div className="sk-pass-stub">
+            <div className="sk-pass-content sk-sweep">
+              <div className="sk-qr" />
+              <div className="sk-timer"><span className="sk-line" /></div>
+              <div className="sk-fields">{lines}{lines}{lines}</div>
+            </div>
+          </div>
+        </>}
+      </div>
+    </div>
+  );
 }
 
 export function ErrorBox({ error }) {

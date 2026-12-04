@@ -90,7 +90,7 @@ function Content() {
     }
   }
 
-  if (loading && !data) return <Loading />;
+  if (loading && !data) return <Loading shape="rows" count={2} />;
   if (error) return <ErrorBox error={error} />;
   if (!data.length) return <div className="notice">你還沒有參加任何活動。<Link to="/">去看看活動</Link></div>;
 

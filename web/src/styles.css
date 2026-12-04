@@ -1873,3 +1873,80 @@ a.section-count:hover { color: var(--brand); text-decoration: none; }
 /* 驗證頁統計：空格不要露出底色，手機一排三格 */
 .verify-page .stats { background: transparent; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); }
 .verify-page .stats .stat { background: var(--surface); }
+
+/* 骨架畫面 */
+.sk-loading { --page-bg: var(--bg); }
+.sk-content { opacity: 0; animation: sk-appear 0.2s ease-out 0.3s forwards; }
+.sk-rows > .sk-content { display: grid; gap: 20px; }
+.sk-row { display: grid; grid-template-columns: minmax(0, 1fr) 260px; min-height: 200px; overflow: hidden; border-radius: var(--r-box); }
+.sk-art { display: flex; align-items: center; gap: 24px; min-width: 0; min-height: 200px; padding: 20px; background: #171a20; }
+.sk-thumb { flex: 0 0 auto; height: 160px; aspect-ratio: 16 / 9; border-radius: var(--r-ctl); background: rgb(255 255 255 / 0.06); }
+.sk-lines { display: grid; gap: 12px; min-width: 0; width: 100%; }
+.sk-line { display: block; width: 100%; height: 14px; border-radius: var(--r-ctl); background: rgb(255 255 255 / 0.06); }
+.sk-short { width: 45%; }
+.sk-title { width: 85%; height: 28px; }
+.sk-row-stub { position: relative; border-left: 2px dashed rgb(243 231 214 / 0.2); background: rgb(243 231 214 / 0.12); }
+.sk-stub-content { display: flex; flex-direction: column; justify-content: center; gap: 10px; height: 100%; padding: 18px 20px; }
+.sk-date { width: 65%; height: 35px; }
+.sk-status { width: 55%; height: 22px; }
+.sk-price { width: 80%; height: 29px; }
+.sk-button { width: 45%; height: 34px; margin-top: 4px; }
+.sk-row-stub::before, .sk-row-stub::after, .sk-pass-stub::before, .sk-pass-stub::after { content: ""; position: absolute; z-index: 1; width: 22px; height: 22px; border-radius: 50%; background: var(--page-bg); }
+.sk-row-stub::before, .sk-row-stub::after { left: -12px; }
+.sk-row-stub::before { top: -11px; }
+.sk-row-stub::after { bottom: -11px; }
+.sk-event { max-width: var(--wrap); margin-inline: auto; padding: 24px var(--gutter) 0; }
+.sk-banner { display: flex; align-items: flex-end; min-height: 300px; margin-top: 8px; padding: 40px; border-radius: var(--r-box); background: #171a20; }
+.sk-banner > .sk-lines { max-width: 520px; }
+.sk-event-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 460px); gap: 48px; align-items: start; margin-top: 32px; }
+.sk-description { display: grid; gap: 32px; }
+.sk-preview-poster { display: flex; align-items: flex-end; min-height: 120px; padding: 20px 22px; border-radius: var(--r-box) var(--r-box) 0 0; background: #171a20; }
+.sk-ticket { max-width: 420px; margin: 8px auto 0; }
+.sk-pass-top { display: flex; align-items: center; min-height: 44px; }
+.sk-pass-poster { display: flex; align-items: flex-end; min-height: 200px; margin-top: 8px; padding: 22px 28px; border-radius: var(--r-box) var(--r-box) var(--r-ctl) var(--r-ctl); background: #171a20; }
+.sk-pass-stub { position: relative; margin-top: -1px; border-top: 2px dashed rgb(243 231 214 / 0.2); border-radius: var(--r-ctl) var(--r-ctl) var(--r-box) var(--r-box); background: rgb(243 231 214 / 0.12); }
+.sk-pass-stub::before, .sk-pass-stub::after { top: -12px; }
+.sk-pass-stub::before { left: -11px; }
+.sk-pass-stub::after { right: -11px; }
+.sk-pass-content { display: grid; justify-items: center; gap: 12px; padding: 22px 22px 18px; }
+.sk-qr { width: min(100%, 248px); aspect-ratio: 1; border-radius: var(--r-ctl); background: rgb(255 255 255 / 0.06); }
+.sk-timer { display: grid; align-items: end; width: min(100%, 248px); height: 36px; border-top: 6px solid rgb(255 255 255 / 0.06); }
+.sk-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; width: 100%; margin-top: 4px; padding-top: 14px; border-top: 1px solid rgb(243 231 214 / 0.2); }
+.sk-fields .sk-lines { gap: 8px; }
+.sk-fields .sk-line { height: 14px; }
+.sk-fields .sk-line:last-child { display: none; }
+.sk-preview .sk-fields { gap: 16px; margin: 0; padding: 20px 22px; border: 0; }
+/* 掃光在各票面內裁切，避免亮帶蓋住打孔。 */
+.sk-sweep { position: relative; overflow: hidden; }
+.sk-sweep::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.08), transparent); transform: translateX(-100%); animation: sk-sweep 1.4s linear 0.3s infinite; }
+.sk-busy { display: grid; justify-items: center; padding: 32px 0; color: var(--muted); text-align: center; }
+.sk-mascot { width: 96px; height: 92px; }
+.sk-busy p { margin: 12px 0 0; }
+@keyframes sk-appear { to { opacity: 1; } }
+@keyframes sk-sweep { to { transform: translateX(100%); } }
+@media (max-width: 900px) {
+  .sk-event-cols { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .sk-preview { grid-row: 1; }
+}
+@media (max-width: 640px) {
+  .sk-row { grid-template-columns: minmax(0, 1fr); }
+  .sk-art { display: block; min-height: 0; padding: 0; aspect-ratio: 16 / 9; }
+  .sk-thumb { position: absolute; inset: 0; height: auto; border-radius: 0; }
+  .sk-art > .sk-lines { position: absolute; inset: auto 0 0; padding: 16px 18px; }
+  .sk-row-stub { border-left: 0; border-top: 2px dashed rgb(243 231 214 / 0.2); }
+  .sk-stub-content { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 2px 14px; padding: 12px 18px; }
+  .sk-date { width: 96px; height: 26px; }
+  .sk-status { grid-column: 2; grid-row: 1; justify-self: end; }
+  .sk-price { grid-column: 1 / -1; height: 29px; }
+  .sk-button { display: none; }
+  .sk-row-stub::before, .sk-row-stub::after { top: -12px; bottom: auto; }
+  .sk-row-stub::before { left: -11px; }
+  .sk-row-stub::after { left: auto; right: -11px; }
+  /* 手機主視覺高度會隨活動標題換行，先預留日期與兩行標題的空間。 */
+  .sk-banner { min-height: 0; height: 280px; padding: 28px 22px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sk-sweep::after { animation: none; display: none; }
+  .sk-mascot, .sk-mascot * { animation: none !important; transition: none !important; }
+  .sk-content { animation-duration: 0s; }
+}
