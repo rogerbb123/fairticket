@@ -1,3 +1,5 @@
+import { orderSeatStates } from "../lib/orderSeats";
+import { isId } from "../lib/ids";
 // F1 活動頁（介紹＋售票卡）、F2 身分檢查、F3 登記確認／購票（獨立的選位購買頁 /e/:id/buy）
 // 售票方式由主辦方決定：抽選（登記 → 截止後鏈上抽選）或分批搶購（開賣後每 N 秒一批，早一批優先、同批隨機）
 import { useEffect, useRef, useState } from "react";
@@ -5,9 +7,9 @@ import { Link, useParams } from "react-router-dom";
 import { Minus, Plus } from "lucide-react";
 import { useApp, useLoad, useNow } from "../lib/app";
 import { getEventMeta, imageUrl, requestPass } from "../lib/api";
-import { fmtCountdown, fmtTime, loadEvent, loadMyOrders, loadQueue, loadTickets, loadTransfersOut, mec, priceRange, refundOpen, saleState, seatLabel, waitlistRank, zoneInfo, zoneLabel, zoneStock } from "../lib/chain";
+import { fmtCountdown, fmtTime, loadEvent, loadMyOrders, loadQueue, loadTickets, loadTransfersOut, mec, priceRange, queryLogs, refundOpen, saleState, seatLabel, waitlistRank, zoneInfo, zoneLabel, zoneStock } from "../lib/chain";
 import { explainError } from "../lib/errors";
-import { ErrorBox, Loading, ModeBadge, StatusBadge } from "../components/ui";
+import { TxButton, ErrorBox, Loading, ModeBadge, StatusBadge } from "../components/ui";
 import { DrawReveal } from "../components/Motion";
 import { SeatMap, ZoneCards, tierRows, zoneGroups } from "../components/SeatMap";
 import { areaSummary } from "../lib/tiers";
@@ -22,6 +24,7 @@ export default function EventPage({ buy = false }) {
   const { contract, address, cfg } = useApp();
 
   const { data, error, loading } = useLoad(async () => {
+    if (!isId(id)) return { ev: null };
     const [ev, meta] = await Promise.all([loadEvent(contract, id), getEventMeta(id)]);
     if (!ev) return { ev: null };
     const out = { ev, meta };
@@ -41,15 +44,18 @@ export default function EventPage({ buy = false }) {
     }
     // 分批搶購：我的訂單、我的座位、我在各票區候補名單的位置
     if (address) {
-      const [orders, tickets, [pz, pp], sent] = await Promise.all([
+      const [orders, tickets, [pz, pp], sent, filled, claimed] = await Promise.all([
         loadMyOrders(contract, id, address),
         loadTickets(contract),
         contract.positionsAll(id, address),
         loadTransfersOut(contract, cfg.deployBlock, address, ev.id),
+        queryLogs(contract, contract.filters.OrderFilled(id, null, address), cfg.deployBlock),
+        queryLogs(contract, contract.filters.TicketClaimed(id), cfg.deployBlock),
       ]);
       out.orders = orders;
       out.transferredOut = sent.length > 0;
       out.tickets = tickets.filter((t) => t.eventId === ev.id && t.owner.toLowerCase() === address.toLowerCase());
+      out.orderSeats = orderSeatStates(orders, filled, claimed, out.tickets);
       // C-20：累計買到的張數（每人上限以每場累計計算）。匿名代號從自己的訂單或票券取得，都沒有時當 0，由合約把關
       const nullifier = orders[0]?.nullifier || out.tickets[0]?.holder;
       out.bought = nullifier ? Number(await contract.bought(id, nullifier)) : 0;
@@ -60,7 +66,16 @@ export default function EventPage({ buy = false }) {
         pz.forEach((z, k) => { if (Number(z) === zone) out.waiting.push({ zone, entry: q[Number(pp[k])], rank: waitlistRank(q, ev, Number(pp[k])) }); });
       }
     }
-    out.queueLens = (await contract.zoneQueues(id))[0].map(Number);
+    const [lengths, heads] = await contract.zoneQueues(id);
+    out.queueLens = ev.zones.map(() => 0);
+    const queuedZones = ev.zones.filter((z) => lengths[z.index] > heads[z.index]);
+    // 空名單不用逐區讀取；大型場館分組查詢，避免同時送出數百個請求。
+    for (let start = 0; start < queuedZones.length; start += 6) {
+      await Promise.all(queuedZones.slice(start, start + 6).map(async (z) => {
+        const q = await loadQueue(contract, id, z.index);
+        out.queueLens[z.index] = q.slice(q.head).filter((e) => !e.withdrawn && !e.settled && e.assigned === 255).length;
+      }));
+    }
     return out;
   }, [id, address]);
   // 卡片展開：從首頁那張卡片的位置放大成主視覺
@@ -163,6 +178,7 @@ function SaleCard({ ev, meta, data }) {
     else if (sale.key === "soldout") { state = "全部售完"; cta = now < ev.startTime ? "加入候補" : null; }
     else if (sale.key === "ended") { state = now < ev.startTime ? "已停售" : "活動已結束"; cta = now < ev.startTime ? "加入候補" : null; }
     else state = "活動已取消，已付款的人都能全額退款";
+    if (Math.max(owned, data.bought || 0) >= ev.maxPerPerson) { cta = null; mine = "已達限購張數"; }
   } else {
     const joined = (data.mine || []).length > 0;
     if (joined) mine = ev.status === "Drawn" ? "你有參加，開獎結果在登記頁" : "你已經登記這場抽選";
@@ -311,7 +327,7 @@ function LotteryFlow({ ev, meta, mine, drawn, transferred }) {
         (c) => (canRegister
           ? (multi ? c.registerZones(ev.id, pref1, pref2, p.nullifier, p.expiry, p.pass, { value: payNow }) : c.register(ev.id, p.nullifier, p.expiry, p.pass, { value: ev.price }))
           : c.joinQueue(ev.id, pref1, p.nullifier, p.expiry, p.pass, { value: ev.zones[pref1].price })),
-        { pending: "付款處理中…", success: canRegister ? "登記完成！截止後會在鏈上公開抽選" : "已加入候補，有人釋出票就會輪到你" }
+        { context: "purchase", pending: "付款處理中…", success: canRegister ? "登記完成！截止後會在鏈上公開抽選" : "已加入候補，有人釋出票就會輪到你" }
       );
       setFlow(rc ? "done" : "confirm");
     } catch (e) {
@@ -350,7 +366,9 @@ function LotteryFlow({ ev, meta, mine, drawn, transferred }) {
         </div>
       </div>
 
-      {joined ? (
+      {drawn?.some((d) => d.en.withdrawn) ? (
+        <div className="notice">你已退出這區的候補，退出後不能再排</div>
+      ) : joined ? (
         <div className="notice ok">你已經參加這場活動了。<Link to="/me">到「我的票券」查看狀態</Link></div>
       ) : action && flow === "idle" && !idn.error ? (
         <button className="btn block buy-btn" onClick={start}>{action}</button>
@@ -449,7 +467,7 @@ function BatchSale({ ev, meta, data, zone, setZone, onMapPick }) {
       const usable = ready && ready.address === address && ready.access === z.accessible && ready.p.expiry - chainNow() > 30;
       const p = usable ? ready.p : await requestPass(signer, ev.id, { config: cfg, access: z.accessible });
       await send((c) => c.order(ev.id, z.index, qty, p.nullifier, p.expiry, p.pass, { value: z.price * BigInt(qty) }), {
-        pending: "送出訂單中…",
+        pending: "送出訂單中…", context: "purchase",
         // 實際批次看交易被包進的區塊時間，從合約的 Ordered 事件讀，不用按下時的時間推算
         success: (rc) => {
           const log = rc.logs.map((l) => { try { return contract.interface.parseLog(l); } catch { return null; } }).find((l) => l?.name === "Ordered");
@@ -486,7 +504,7 @@ function BatchSale({ ev, meta, data, zone, setZone, onMapPick }) {
     try {
       const p = await requestPass(signer, ev.id, { config: cfg, access: ev.zones[zi].accessible });
       await send((c) => c.joinQueue(ev.id, zi, p.nullifier, p.expiry, p.pass, { value: ev.zones[zi].price }), {
-        pending: "加入候補中…", success: "已加入候補，有人釋出票就會以原價配給你",
+        pending: "加入候補中…", context: "purchase", success: "已加入候補，有人釋出票就會以原價配給你",
       });
     } catch (e) {
       if (e.code === "NO_ME_ID" || e.code === "KYC_INCOMPLETE") idn.markMissing(e.code);
@@ -494,6 +512,7 @@ function BatchSale({ ev, meta, data, zone, setZone, onMapPick }) {
     }
   }
 
+  const exitedWaitlist = new Set(waiting.filter((w) => w.entry.withdrawn).map((w) => w.zone));
   const inWaitlist = new Set(waiting.filter((w) => !w.entry.withdrawn && !w.entry.settled).map((w) => w.zone));
   const filled = orders.filter((o) => o.state === "filled");
   const lost = orders.filter((o) => o.state === "refunded");
@@ -579,9 +598,11 @@ function BatchSale({ ev, meta, data, zone, setZone, onMapPick }) {
               <b>{zoneLabel(meta, ev, z.index)}</b>
               <small>這區已{zSoldout ? "售完" : "停售"}，候補 {data.queueLens?.[z.index] ?? 0} 人</small>
             </div>
-            {inWaitlist.has(z.index)
+            {exitedWaitlist.has(z.index)
+              ? <p className="buy-bar-note">你已退出這區的候補，退出後不能再排</p>
+              : inWaitlist.has(z.index)
               ? <p className="buy-bar-note"><span className="badge warn">你在這區的候補名單中</span></p>
-              : <button className="btn block buy-btn press" onClick={() => joinWaitlist(z.index)}>加入候補 {mec(z.price)}</button>}
+              : <TxButton className="btn block buy-btn press" onClick={() => joinWaitlist(z.index)}>加入候補 {mec(z.price)}</TxButton>}
           </div>
         )}
 
@@ -603,7 +624,7 @@ function BatchSale({ ev, meta, data, zone, setZone, onMapPick }) {
                 <span>我已了解視線部分受限：{zInfo.note || "部分座位視線受限"}。</span>
               </label>
             )}
-            <button className="btn block buy-btn" disabled={!selling || !z || maxQty < 1 || busy || needAck} onClick={buy}>
+            <button className="btn block buy-btn" disabled={!selling || !z || maxQty < 1 || busy || needAck || !!idn.error} onClick={buy}>
               {sale.key === "upcoming" ? `${clock(ev.regStart - now)} 後開賣`
                 : !z ? "請先選擇區域"
                 : canBuyMore < 1 ? "已達限購張數"
@@ -622,7 +643,7 @@ function BatchSale({ ev, meta, data, zone, setZone, onMapPick }) {
           <h2>我的訂單</h2>
           <ul className="mo-list">
             {orders.map((o, i) => (
-              <OrderRow key={i} ev={ev} meta={meta} o={o} now={now} />
+              <OrderRow key={i} ev={ev} meta={meta} o={o} now={now} seatState={data.orderSeats?.[i]} />
             ))}
             {waiting.map((w) => (
               <li key={`w${w.zone}-${w.entry.position}`} className="mo-item" style={{ "--zone": zoneInfo(meta, ev, w.zone).color }}>
@@ -799,7 +820,7 @@ function PreviewTicket({ ev, meta, zone, qty }) {
 const ORDER_STEPS = ["送出", "排隊", "配位", "完成"];
 
 /** 一筆訂單畫成一張小票：左邊訂單內容與進度、右邊票根放狀態（跟 C1 列表同一套設計） */
-function OrderRow({ ev, meta, o, now }) {
+function OrderRow({ ev, meta, o, now, seatState }) {
   const { send } = useApp();
   const zone = zoneInfo(meta, ev, o.zone);
   const batchEnd = ev.regStart + (o.batch + 1) * ev.batchSecs;
@@ -820,16 +841,16 @@ function OrderRow({ ev, meta, o, now }) {
           </ol>
         )}
         {late && (
-          <button className="btn small ghost mo-retry" onClick={() => send((c) => c.settleBatch(ev.id, 40), { pending: "配位中…", success: "已處理，若還沒出結果請再按一次" })}>
+          <TxButton className="btn small ghost mo-retry" onClick={() => send((c) => c.settleBatch(ev.id, 40), { pending: "配位中…", success: "已處理，若還沒出結果請再按一次" })}>
             自動配位較慢，自己按一下立即配位
-          </button>
+          </TxButton>
         )}
       </div>
       <div className="mo-stub">
         {o.state === "pending" ? (
           <><span className="mo-status brand"><span className="dot-pulse" aria-hidden />{queued ? "排隊中" : "電腦配位中"}</span><small>{queued ? "這一批結束後開始配位" : "通常幾秒內完成"}</small></>
         ) : o.state === "filled" ? (
-          <><span className="mo-status ok">已配位</span><small>座位在下方「我的座位」</small></>
+          <><span className="mo-status ok">{seatState === "gone" ? "已配位・已釋出、轉出或退票" : seatState === "partial" ? "已配位・部分已轉出或退票" : "已配位"}</span><small>{seatState === "held" || seatState === "partial" ? "目前持有的座位在下方「我的座位」" : "到「我的票券」查看票券去向"}</small></>
         ) : (
           <><span className="mo-status">沒搶到</span><small>已全額退款</small></>
         )}

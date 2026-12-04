@@ -1,3 +1,5 @@
+import { TxButton } from "./ui";
+import { mec } from "../lib/chain";
 // O4 轉賣貼文比對（AI-6，規格書 13.8）：貼上社群貼文 → AI 抽出票號 → 比對鏈上票券與持有人風險分數
 // demo 只用自製的假貼文，不爬真實平台。
 import { useState } from "react";
@@ -113,7 +115,7 @@ function PostResult({ p, eventTitle, liveTicket, canRevoke, onRevoke }) {
             <select style={{ flex: 1, minWidth: 160 }} value={code} onChange={(e) => setCode(Number(e.target.value))} aria-label="取消原因">
               {REVOKE_REASONS.map((r) => <option key={r.code} value={r.code}>{r.label}</option>)}
             </select>
-            <button className="btn small danger" onClick={() => onRevoke(hit.tokenId, code, hit.holderPrefix)}>取消票券 #{hit.tokenId} 並退款</button>
+            <TxButton className="btn small danger" onClick={() => onRevoke(hit.tokenId, code, hit.holderPrefix)}>取消票券 #{hit.tokenId} 並退款 {mec(live.refundAmount)}</TxButton>
           </>
         )}
         {hit?.found && <CopyButton className="btn ghost small" text={() => reportText(p, eventTitle)} label="複製檢舉資料" />}

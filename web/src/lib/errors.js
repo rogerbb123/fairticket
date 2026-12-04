@@ -1,5 +1,10 @@
 // 把合約錯誤與服務錯誤轉成白話訊息，並告訴使用者下一步（規格書 14.4）
 const CONTRACT_ERRORS = {
+  ERC721NonexistentToken: "找不到這張票",
+  ERC721InsufficientApproval: "你沒有操作這張票的權限",
+  ERC721IncorrectOwner: "這張票已經不在你手上",
+  AccessControlUnauthorizedAccount: "你沒有這個操作的權限",
+  ReentrancyGuardReentrantCall: "操作進行中，請稍候再試",
   InvalidPass: "身分驗證已過期或不符，請重新整理頁面再試一次",
   AlreadyJoined: "你已經登記過這場活動了，到「我的票券」查看狀態",
   WrongStatus: "現在不能進行這個操作（可能尚未開賣、已截止或活動已開始），請重新整理查看最新狀態",
@@ -9,7 +14,7 @@ const CONTRACT_ERRORS = {
   NotHolder: "你不是這張票的持有人",
   TicketUsed: "這張票已經使用過了",
   BadSignature: "操作簽章無效或已過期，請重新簽署後再試", // C-3：代付驗證
-  BadCheckIn: "入場碼無效或已過期，請請持票人重新整理入場碼",
+  BadCheckIn: "入場碼無效或已過期，請持票人重新整理入場碼",
   NotGate: "這個錢包沒有被授權驗票，請聯絡主辦方",
   TransferDisabled: "票券不能直接轉帳，請使用「釋出到候補池」或「轉給朋友」",
   SeedMismatch: "種子檔與建立活動時的承諾不符，請確認上傳的是這場活動的種子檔",
@@ -24,7 +29,8 @@ const CONTRACT_ERRORS = {
   HolderEntered: "同一位持票人已經入場過了：本場一人只能入場一張，多買的票要先分給朋友",
 };
 
-export function explainError(e, iface) {
+export function explainError(e, iface, context) {
+  const message = (name) => name === "LimitReached" && context === "purchase" ? "已達這場活動的每人限購張數（同一個 ME ID 跨錢包合計）" : CONTRACT_ERRORS[name];
   if (!e) return "發生錯誤，請稍後再試";
   if (e.code === "ACTION_REJECTED" || e.code === 4001) return "你取消了這次操作";
   // 瀏覽器錢包（MetaMask、ME Pass 內建瀏覽器）的標準錯誤代碼（EIP-1193）
@@ -36,12 +42,13 @@ export function explainError(e, iface) {
   if (iface && data) {
     try {
       const parsed = iface.parseError(data);
-      if (parsed && CONTRACT_ERRORS[parsed.name]) return CONTRACT_ERRORS[parsed.name];
+      if (parsed && CONTRACT_ERRORS[parsed.name]) return message(parsed.name);
     } catch {
       /* 不是合約錯誤 */
     }
   }
-  if (e.revert?.name && CONTRACT_ERRORS[e.revert.name]) return CONTRACT_ERRORS[e.revert.name];
+  if (e.revert?.name && CONTRACT_ERRORS[e.revert.name]) return message(e.revert.name);
+  if (e.code === "CALL_EXCEPTION") return "這個操作被合約拒絕，請重新整理後再試";
   if (e instanceof Error && e.name === "ApiError") return e.message;
   if (e.message && /[一-鿿]/.test(e.message)) return e.message;
   // 附上錯誤代碼（不放原始英文訊息），使用者回報時才查得到原因
@@ -56,4 +63,21 @@ export function errorName(e, iface) {
   } catch {
     return e?.revert?.name || null;
   }
+}
+
+/** 送出後連線失敗時，不能推斷交易未成交。 */
+export const uncertainTransaction = "網路中斷，無法確認這筆交易是否成功。請先到「我的票券」或「錢包」確認，再決定要不要重試。";
+export function isNetworkError(e) {
+  return !!e && (["NETWORK", "NETWORK_ERROR", "TIMEOUT", "SERVER_ERROR"].includes(e.code)
+    || e.status >= 500 || e.name === "TimeoutError" || e.name === "AbortError"
+    || /failed to fetch|fetch failed|network|timeout|timed out|load failed/i.test(e.message || "")
+    || !!(e.cause && isNetworkError(e.cause))
+    || !!(e.info?.error && isNetworkError(e.info.error)));
+}
+
+/** 預估遭拒仍解釋原因；送出或等待確認斷線時提醒先查交易結果。 */
+export function explainTransactionError(e, iface, context) {
+  const preflight = ["estimateGas", "call"].includes(e?.action)
+    || ["eth_estimateGas", "eth_call"].includes(e?.info?.payload?.method);
+  return !preflight && isNetworkError(e) ? uncertainTransaction : explainError(e, iface, context);
 }

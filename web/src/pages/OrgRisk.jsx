@@ -1,3 +1,4 @@
+import { isId } from "../lib/ids";
 // O4 AI 風險儀表板：分數排行、群組關係圖、中文說明；人工審查後才可取消票券（AI-2～AI-4、AD-1）
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -5,10 +6,10 @@ import { hexlify, keccak256 } from "ethers";
 import { useApp, useLoad, useNow } from "../lib/app";
 import { getEventMeta, getRisk, markReviewed, getSybilDrill, putEventMeta, recomputeRisk, runSybilDrill } from "../lib/api";
 import { downloadJson } from "./OrgCreate";
-import { loadEvent, loadTickets, short } from "../lib/chain";
+import { loadEvent, loadTickets, mec, short } from "../lib/chain";
 import { REVOKE_REASONS } from "../lib/config";
 import { explainError } from "../lib/errors";
-import { ErrorBox, Loading, NeedAccount } from "../components/ui";
+import { TxButton, ErrorBox, Loading, NeedAccount } from "../components/ui";
 import RiskGraph from "../components/RiskGraph";
 import PostCheck from "../components/PostCheck";
 import { ModelEval, ScoreBar, ScoreHistogram } from "../components/RiskCharts";
@@ -40,7 +41,7 @@ function Content() {
 
   // 演練還沒處理完就持續更新進度；開獎後人頭領完票時重新讀票券，取消按鈕才會出現
   useEffect(() => {
-    if (!cfg?.demoTools) return undefined;
+    if (!isId(id) || !cfg?.demoTools) return undefined;
     let alive = true;
     let timer = null;
     let lastState = null;
@@ -66,8 +67,9 @@ function Content() {
   }, [id, cfg?.demoTools, drillKey]);
 
   const { data, error, loading } = useLoad(async () => {
+    if (!isId(id)) return { ev: null };
     const [ev, meta, tickets] = await Promise.all([loadEvent(contract, id), getEventMeta(id), loadTickets(contract)]);
-    return { ev, meta, tickets: tickets.filter((t) => t.eventId === Number(id) && !t.inPool) };
+    return { ev, meta, tickets: tickets.filter((t) => t.eventId === Number(id) && !t.inPool).map((t) => ({ ...t, refundAmount: ev?.zones[t.zone]?.price ?? 0n })) };
   }, [id]);
 
   async function load(fn) {
@@ -84,7 +86,7 @@ function Content() {
   if (loading && !data) return <Loading />;
   if (error) return <ErrorBox error={error} />;
   const { ev, meta, tickets } = data;
-  if (!ev) return <div className="notice bad">找不到活動 #{id}（本機鏈重開後，之前建立的活動都會消失）。</div>;
+  if (!ev) return <div className="notice bad">找不到此活動</div>;
   if (ev.organizer.toLowerCase() !== address.toLowerCase()) return <div className="notice bad">只有這場活動的主辦方可以查看風險分數。</div>;
 
   const accounts = risk?.accounts || [];
@@ -192,7 +194,7 @@ function Content() {
           </div>
 
           {groups.map((g) => (
-            <RiskGroup key={g.key} g={g} selected={selected} onSelect={setSelected} ticketOf={ticketOf}
+            <RiskGroup ev={ev} key={g.key} g={g} selected={selected} onSelect={setSelected} ticketOf={ticketOf}
               canRevoke={ev.status === "Drawn" && now < ev.startTime} reason={reason} setReason={setReason} revoke={revoke}
               review={review} reviewAll={reviewAll} busy={busy} />
           ))}
@@ -254,7 +256,7 @@ function groupAccounts(accounts) {
 
 const PREVIEW = 4;
 
-function RiskGroup({ g, selected, onSelect, ticketOf, canRevoke, reason, setReason, revoke, review, reviewAll, busy }) {
+function RiskGroup({ ev, g, selected, onSelect, ticketOf, canRevoke, reason, setReason, revoke, review, reviewAll, busy }) {
   const many = g.members.length > 1;
   const [open, setOpen] = useState(false);
   const [detail, setDetail] = useState(many ? null : g.top.nullifier);
@@ -313,7 +315,7 @@ function RiskGroup({ g, selected, onSelect, ticketOf, canRevoke, reason, setReas
                           <option value="">選擇取消原因…</option>
                           {REVOKE_REASONS.map((r) => <option key={r.code} value={r.code}>{r.label}</option>)}
                         </select>
-                        <button className="btn small danger" onClick={() => revoke(a)}>取消票券 #{t.tokenId} 並退款</button>
+                        <TxButton className="btn small danger" onClick={() => revoke(a)}>取消票券 #{t.tokenId} 並退款 {mec(ev.zones[t.zone]?.price ?? ev.price)}</TxButton>
                       </>
                     )}
                   </div>

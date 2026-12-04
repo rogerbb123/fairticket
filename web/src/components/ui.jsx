@@ -4,6 +4,7 @@ import { Check } from "lucide-react";
 import { addBurner, loadBurners, rateLimitedAt, useApp } from "../lib/app";
 import { HAS_MODES, STATUS_LABEL, setSiteMode, siteMode } from "../lib/config";
 import { saleState, short } from "../lib/chain";
+import { explainError } from "../lib/errors";
 import Mascot from "./Mascot";
 
 /** 狀態標籤：傳入 ev 時依售票方式顯示（搶購：即將開賣／販售中／已售完…） */
@@ -114,9 +115,26 @@ export function CopyButton({ text, label, className = "btn small ghost", style }
   );
 }
 
+/** 同步鎖住連點，等待完整非同步操作後才恢復。 */
+export function TxButton({ onClick, pending = "處理中…", disabled, children, ...props }) {
+  const lock = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const { notify } = useApp();
+  async function run(e) {
+    if (lock.current || disabled) return;
+    lock.current = true;
+    setBusy(true);
+    try { await onClick?.(e); }
+    catch (err) { notify("error", explainError(err)); }
+    finally { lock.current = false; setBusy(false); }
+  }
+  return <button type="button" {...props} disabled={disabled || busy} aria-busy={busy} onClick={run}>{busy ? pending : children}</button>;
+}
+
 export function ErrorBox({ error }) {
+  const { refresh } = useApp();
   if (!error) return null;
-  return <div className="notice bad">{error.message && /[一-鿿]/.test(error.message) ? error.message : "讀取資料失敗，請確認網路後重新整理"}</div>;
+  return <div className="notice bad">{error.message && /[一-鿿]/.test(error.message) ? error.message : "讀取資料失敗，請確認網路後重新整理"} <button className="btn small" onClick={refresh}>重試</button></div>;
 }
 
 export function Toast() {
@@ -146,7 +164,7 @@ export function accountLabel(cfg, account, address) {
 }
 
 export function AccountPicker() {
-  const { cfg, isLocal, address, account, chooseAccount } = useApp();
+  const { cfg, isLocal, address, account, chooseAccount, notify } = useApp();
   const [open, setOpen] = useState(false);
   const [key, setKey] = useState("");
   const demo = cfg?.demoAccounts || [];
@@ -162,7 +180,17 @@ export function AccountPicker() {
   };
 
   const modeName = HAS_MODES ? (siteMode() === "demo" ? "體驗模式" : "真實模式") : isLocal ? "本機 demo" : "";
-  const close = () => setOpen(false);
+  const pickerRef = useRef(null);
+  const pickerButton = useRef(null);
+  const close = () => { setOpen(false); pickerButton.current?.focus(); };
+  useEffect(() => {
+    if (!open) return;
+    const outside = (e) => { if (!pickerRef.current?.contains(e.target)) { setOpen(false); pickerButton.current?.focus(); } };
+    const escape = (e) => { if (e.key === "Escape") { e.preventDefault(); setOpen(false); pickerButton.current?.focus(); } };
+    document.addEventListener("click", outside);
+    document.addEventListener("keydown", escape);
+    return () => { document.removeEventListener("click", outside); document.removeEventListener("keydown", escape); };
+  }, [open]);
   const item = (key, on, name, sub, onClick) => (
     <button key={key} type="button" className={`pm-item${on ? " on" : ""}`} aria-current={on || undefined} onClick={onClick}>
       <span className="pm-avatar" aria-hidden>{avatarOf(name)}</span>
@@ -172,13 +200,13 @@ export function AccountPicker() {
   );
 
   return (
-    <div className="picker">
-      <button className="btn small ghost picker-btn" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+    <div className="picker" ref={pickerRef} onBlur={(e) => { if (open && !e.currentTarget.contains(e.relatedTarget)) close(); }}>
+      <button ref={pickerButton} className="btn small ghost picker-btn" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
         {address && <span className="pm-avatar sm" aria-hidden>{avatarOf(label)}</span>}
         <span className="picker-btn-name">{address ? label || short(address) : "選擇帳號"}</span> ▾
       </button>
       {open && (
-        <div className="picker-menu" onMouseLeave={close}>
+        <div className="picker-menu">
           {/* 目前帳號 */}
           <div className="pm-me">
             <span className="pm-avatar lg" aria-hidden>{address ? avatarOf(label) : "?"}</span>
@@ -225,15 +253,17 @@ export function AccountPicker() {
           {hasWallet && (
             <div className="pm-sec">
               <button type="button" className="btn block pm-wallet" onClick={async () => {
-                // 每次都讓錢包跳出帳戶選擇（eth_requestAccounts 只會沿用已授權的帳戶，換了帳戶也選不到）
                 try {
-                  await window.ethereum.request({ method: "wallet_requestPermissions", params: [{ eth_accounts: {} }] });
-                } catch (e) {
-                  if (e?.code === 4001) return; // 使用者在錢包按取消
-                  await window.ethereum.request({ method: "eth_requestAccounts" }); // 不支援選帳戶的錢包
-                }
-                chooseAccount({ kind: "injected" });
-                close();
+                  // 每次都讓錢包跳出帳戶選擇（eth_requestAccounts 只會沿用已授權的帳戶，換了帳戶也選不到）
+                  try {
+                    await window.ethereum.request({ method: "wallet_requestPermissions", params: [{ eth_accounts: {} }] });
+                  } catch (e) {
+                    if (e?.code === 4001) throw e; // 使用者在錢包按取消
+                    await window.ethereum.request({ method: "eth_requestAccounts" }); // 不支援選帳戶的錢包
+                  }
+                  chooseAccount({ kind: "injected" });
+                  close();
+                } catch (e) { notify("error", explainError(e)); }
               }}>
                 連接 MetaMask
               </button>

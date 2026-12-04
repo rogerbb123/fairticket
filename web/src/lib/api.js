@@ -5,6 +5,7 @@ import { PASS_AUTH_TTL, passAuthMessage } from "./signing";
 export class ApiError extends Error {
   constructor(code, message, status) {
     super(message);
+    this.name = "ApiError";
     this.code = code;
     this.status = status;
   }
@@ -15,14 +16,20 @@ async function request(base, path, { method = "GET", body, headers = {}, cache }
   try {
     res = await fetch(base + path, {
       method,
+      signal: AbortSignal.timeout(15000),
       cache,
       headers: { ...(body ? { "content-type": "application/json" } : {}), ...headers },
       body: body ? JSON.stringify(body) : undefined,
     });
-  } catch {
+  } catch (e) {
+    if (e.name === "TimeoutError" || e.name === "AbortError") throw new ApiError("TIMEOUT", "連線逾時，請稍後再試", 0);
     throw new ApiError("NETWORK", "連不上服務，請確認網路後再試", 0);
   }
-  const data = await res.json().catch(() => ({}));
+  const data = await res.json().catch((e) => {
+    if (e.name === "TimeoutError" || e.name === "AbortError") throw new ApiError("TIMEOUT", "連線逾時，請稍後再試", 0);
+    throw new ApiError("INVALID_RESPONSE", "服務回應格式不正確，請稍後再試", res.status);
+  });
+  if (!data || typeof data !== "object") throw new ApiError("INVALID_RESPONSE", "服務回應格式不正確，請稍後再試", res.status);
   if (!res.ok) {
     const err = data.error || data.detail || {};
     const ex = new ApiError(err.code || "ERROR", err.message || "發生錯誤，請稍後再試", res.status);
@@ -113,7 +120,7 @@ export async function requestPass(signer, eventId, { config, access = false } = 
     return send(true);
   }
 }
-export const listEventMeta = () => request(PASS_URL, "/v1/events").then((r) => r.events);
+export const listEventMeta = () => request(PASS_URL, "/v1/events").then((r) => r.events || []);
 export const getEventMeta = (eventId) => request(PASS_URL, `/v1/events/${eventId}`).catch(() => null);
 export const devTimeTravel = (seconds) => request(PASS_URL, "/v1/dev/time-travel", { method: "POST", body: { seconds } });
 export const devMine = (blocks) => request(PASS_URL, "/v1/dev/mine", { method: "POST", body: { blocks } });
@@ -191,10 +198,12 @@ export async function checkPost(signer, eventId, text) {
   return request(AI_URL, `/v1/posts/${eventId}`, { method: "POST", body: { text }, headers: await adminHeaders(signer, eventId, "post-check") });
 }
 export async function listPosts(signer, eventId) {
-  return request(AI_URL, `/v1/posts/${eventId}`, { headers: await adminHeaders(signer, eventId, "post-list") });
+  const r = await request(AI_URL, `/v1/posts/${eventId}`, { headers: await adminHeaders(signer, eventId, "post-list") });
+  return { ...r, posts: r.posts || [] };
 }
 export async function postSamples(signer, eventId) {
-  return request(AI_URL, `/v1/posts/${eventId}/samples`, { headers: await adminHeaders(signer, eventId, "post-samples") });
+  const r = await request(AI_URL, `/v1/posts/${eventId}/samples`, { headers: await adminHeaders(signer, eventId, "post-samples") });
+  return { ...r, samples: r.samples || [] };
 }
 
 // ── 驗票離線模式（CK-5）：備份待補送清單（只有票號與掃描時間），驗票人員錢包簽章 ──
@@ -223,12 +232,12 @@ export async function submitAppeal(signer, eventId, tokenId, message) {
 export async function myAppeals(signer) {
   const ts = nowTs();
   const r = await request(PASS_URL, "/v1/appeals/mine", { method: "POST", body: {}, headers: await signedHeaders(signer, { ts, text: `FairTicket 我的申訴\n時間:${ts}` }) });
-  return r.appeals;
+  return r.appeals || [];
 }
 export async function eventAppeals(signer, eventId) {
   const ts = nowTs();
   const r = await request(PASS_URL, `/v1/appeals/${eventId}`, { headers: await signedHeaders(signer, { ts, text: `FairTicket 申訴管理\n活動:${eventId}\n時間:${ts}` }) });
-  return r.appeals;
+  return r.appeals || [];
 }
 export async function replyAppeal(signer, eventId, tokenId, reply, wallet) {
   const ts = nowTs();
