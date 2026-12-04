@@ -406,7 +406,7 @@ function Content() {
             <span className="gate-count"><CountUp value={count ?? 0} /></span>
             <span className="gate-count-k">今日已核銷（張）{pending.length > 0 && <>，待補送 <b>{pending.length}</b> 張</>}</span>
           </div>
-          <span className={`badge ${offline ? "bad" : "ok"}`}>{offline ? "離線" : "線上"}</span>
+          <span className={`gate-connection ${offline ? "bad" : "ok"}`}>● {offline ? "離線" : "線上"}</span>
         </div>
         <div className="row between small" style={{ marginTop: 8 }}>
           <span className="muted">離線名單：{snapshot ? `${Object.keys(snapshot.tickets).length} 張，${new Date(snapshot.at).toLocaleTimeString("zh-TW", { hour12: false })} 更新` : "尚未下載"}</span>

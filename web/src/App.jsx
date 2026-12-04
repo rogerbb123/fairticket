@@ -31,7 +31,7 @@ export default function App() {
   const loc = useLocation();
   const area = loc.pathname.startsWith("/org") ? "org" : loc.pathname.startsWith("/gate") ? "gate" : loc.pathname.startsWith("/live") ? "live" : "fan";
   const staff = area !== "fan"; // 主辦方後台、驗票、幕後：工作人員用，導覽列換成工作人員的選單
-  // 粉絲端與幕後是暗場（舞台燈），主辦方後台與驗票是淺色：色彩變數掛在 <html data-area>
+  // 粉絲端、主辦方後台、驗票與幕後皆為暖棕暗場：色彩變數掛在 <html data-area>
   useEffect(() => { document.documentElement.dataset.area = area; }, [area]);
   // 換頁回到頂端（活動卡片展開成活動頁時要從頂端開始）
   useEffect(() => { if (!loc.hash) window.scrollTo(0, 0); }, [loc.pathname, loc.hash]);
@@ -96,7 +96,7 @@ export default function App() {
         )}
       </main>
 
-      {!staff && <SiteFooter />}
+      {(!staff || area === "org") && <SiteFooter />}
       {/* 手機版主選單：底部分頁列（電腦版在導覽列） */}
       {!staff && (
         <nav className="tabbar" aria-label="主選單">

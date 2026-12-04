@@ -1,16 +1,12 @@
-/* 後台改版（2026-11-23）：票務控制室。主辦方後台（淺色）、驗票（暗色）、AI 風險。
+/* 後台改版（2026-11-23）：票務控制室。主辦方後台（暗色）、驗票（暗色）、AI 風險。
    色彩與字體都用 styles.css 的 tokens；資訊清楚優先，裝飾只用撕線、窄字數字與舞台燈漸層。 */
-
-/* 淺色後台裡，放在漸層上的字用深棕（暗場時用淺色） */
-:root:not([data-area="fan"]):not([data-area="live"]):not([data-area="gate"]) { --on-stage: var(--brand-ink); }
-:root[data-area="fan"], :root[data-area="live"], :root[data-area="gate"] { --on-stage: var(--text-strong); }
 
 /* ── 活動列表：總覽數字＋場次表 ── */
 .org-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 20px 0 24px; border: 1px solid var(--line); background: var(--surface); }
 .org-summary > div { padding: 16px 20px; border-right: 1px dashed var(--line); }
 .org-summary > div:last-child { border-right: 0; }
-.org-summary > div:first-child { background: var(--g-stage); }
-.org-summary > div:first-child :is(dt, dd) { color: var(--on-stage); }
+.org-summary > div:first-child { background: #f3e7d6; }
+.org-summary > div:first-child :is(dt, dd) { color: var(--ink-on-light); }
 .org-summary dt { font-size: 0.82rem; font-weight: 700; color: var(--muted); }
 .org-summary dd { margin: 2px 0 0; font-family: var(--font-num); font-stretch: 62%; font-weight: 900; font-size: 2.6rem; line-height: 1; color: var(--text-strong); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .org-summary dd.small-v { font-size: 1.5rem; font-stretch: 75%; padding-top: 8px; }
@@ -21,11 +17,13 @@
 }
 .org-row:last-child { border-bottom: 0; }
 .org-row:hover { text-decoration: none; background: var(--surface-2); }
-.org-row-art { display: grid; place-items: center; width: 112px; aspect-ratio: 16 / 10; overflow: hidden; background: var(--g-stage); }
+.org-row-art { display: grid; place-items: center; width: 112px; aspect-ratio: 16 / 10; overflow: hidden; border-radius: var(--r-box); background: var(--dk-surface-2); }
 .org-row-art img { width: 100%; height: 100%; object-fit: cover; }
-.org-row-no { font-family: var(--font-num); font-stretch: 62%; font-weight: 900; font-size: 1.8rem; color: var(--on-stage); }
+.org-row-art .mascot { width: 64px; height: 64px; }
 .org-row-main { display: grid; gap: 6px; min-width: 0; }
 .org-row-main b { font-size: 1.1rem; font-weight: 900; color: var(--text-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.org-row-tags .badge { padding: 0; border: 0; background: none; font-size: 0.875rem; }
+.org-row-tags .badge::before { content: "●"; margin-right: 0.35em; }
 .org-row-tags { display: flex; gap: 6px; flex-wrap: wrap; }
 .org-row-when, .org-row-price { font-family: var(--font-num); font-stretch: 75%; font-weight: 700; font-size: 1rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .org-row-price { justify-self: end; color: var(--text-strong); }
@@ -38,7 +36,7 @@
 .area-org .page.wide > :is(.org-head, .org-timeline, .org-next, .org-tabs) { grid-column: 1 / -1; }
 .org-head {
   position: relative; overflow: hidden; isolation: isolate; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 24px;
-  min-height: 200px; padding: 28px 32px; color: var(--st-4); border-radius: var(--r-tk);
+  min-height: 200px; padding: 28px 32px; color: var(--st-4); border-radius: var(--r-box);
   background: var(--art-shade), var(--org-poster, var(--g-stage)); background-size: cover; background-position: center;
 }
 .org-head h1 { margin: 8px 0 6px; color: inherit; font-size: clamp(2rem, 4vw, 3rem); }
@@ -71,8 +69,18 @@
 .create-cols { grid-template-columns: 180px minmax(0, 1fr) minmax(0, 380px); gap: 32px; }
 .create-preview { position: sticky; top: 84px; display: grid; gap: 14px; }
 .create-preview-k { margin: 0; font-weight: 800; color: var(--muted); font-size: 0.88rem; }
-.create-preview .tk-wrap.is-compact .tk { min-height: 190px; }
-.create-preview .tk-title { font-size: 1.3rem; }
+.create-preview .event-row { grid-template-columns: minmax(0, 1fr) minmax(130px, 0.85fr); --stub: #f3e7d6; --stub-ink: #1a120b; --stub-muted: #57483b; }
+.create-preview .er-art { display: flex; flex-direction: column; align-items: stretch; gap: 10px; padding: 12px; aspect-ratio: auto; }
+.create-preview .er-thumb { position: relative; inset: auto; z-index: 1; width: 100%; height: auto; aspect-ratio: 16 / 9; }
+.create-preview .er-art .er-mascot { left: 30%; top: 12%; width: 40%; height: 76%; }
+.create-preview .er-art .er-main { position: relative; inset: auto; padding: 0; }
+.create-preview .er-stub { display: flex; align-items: stretch; padding: 12px; border-top: 0; border-left: 2px dashed rgb(26 18 11 / 0.35); }
+.create-preview .er-stub::before { top: -11px; left: -12px; }
+.create-preview .er-stub::after { top: auto; bottom: -11px; left: -12px; right: auto; }
+.create-preview .er-status { text-align: left; }
+.create-preview .er-w { display: block; margin: 6px 0 0; }
+.create-preview .er-price { overflow-wrap: anywhere; }
+.create-preview .event-row h3 { font-size: 1.1rem; }
 .create-preview-facts { display: grid; margin: 0; border: 1px solid var(--line); background: var(--surface); }
 .create-preview-facts > div { display: grid; grid-template-columns: 6em minmax(0, 1fr); gap: 8px; padding: 10px 14px; border-bottom: 1px dashed var(--line); font-size: 0.88rem; }
 .create-preview-facts > div:last-child { border-bottom: 0; }
@@ -88,6 +96,9 @@
 
 /* ── 驗票（暗色）：大數字；結果全螢幕加吉祥物 ── */
 .area-gate .page { max-width: calc(560px + var(--gutter) * 2); }
+.gate-connection { font-size: 0.875rem; font-weight: 700; }
+.gate-connection.ok { color: var(--ok); }
+.gate-connection.bad { color: var(--bad); }
 .gate-board { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 14px 0 4px; border-top: 1px dashed var(--line); }
 .gate-count { display: block; font-family: var(--font-num); font-stretch: 62%; font-weight: 900; font-size: clamp(4rem, 22vw, 6.5rem); line-height: 0.9; color: var(--text-strong); font-variant-numeric: tabular-nums; }
 .gate-count-k { font-size: 0.92rem; font-weight: 700; color: var(--muted); }

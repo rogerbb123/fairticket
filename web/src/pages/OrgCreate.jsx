@@ -13,7 +13,8 @@ import { SeatMap } from "../components/SeatMap";
 import ColorDetect from "../components/ColorDetect";
 import TierEditor, { newTier } from "../components/TierEditor";
 import { checkTiers, tiersToZones } from "../lib/tiers";
-import Ticket from "../components/Ticket";
+import Mascot from "../components/Mascot";
+import { priceRange } from "../lib/chain";
 
 const toInput = (unix) => {
   const d = new Date(unix * 1000);
@@ -316,13 +317,28 @@ function CreatePreview({ f, zones, tiers, poster, seatmap, isBatch }) {
     return { index: i, name: z.name.trim() || `票區 ${i + 1}`, color: z.color, price, accessible: !!z.accessible };
   });
   const start = fromInput(isBatch ? f.batchStartTime : f.startTime);
-  const z = zones[0] || {};
+  const date = Number.isFinite(start) ? new Date(start * 1000) : null;
   return (
     <aside className="create-preview" aria-label="粉絲看到的票券預覽">
       <p className="create-preview-k">粉絲會看到的票券</p>
-      <Ticket title={f.title.trim() || "活動名稱"} start={Number.isFinite(start) ? start : undefined} venue={f.venue.trim() || "地點"}
-        zone={z.name || "票區"} color={z.color} seat={isBatch ? "電腦配位" : "抽選"} holder="粉絲的名字" poster={posterUrl} compact
-        ribbon={zones.length > 1 ? "VIP" : null} />
+      <div className="event-row">
+        <div className="er-art">
+          {posterUrl && <img className="er-bg" src={posterUrl} alt="" />}
+          <div className="er-thumb">{posterUrl ? <img src={posterUrl} alt="活動海報預覽" /> : <Mascot className="er-mascot" />}</div>
+          <div className="er-main">
+            <p className="er-kind">{isBatch ? "分批搶購" : "抽選"}・{f.venue.trim() || "地點"}</p>
+            <h3>{f.title.trim() || "活動名稱"}</h3>
+          </div>
+        </div>
+        <div className="er-stub">
+          <p className="er-date">
+            <span className="er-d">{date ? `${date.getMonth() + 1}/${date.getDate()}` : "日期待填"}</span>
+            {date && <span className="er-w">{date.toLocaleString("zh-TW", { weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false })}</span>}
+          </p>
+          <p className="er-status soon">● 尚未開賣</p>
+          <p className="er-price"><b>{priceRange({ zones: mapZones })}</b> <span>{zones.length} 個票區</span></p>
+        </div>
+      </div>
       <dl className="create-preview-facts">
         <div><dt>售票方式</dt><dd>{isBatch ? `分批搶購，每 ${f.batchSecs || "?"} 秒一批` : "實名登記抽選"}</dd></div>
         <div><dt>價位</dt><dd>{tiers.map((x) => x.name || "未命名").join("、")}</dd></div>

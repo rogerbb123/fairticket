@@ -173,7 +173,7 @@ function Content() {
         <div className="stat"><div className="k">候補中</div><div className="v">{stats.waiting}</div></div>
         <div className="stat"><div className="k">轉讓數</div><div className="v">{stats.transfers}</div></div>
         <div className="stat"><div className="k">核銷率</div><div className="v">{checkinRate}%</div></div>
-        <div className="stat"><div className="k">代管金額</div><div className="v" style={{ fontSize: "1rem" }}>{mec(escrow)}</div></div>
+        <div className="stat"><div className="k">代管金額</div><div className="v">{mec(escrow)}</div></div>
       </div>
 
       <div className="card" id="org-flow">
@@ -284,7 +284,7 @@ function BatchPanel({ ev, meta, batch, stats, escrow, checkinRate, now }) {
         <div className="stat"><div className="k">沒搶到退款</div><div className="v">{batch.refunded}</div></div>
         <div className="stat"><div className="k">轉讓數</div><div className="v">{stats.transfers}</div></div>
         <div className="stat"><div className="k">核銷率</div><div className="v">{checkinRate}%</div></div>
-        <div className="stat"><div className="k">代管金額</div><div className="v" style={{ fontSize: "1rem" }}>{mec(escrow)}</div></div>
+        <div className="stat"><div className="k">代管金額</div><div className="v">{mec(escrow)}</div></div>
       </div>
 
       <div className="card" id="org-flow">

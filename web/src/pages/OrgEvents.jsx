@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useApp, useLoad } from "../lib/app";
 import { listEventMeta } from "../lib/api";
 import { fmtTime, loadAllEvents, mec, priceRange } from "../lib/chain";
+import Mascot from "../components/Mascot";
 import { posterSrc } from "../data/photos";
 import { ErrorBox, Loading, ModeBadge, NeedAccount, StatusBadge } from "../components/ui";
 
@@ -51,7 +52,7 @@ function List() {
           const pct = e.supply ? Math.round((sold / Number(e.supply)) * 100) : 0;
           return (
             <Link key={e.id} to={`/org/${e.id}`} className="org-row">
-              <span className="org-row-art">{poster ? <img src={poster} alt="" loading="lazy" /> : <span className="org-row-no">#{e.id}</span>}</span>
+              <span className="org-row-art">{poster ? <img src={poster} alt="" loading="lazy" /> : <Mascot />}</span>
               <span className="org-row-main">
                 <b>{e.title || `活動 #${e.id}`}</b>
                 <span className="org-row-tags"><ModeBadge ev={e} /><StatusBadge ev={e} /></span>
