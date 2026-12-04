@@ -61,7 +61,7 @@ function Result({ tokenId }) {
     return { t, ev, meta, owner, offer, ticket };
   }, [tokenId, address]);
 
-  if (loading && !data) return <Loading text="查詢中…" />;
+  if (loading && !data) return <Loading text="查詢中…" shape="check" />;
   if (error) return <div className="check-result bad"><ShieldAlert size={28} aria-hidden /><div>查詢失敗，請確認網路後再試。</div></div>;
   if (data.invalid) return <div className="notice bad">票號格式不正確</div>;
   if (data.notFound) {

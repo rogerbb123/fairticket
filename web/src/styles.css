@@ -1988,6 +1988,13 @@ a.section-count:hover { color: var(--brand); text-decoration: none; }
 /* 錢包骨架：票面用淡化的深橘漸層、票根用調暗的米色；票根的 ::before/::after 是打孔，所以掃光不放在票根上 */
 .sk-wallet-main { background: linear-gradient(135deg, rgb(59 22 8 / 0.75) 0%, rgb(138 47 13 / 0.45) 100%); }
 .sk-wallet-stub { background: rgb(243 231 214 / 0.12); border-left-color: rgb(243 231 214 / 0.2); }
+/* 票券查詢骨架：票根用調暗的米色；掃光放在內層，不要蓋到票根的打孔 */
+.sk-check-stub { background: rgb(243 231 214 / 0.12); border-color: rgb(243 231 214 / 0.2); }
+.sk-check-rows { display: grid; gap: 22px; width: 100%; padding: 6px 0; }
+.sk-check-row { display: grid; grid-template-columns: 30% 40%; justify-content: space-between; padding-bottom: 14px; border-bottom: 1px solid rgb(243 231 214 / 0.12); }
+.sk-check-row:last-child { border-bottom: 0; padding-bottom: 0; }
+.sk-check-rows .sk-status { width: 40%; height: 26px; }
+.sk-check .pass-poster { min-height: 230px; }
 .sk-w-k { width: 64px; }
 .sk-w-v { width: 55%; height: clamp(2.5rem, 6vw, 4rem); }
 .sk-w-btn { width: 180px; height: 44px; }

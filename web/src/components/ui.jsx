@@ -74,6 +74,18 @@ export function Loading({ text = "載入中…", shape, count = 3 }) {
             {[0, 1, 2, 3].map((i) => <div key={i} className="sk-w-row"><span className="sk-line sk-w-tag" /><div className="sk-lines"><span className="sk-line" /><span className="sk-line sk-short" /></div><span className="sk-line sk-w-amt" /></div>)}
           </div>
         </>}
+        {shape === "check" && (
+          /* 票券查詢：沿用查詢結果的票面 class（電腦版橫票、手機直票），載完位置不跳 */
+          <div className="epass check-ticket">
+            <div className="pass-poster sk-sweep"><div className="pass-title sk-lines"><span className="sk-line sk-title" /><span className="sk-line sk-short" /></div></div>
+            <div className="pass-stub check-stub sk-check-stub">
+              <div className="sk-check-rows">
+                <span className="sk-line sk-status" />
+                {[0, 1, 2, 3].map((i) => <div key={i} className="sk-check-row"><span className="sk-line" /><span className="sk-line" /></div>)}
+              </div>
+            </div>
+          </div>
+        )}
         {shape === "ticket" && <>
           <div className="sk-pass-top"><span className="sk-line sk-short" /></div>
           <div className="sk-pass-poster sk-sweep">{lines}</div>
