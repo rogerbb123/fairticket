@@ -1018,7 +1018,7 @@ textarea { min-height: 90px; resize: vertical; }
 
 /* ── 主辦方後台、驗票（暗色） ─────────────────────────── */
 .area-org h1, .area-live h1, .area-gate h1 { font-size: clamp(1.9rem, 3.6vw, 2.6rem); }
-.area-org .page.wide, .area-live .page.wide { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.area-org .page.wide, .area-live .page.wide { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: stretch; } /* 同一排的兩張卡片等高，底部對齊 */
 .area-org .page.wide > *, .area-live .page.wide > * { grid-column: 1 / -1; margin-bottom: 0; }
 .area-org .page.wide > .card, .area-org .page.wide > form.card { grid-column: auto; }
 .area-org .page.wide > .card:has(.rg, .hist, .meval, .scroll-x, table), .area-org .page.wide > .card.drill,
