@@ -1,4 +1,5 @@
 // F7 錢包：餘額、待提領、紀錄（AD-2：先記帳、後提領）
+import { useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { useApp, useLoad } from "../lib/app";
 import { KIND } from "../lib/relay";
@@ -45,23 +46,32 @@ function Content() {
           <div><dt>地址</dt><dd><code>{short(address)}</code></dd></div>
         </dl>
       </div>
-      <div className="wallet-cols">
-      <div className="card wallet-card">
-        <h2>收票地址</h2>
-        <div className="share-link">
-          <div className="wallet-qr"><QRCodeSVG value={address} size={110} marginSize={1} /></div>
-          <div style={{ minWidth: 0 }}>
-            <p className="small" style={{ marginTop: 0 }}>朋友轉票給你時，把這個地址給他。</p>
-            <code className="small">{address}</code>
-            <div><CopyButton text={address} label="複製地址" style={{ marginTop: 6 }} /></div>
-          </div>
+      {/* 收票地址：橫向一排（QR、說明與地址、複製），紀錄在下面佔滿整排，不會左右高低差 */}
+      <div className="card wallet-card wallet-recv">
+        <div className="wallet-qr"><QRCodeSVG value={address} size={88} marginSize={1} /></div>
+        <div className="wallet-recv-text">
+          <h2>收票地址</h2>
+          <p className="small">朋友轉票給你時，把這個地址給他。</p>
+          <code className="small">{address}</code>
         </div>
+        <CopyButton text={address} label="複製地址" />
       </div>
-      <div className="card wallet-card">
+      <History history={data.history} />
+    </>
+  );
+}
+
+const PAGE = 10; // 紀錄一次顯示幾筆，按「顯示更多」再多一頁
+
+function History({ history }) {
+  const [shown, setShown] = useState(PAGE);
+  const rest = history.length - shown;
+  return (
+      <div className="card wallet-card wallet-history">
         <h2>紀錄</h2>
-        {!data.history.length && <p className="muted small">尚無紀錄</p>}
+        {!history.length && <p className="muted small">尚無紀錄</p>}
         <ul className="wh-list">
-          {data.history.map((h, i) => (
+          {history.slice(0, shown).map((h, i) => (
             <li key={i} className="wh-item">
               <span className={`wh-tag ${h.kind}`}>{h.tag}</span>
               <span className="wh-text"><b>{h.title}</b><small>{[h.detail, h.time && fmtTime(h.time)].filter(Boolean).join("・")}</small></span>
@@ -69,10 +79,9 @@ function Content() {
             </li>
           ))}
         </ul>
-        {data.history.length > 0 && <p className="small muted wh-note">購票直接從錢包付款；退款與轉讓收入先記入「待提領」，按提領才轉進錢包。</p>}
+        {rest > 0 && <button type="button" className="btn ghost block wh-more" onClick={() => setShown((n) => n + PAGE)}>顯示更多（還有 {rest} 筆）</button>}
+        {history.length > 0 && <p className="small muted wh-note">購票直接從錢包付款；退款與轉讓收入先記入「待提領」，按提領才轉進錢包。</p>}
       </div>
-      </div>
-    </>
   );
 }
 

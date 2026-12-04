@@ -919,13 +919,17 @@ textarea { min-height: 90px; resize: vertical; }
 .wallet-stub::after { bottom: -11px; }
 .wallet-stub dt { font-size: 0.85rem; color: #57483b; }
 .wallet-stub dd { margin: 2px 0 0; font-weight: 700; overflow-wrap: anywhere; }
-.wallet-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+/* 收票地址一排：QR｜說明與地址｜複製；紀錄在下面整排 */
+.wallet-recv { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 18px; margin-bottom: 16px; }
+.wallet-recv-text h2 { margin: 0 0 4px; }
+.wallet-recv-text p { margin: 0 0 6px; }
+.wh-more { margin-top: 12px; }
 .wallet-card { min-width: 0; border: 1px solid var(--line); border-radius: var(--r-box); }
 .wallet-qr { flex: none; padding: 10px; border-radius: var(--r-box); background: #fff; }
 .wallet-qr svg { display: block; }
 .wallet-card code { overflow-wrap: anywhere; }
 /* 錢包紀錄：左邊類型標籤、中間活動與說明、右邊金額（付款紅、記入綠、提領中性） */
-.wh-list { display: grid; margin: 0; padding: 0 8px 0 0; list-style: none; max-height: 460px; overflow-y: auto; scrollbar-gutter: stable; }
+.wh-list { display: grid; margin: 0; padding: 0; list-style: none; }
 .wh-item { display: grid; grid-template-columns: 5.5em minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px dashed var(--line); }
 .wh-item:last-child { border-bottom: 0; }
 .wh-tag { min-width: 4.5em; padding: 3px 8px; border-radius: var(--r-ctl); font-size: 0.75rem; font-weight: 800; text-align: center; white-space: nowrap; background: var(--surface-2); color: var(--muted); }
@@ -945,7 +949,8 @@ textarea { min-height: 90px; resize: vertical; }
   .wallet-stub { border-left: 0; border-top: 2px dashed rgba(26,18,11,0.35); padding: 20px; }
   .wallet-stub::before { top: -12px; left: -11px; }
   .wallet-stub::after { top: -12px; bottom: auto; left: auto; right: -11px; }
-  .wallet-card .share-link { grid-template-columns: minmax(0, 1fr); }
+  .wallet-recv { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
+  .wallet-recv .copy-btn, .wallet-recv .sk-w-copy { grid-column: 1 / -1; justify-self: start; }
   .wallet-qr { justify-self: start; }
 }
 
@@ -1208,7 +1213,7 @@ textarea { min-height: 90px; resize: vertical; }
   .demo-band { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .event-cols { grid-template-columns: minmax(0, 1fr); grid-template-areas: "buy" "info"; gap: 28px; }
   .event-info { position: static; }
-  .check-cols, .wallet-cols { grid-template-columns: minmax(0, 1fr); }
+  .check-cols { grid-template-columns: minmax(0, 1fr); }
   .area-org .page.wide, .area-live .page.wide { grid-template-columns: minmax(0, 1fr); }
   .live-board, .org-live { grid-template-columns: minmax(0, 1fr); }
   .create-cols { grid-template-columns: minmax(0, 1fr); }
@@ -1984,7 +1989,7 @@ a.section-count:hover { color: var(--brand); text-decoration: none; }
 .sk-w-dt { width: 60px; height: 12px; }
 .sk-w-dd { width: 75%; height: 18px; }
 .sk-w-h { width: 96px; height: 24px; margin-bottom: 14px; }
-.sk-w-qr { width: 130px; height: 130px; border-radius: var(--r-box); background: rgb(255 255 255 / 0.06); }
+.sk-w-qr { width: 108px; height: 108px; border-radius: var(--r-box); background: rgb(255 255 255 / 0.06); }
 .sk-w-copy { width: 96px; height: 36px; }
 .sk-w-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px dashed var(--line); }
 .sk-w-row:last-child { border-bottom: 0; }
