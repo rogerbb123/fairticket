@@ -919,7 +919,8 @@ textarea { min-height: 90px; resize: vertical; }
 .wallet-stub::after { bottom: -11px; }
 .wallet-stub dt { font-size: 0.85rem; color: #57483b; }
 .wallet-stub dd { margin: 2px 0 0; font-weight: 700; overflow-wrap: anywhere; }
-.wallet-stub .wallet-withdraw { margin-top: 8px; background: #1a120b; color: #f3e7d6; } /* 票根上的深色按鈕，和列表票根的「立即搶購」同一種 */
+.wallet-pending { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; } /* 待提領金額右邊放提領按鈕 */
+.wallet-stub .wallet-withdraw { background: #1a120b; color: #f3e7d6; } /* 票根上的深色按鈕，和列表票根的「立即搶購」同一種 */
 .wallet-stub .wallet-withdraw:hover:not(:disabled) { background: #3a2a1d; }
 /* 收票地址一排：QR｜說明與地址｜複製；紀錄在下面整排 */
 .wallet-recv { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 18px; margin-bottom: 16px; }

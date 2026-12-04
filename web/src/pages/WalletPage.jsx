@@ -40,13 +40,15 @@ function Content() {
         <dl className="wallet-stub">
           <div>
             <dt>待提領</dt>
-            <dd>{mec(data.credits)}</dd>
-            {data.credits > 0n && (
-              <TxButton className="btn small wallet-withdraw" pending="提領中…"
-                onClick={() => act(KIND.withdraw, {}, (c) => c.withdraw(), { pending: "提領中…", success: "已提領到你的錢包" })}>
-                提領 {mec(data.credits)} 到錢包
-              </TxButton>
-            )}
+            <dd className="wallet-pending">
+              <span>{mec(data.credits)}</span>
+              {data.credits > 0n && (
+                <TxButton className="btn small wallet-withdraw" pending="提領中…"
+                  onClick={() => act(KIND.withdraw, {}, (c) => c.withdraw(), { pending: "提領中…", success: "已提領到你的錢包" })}>
+                  提領到錢包
+                </TxButton>
+              )}
+            </dd>
           </div>
           <div><dt>網路</dt><dd>{cfg.chainId === 31337 ? "本機測試鏈" : "ME Network 測試網"}</dd></div>
           <div><dt>地址</dt><dd><code>{short(address)}</code></dd></div>
