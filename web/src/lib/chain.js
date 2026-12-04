@@ -44,7 +44,14 @@ export async function loadEvent(contract, id) {
   ev.price = ev.zones[0]?.price ?? 0n;
   ev.supply = ev.zones.reduce((s, z) => s + z.supply, 0);
   ev.sold = ev.zones.reduce((s, z) => s + z.issued, 0);
-  if (ev.mode === "lottery") ev.entrants = Number(await contract.queueLength(id, 0));
+  if (ev.mode === "lottery") {
+    // 完成排序後進度固定，後續候補不會增加報名人數；取消途中則讀截止紀錄。
+    if (ev.status === "Drawn") ev.entrants = ev.drawCursor;
+    else if (ev.status === "Cancelled" && ev.drawBlock) {
+      const [closed] = await queryLogs(contract, contract.filters.RegistrationClosed(id), Math.max(0, ev.drawBlock - 5));
+      ev.entrants = closed ? Number(closed.args.entrants) : Number(await contract.queueLength(id, 0));
+    } else ev.entrants = Number(await contract.queueLength(id, 0));
+  }
   else ev.orders = Number(await contract.ordersLength(id));
   return ev;
 }

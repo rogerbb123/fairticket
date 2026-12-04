@@ -12,7 +12,7 @@ import { syncGateSession } from "../lib/api";
 import { decodeEntryCode, recoverEntryHolder, windowOf } from "../lib/signing";
 import { normalizeLanes, offlineLaneAllows, offlineLaneOf } from "../lib/gate";
 import { errorName, explainError } from "../lib/errors";
-import { ErrorBox, Loading, NeedAccount } from "../components/ui";
+import { TxButton, ErrorBox, Loading, NeedAccount } from "../components/ui";
 import Mascot from "../components/Mascot";
 import { CountUp } from "../lib/motion";
 
@@ -170,7 +170,7 @@ function Content() {
             {data.own.map((e) => (
               <li key={e.id} className="row between">
                 <span>{name(e)}</span>
-                <button className="btn small" onClick={() => selfGate(e)}>授權自己驗票</button>
+                <TxButton className="btn small" onClick={() => selfGate(e)}>授權自己驗票</TxButton>
               </li>
             ))}
           </ul>
@@ -384,7 +384,7 @@ function Content() {
         </div>
       ))}
       {result && (
-        <div className={`gate-result ${result.ok ? "pass" : "fail"}`} onClick={() => { setResult(null); busy.current = false; }}>
+        <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setResult(null); busy.current = false; } }} className={`gate-result ${result.ok ? "pass" : "fail"}`} onClick={() => { setResult(null); busy.current = false; }}>
           <div>
             <Mascot mood={result.ok ? "jump" : "sad"} className="gate-mascot" />
             <div className="big">{result.ok ? "通過" : "不通過"}</div>

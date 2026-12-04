@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { useApp } from "./lib/app";
 import { AccountPicker, Loading, Toast } from "./components/ui";
+import ErrorBoundary from "./components/ErrorBoundary";
 import Home from "./pages/Home";
 import EventPage from "./pages/EventPage";
 import EventSearch from "./components/EventSearch";
@@ -64,11 +65,11 @@ export default function App() {
 
       {isLocal && <ChainClock chainNow={chainNow} />}
       <main className={`shell area-${area}`}>
-        {bootError && <div className="notice bad" style={{ marginTop: 16 }}>無法連線到 FairTicket 服務：{bootError}。請確認身分驗證服務已啟動。</div>}
+        {bootError && <div className="notice bad" style={{ marginTop: 16 }}>{bootError}</div>}
         {!cfg && !bootError && <Loading text="連線中…" />}
         {cfg && <Inbox />}
         {cfg && (
-          <Suspense fallback={<Loading />}>
+          <ErrorBoundary key={loc.pathname}><Suspense fallback={<Loading />}>
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/events" element={<Events />} />
@@ -92,7 +93,7 @@ export default function App() {
             <Route path="/check/:tokenId" element={<CheckTicket />} />
             <Route path="*" element={<p className="page">找不到這個頁面。</p>} />
           </Routes>
-          </Suspense>
+          </Suspense></ErrorBoundary>
         )}
       </main>
 

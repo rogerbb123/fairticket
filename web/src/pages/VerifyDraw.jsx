@@ -1,3 +1,4 @@
+import { isId } from "../lib/ids";
 // P1 抽選驗證：任何人用公開的種子與開獎區塊雜湊重算中籤名單，與鏈上結果比對（LT-8）
 // 分批搶購：用每一批的區塊雜湊重算洗牌順序，與合約實際的配位順序比對
 // 呈現由淺到深三層：結論（含「你的結果」）→ 流程圖說明為什麼沒辦法作弊（每步以鏈上時間核對先後）→ 原始資料（收起來，給想自己重算的人）
@@ -19,6 +20,7 @@ export default function VerifyDraw() {
   const { id } = useParams();
   const { contract, provider, refresh, cfg, address } = useApp();
   const { data, error, loading } = useLoad(async () => {
+    if (!isId(id)) return null;
     const ev = await loadEvent(contract, id);
     if (!ev) return null;
     const meta = await getEventMeta(id);

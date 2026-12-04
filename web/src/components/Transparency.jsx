@@ -1,3 +1,4 @@
+import { TxButton } from "./ui";
 // 透明度與申訴（對應「帳號被誤判停權、申訴不透明」）
 //   AppealBox：被取消票券的持票人查看原因、提出申訴、看主辦方回覆
 //   OrganizerAppeals：主辦方查看與回覆申訴
@@ -40,7 +41,7 @@ export function AppealBox({ eventId, tokenId }) {
     }
   }
 
-  if (state.step === "idle") return <button className="btn small ghost" onClick={open}>申訴／查看進度</button>;
+  if (state.step === "idle") return <TxButton className="btn small ghost" onClick={open}>申訴／查看進度</TxButton>;
   if (state.step === "loading") return <span className="muted small">讀取中…</span>;
   const a = state.appeal;
   if (a?.status === "replied") {
@@ -55,7 +56,7 @@ export function AppealBox({ eventId, tokenId }) {
     <div className="appeal">
       {a && <p className="small muted" style={{ margin: 0 }}>已送出，等待主辦方回覆。回覆前可以修改內容。</p>}
       <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={500} placeholder="說明你的情況，例如：我是本人購票，沒有轉賣，請重新審查。" aria-label="申訴內容" />
-      <button className="btn small" onClick={submit}>{a ? "更新申訴" : "送出申訴"}</button>
+      <TxButton className="btn small" onClick={submit}>{a ? "更新申訴" : "送出申訴"}</TxButton>
     </div>
   );
 }
@@ -105,7 +106,7 @@ export function OrganizerAppeals({ eventId }) {
       <h2>申訴</h2>
       <p className="small muted">被取消票券的持票人可以申訴。內容只有你看得到，公開驗證頁只顯示件數與已回覆件數。</p>
       {list === null ? (
-        <button className="btn small ghost" onClick={load}>載入申訴（需要錢包簽章）</button>
+        <TxButton className="btn small ghost" onClick={load}>載入申訴（需要錢包簽章）</TxButton>
       ) : list.length === 0 ? (
         <p className="muted small">目前沒有申訴。</p>
       ) : (
@@ -118,7 +119,7 @@ export function OrganizerAppeals({ eventId }) {
               </div>
               <div className="small">{a.message}</div>
               {a.restorable > 0 ? (
-                <button className="btn small ghost" onClick={() => restore(a)}>確認誤判：恢復購票資格</button>
+                <TxButton className="btn small ghost" onClick={() => restore(a)}>確認誤判：恢復購票資格</TxButton>
               ) : a.nullifier ? (
                 <span className="small muted">已恢復購票資格</span>
               ) : null}
@@ -128,7 +129,7 @@ export function OrganizerAppeals({ eventId }) {
                 <div className="stack">
                   <textarea value={drafts[draftKey(a)] || ""} onChange={(e) => setDrafts((d) => ({ ...d, [draftKey(a)]: e.target.value }))} maxLength={500}
                     placeholder="例如：已重新審查，確認誤判，已恢復你的購票資格，可以重新購買或加入候補。票款已全額退回。" aria-label={`回覆票號 ${a.token_id}`} />
-                  <button className="btn small" onClick={() => reply(a)}>送出回覆</button>
+                  <TxButton className="btn small" onClick={() => reply(a)}>送出回覆</TxButton>
                 </div>
               )}
             </li>
@@ -185,7 +186,7 @@ export function TransparencyReport({ eventId }) {
           ))}
         </ul>
       )}
-      <p className="hint">退款合計 {mec(data.refundSum)}。取消票券一律全額退款給持票人，票會回到候補池配給下一位。AI 只負責標記，取消一定由主辦方選擇原因後執行。</p>
+      <p className="hint">退款合計 {mec(data.refundSum)}，包含退出候補、未中籤、退票及取消等各種退款。主辦方取消票券時一律全額退款，票會回到候補池配給下一位。AI 只負責標記，取消一定由主辦方選擇原因後執行。</p>
     </div>
   );
 }

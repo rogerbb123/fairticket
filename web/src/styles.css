@@ -2017,3 +2017,17 @@ a.section-count:hover { color: var(--brand); text-decoration: none; }
   .sk-mascot, .sk-mascot * { animation: none !important; transition: none !important; }
   .sk-content { animation-duration: 0s; }
 }
+
+/* ═══ 審查修正（一）：互動與錯誤處理 ═══ */
+.events-q:focus-within,
+.zsearch:focus-within {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+@media (max-width: 640px) {
+  .btn.small, .rolelinks a, .cat-chip, .phase-pill,
+  .stepper button, .pass-raw summary, .topbar .brand {
+    min-height: 44px;
+  }
+  .stepper button { min-width: 44px; }
+}

@@ -1,3 +1,4 @@
+import { isId } from "../lib/ids";
 // F6 釋出到候補池／轉給朋友（分票）（TR-3、TR-4、TR-6）
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -7,7 +8,7 @@ import { useApp, useLoad, useNow } from "../lib/app";
 import { KIND } from "../lib/relay";
 import { getEventMeta } from "../lib/api";
 import { fmtTime, loadEvent, loadQueue, mec, refundOpen, seatLabel, ticketNo } from "../lib/chain";
-import { CopyButton, ErrorBox, Loading, NeedAccount } from "../components/ui";
+import { TxButton, CopyButton, ErrorBox, Loading, NeedAccount } from "../components/ui";
 
 export default function ManageTicket() {
   return (
@@ -28,8 +29,11 @@ function Content() {
   const [price, setPrice] = useState("");
 
   const { data, error, loading } = useLoad(async () => {
+    if (!isId(tokenId)) return null;
     const t = await contract.tickets(tokenId);
+    if (Number(t.eventId) === 0) return null;
     const ev = await loadEvent(contract, Number(t.eventId));
+    if (!ev) return null;
     const [owner, offer, meta, left, bought] = await Promise.all([
       contract.ownerOf(tokenId), contract.friendOffers(tokenId), getEventMeta(ev.id),
       contract.transfersLeft(ev.id, t.holder), contract.bought(ev.id, t.holder),
@@ -43,6 +47,7 @@ function Content() {
 
   if (loading && !data) return <Loading />;
   if (error) return <ErrorBox error={error} />;
+  if (!data) return <div className="notice">找不到這張票</div>;
   const { ev, owner, offer, meta, title, ticket, transfersLeft, bought, waiting } = data;
   if (owner.toLowerCase() !== address.toLowerCase()) return <div className="notice bad">這張票不在你的錢包裡。</div>;
   // 活動開始後（或取消後）合約一律拒絕釋出、轉讓、退票，不要讓人按了才失敗
@@ -100,7 +105,7 @@ function Content() {
         <div className="card">
           <h2>退票</h2>
           <p>主辦方開放退票到 {fmtTime(ev.refundUntil)}。退票{ev.refundFeeBps === 0 ? "全額退款" : `扣 ${ev.refundFeeBps / 100}% 手續費`}。</p>
-          <button className="btn block" onClick={returnTicket}>退票，拿回 {mec(face - returnFee)}</button>
+          <TxButton className="btn block" onClick={returnTicket}>退票，拿回 {mec(face - returnFee)}</TxButton>
         </div>
       )}
 
@@ -114,7 +119,7 @@ function Content() {
           <div className="stat"><div className="k">主辦方抽成 {ev.royaltyBps / 100}%</div><div className="v">{mec(royalty)}</div></div>
           <div className="stat"><div className="k">你可拿回</div><div className="v">{mec(back)}</div></div>
         </div>
-        <button className="btn buy-btn block" onClick={release}>釋出到候補池，拿回 {mec(back)}</button>
+        <TxButton className="btn buy-btn block" onClick={release}>釋出到候補池，拿回 {mec(back)}</TxButton>
       </div>
 
       <div className="card friend-transfer">
@@ -129,7 +134,7 @@ function Content() {
           <>
             <div className="notice">已向 <code>{offer.to}</code> 提出轉讓，價格 {mec(offer.price)}，等待對方確認。</div>
             <ShareLink tokenId={tokenId} />
-            <button className="btn ghost block" style={{ marginTop: 10 }} onClick={() => act(KIND.cancelOffer, { a: tokenId }, (c) => c.cancelFriendOffer(tokenId), { success: "已取消轉讓" })}>取消轉讓</button>
+            <TxButton className="btn ghost block" style={{ marginTop: 10 }} onClick={() => act(KIND.cancelOffer, { a: tokenId }, (c) => c.cancelFriendOffer(tokenId), { success: "已取消轉讓" })}>取消轉讓</TxButton>
           </>
         ) : (
           <>
@@ -145,7 +150,7 @@ function Content() {
               <input id="price" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder={mec(face).replace(" MEC", "")} />
               <div className="hint">上限 {mec(face)}，填 0 即送給朋友</div>
             </div>
-            <button className="btn transfer-submit block" onClick={offerFriend}>送出轉讓</button>
+            <TxButton className="btn transfer-submit block" onClick={offerFriend}>送出轉讓 {price === "" ? mec(face) : `${price} MEC`}</TxButton>
           </>
         )}
       </div>
