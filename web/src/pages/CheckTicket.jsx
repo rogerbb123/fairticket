@@ -14,6 +14,51 @@ import { Loading } from "../components/ui";
 
 const ZERO = "0x0000000000000000000000000000000000000000";
 
+/** 票券須知：查詢結果怎麼看、怎麼安全轉讓、怎麼入場、退票與候補（入場碼時間窗與驗票規則見 GateScan：前後 1 個 30 秒窗都接受） */
+function TicketGuide() {
+  return (
+    <section className="check-guide" aria-labelledby="check-guide-title">
+      <h2 id="check-guide-title">買票、轉票、入場須知</h2>
+      <div className="check-guide-grid">
+        <article className="card">
+          <h3>查詢結果怎麼看</h3>
+          <ul className="small rules">
+            <li><b>有效票券</b>：票是真的，目前可以入場。</li>
+            <li><b>已釋出，等待配對</b>：持有人已釋出給候補，會以原價配給排隊的人。</li>
+            <li><b>已入場使用、已退款、活動已取消</b>：這張票不能再用，不要買。</li>
+            <li><b>查無票號</b>：鏈上沒有這張票，多半是假票。</li>
+          </ul>
+        </article>
+        <article className="card">
+          <h3>安全轉讓</h3>
+          <ul className="small rules">
+            <li>票<b>只能原價</b>在平台上轉讓，付款和過戶在同一筆交易完成。</li>
+            <li>賣家在「我的票券」選這張票的「釋出／轉讓」，填你的錢包地址，再把轉讓連結傳給你。</li>
+            <li>你打開連結，確認活動、票區與原價後付款。</li>
+            <li>要你「先匯款再轉票」或加價的，請不要匯款。</li>
+          </ul>
+        </article>
+        <article className="card">
+          <h3>入場</h3>
+          <ul className="small rules">
+            <li>入場碼每 30 秒自動更新，截圖或轉傳的碼約 1 分鐘內就會失效，不能事先截好給別人用。</li>
+            <li>請持票人本人帶手機到場，在「我的票券」打開入場碼給驗票人員掃描。</li>
+            <li>標示「實名入場」的活動，每人只能入場一張；代買的票要在活動前轉給同行的人。</li>
+          </ul>
+        </article>
+        <article className="card">
+          <h3>退票與候補</h3>
+          <ul className="small rules">
+            <li>主辦方開放退票期間，可以在「我的票券」自行退票。</li>
+            <li>售完後可以登記候補；有人釋出時依序以原價配給你，配到會通知。</li>
+            <li>退出候補會全額退款，但退出後不能再排同一區。</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+  );
+}
+
 export default function CheckTicket() {
   const { tokenId } = useParams();
   const nav = useNavigate();
@@ -33,14 +78,7 @@ export default function CheckTicket() {
       {/* 查詢結果整排寬（電腦版是橫票：左海報、右票根），注意事項放在下面，不再左右高低差 */}
       <div>
       {tokenId && <div><Result key={tokenId} tokenId={tokenId} /></div>}
-      <div className="rules-block">
-        <h2>買賣票券前請注意</h2>
-        <ul className="small rules">
-          <li>票<b>只能原價</b>在平台上轉讓，付款與過戶同時完成。</li>
-          <li>要你「先匯款再轉票」或加價的，請不要匯款。</li>
-          <li>截圖的入場碼無法入場。</li>
-        </ul>
-      </div>
+      <TicketGuide />
       </div>
     </div>
   );

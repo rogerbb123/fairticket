@@ -57,8 +57,8 @@ export default function About() {
           <p>賣完還能排原價候補，釋出的票依序配給候補的人。</p>
         </article>
         <article className="fair-part">
-          <h2>截圖無效的入場碼</h2>
-          <p>入場碼會自動更新，截圖或轉傳都進不了場。</p>
+          <h2>截圖很快就失效的入場碼</h2>
+          <p>入場碼每 30 秒更新，截圖或轉傳的碼約 1 分鐘內就失效，不能事先截好給別人用。</p>
         </article>
       </section>
 

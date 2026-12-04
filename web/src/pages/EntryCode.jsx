@@ -145,7 +145,7 @@ function Content() {
         </div>
         <div className="pass-timer" role="timer" aria-label={`${left} 秒後更新`}>
           <span className="pass-bar"><span style={{ width: `${(left / CHECKIN_WINDOW) * 100}%` }} /></span>
-          <span>{left} 秒後自動更新・截圖無效</span>
+          <span>{left} 秒後自動更新・截圖約 1 分鐘失效</span>
         </div>
         <dl className="pass-info">
           <div><dt>持票人</dt><dd>{holder}</dd></div>
