@@ -30,7 +30,8 @@ export default function CheckTicket() {
         <button className="btn">查詢</button>
       </form>
       {inputError && <p className="hint" role="alert">{inputError}</p>}
-      <div className={tokenId ? "check-cols" : ""}>
+      {/* 查詢結果整排寬（電腦版是橫票：左海報、右票根），注意事項放在下面，不再左右高低差 */}
+      <div>
       {tokenId && <div><Result key={tokenId} tokenId={tokenId} /></div>}
       <div className="rules-block">
         <h2>買賣票券前請注意</h2>

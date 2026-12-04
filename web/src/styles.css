@@ -960,8 +960,6 @@ textarea { min-height: 90px; resize: vertical; }
 .check-form input { flex: 1; min-width: 0; min-height: 52px; padding: 0 16px; border: 1.5px solid var(--line-strong); border-radius: var(--r-box); background: var(--surface); font-size: 1.1rem; }
 .check-form input:focus { border-color: var(--brand); }
 .check-form .btn { min-height: 52px; padding-inline: 28px; border-radius: var(--r-box); }
-.check-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; align-items: start; }
-.check-cols .rules-block { padding-top: 0; border-top: 0; }
 .check-result { border-radius: var(--r-box); display: grid; grid-template-columns: 32px 1fr; gap: 12px; align-items: start; padding: 20px; margin-bottom: 16px; border: 1px solid currentColor; }
 .check-result p { margin: 2px 0 0; color: var(--text); }
 .check-result b { font-size: 1.2rem; }
@@ -1213,7 +1211,6 @@ textarea { min-height: 90px; resize: vertical; }
   .demo-band { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .event-cols { grid-template-columns: minmax(0, 1fr); grid-template-areas: "buy" "info"; gap: 28px; }
   .event-info { position: static; }
-  .check-cols { grid-template-columns: minmax(0, 1fr); }
   .area-org .page.wide, .area-live .page.wide { grid-template-columns: minmax(0, 1fr); }
   .live-board, .org-live { grid-template-columns: minmax(0, 1fr); }
   .create-cols { grid-template-columns: minmax(0, 1fr); }
@@ -1709,6 +1706,15 @@ a.section-count:hover { color: var(--brand); text-decoration: none; }
 .check-ticket .pass-poster { margin-top: 0; box-shadow: none; }
 .check-ticket .pass-poster::after { background: linear-gradient(0deg, rgb(23 10 5 / 0.95), rgb(23 10 5 / 0.65)); }
 .check-ticket .pass-title { overflow-wrap: anywhere; }
+@media (min-width: 900px) {
+  /* 電腦版查詢結果改成橫票：左邊海報、右邊米色票根，打孔移到中間虛線上下 */
+  .check-ticket { display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 420px); }
+  .check-ticket .pass-poster { min-height: 100%; border-radius: var(--r-box) 0 0 var(--r-box); }
+  .check-ticket .pass-stub { align-content: center; margin: 0 0 0 -1px; border-top: 0; border-left: 2px dashed rgba(26, 18, 11, 0.35); border-radius: 0 var(--r-box) var(--r-box) 0; }
+  .check-ticket .pass-stub::before, .check-ticket .pass-stub::after { left: -12px; right: auto; }
+  .check-ticket .pass-stub::before { top: -11px; }
+  .check-ticket .pass-stub::after { top: auto; bottom: -11px; }
+}
 .check-stub { justify-items: stretch; }
 .check-valid { display: flex; align-items: center; gap: 10px; color: #166534; font-size: 1.2rem; }
 .check-stub .list li { border-bottom: 1px solid rgba(26,18,11,0.2); gap: 12px; }
