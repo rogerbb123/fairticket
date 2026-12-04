@@ -41,10 +41,10 @@ export default function Events() {
 
       <div className="events-filters">
         <div className="phase-pills" role="group" aria-label="售票狀態">
-          <button type="button" className="phase-pill press" aria-pressed={!phase} onClick={() => setParam("phase", "")}>全部 <span>{phaseCount("")}</span></button>
+          <button type="button" className="phase-pill press" aria-pressed={!phase} onClick={() => setParam("phase", "")}>全部 {!error && data && <span>{phaseCount("")}</span>}</button>
           {PHASES.map((p) => (
             <button key={p.key} type="button" className="phase-pill press" aria-pressed={phase === p.key} onClick={() => setParam("phase", p.key)}>
-              {p.label} <span>{phaseCount(p.key)}</span>
+              {p.label} {!error && data && <span>{phaseCount(p.key)}</span>}
             </button>
           ))}
         </div>

@@ -1,9 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { BrowserProvider, Contract, FetchRequest, HDNodeWallet, JsonRpcProvider, Network, Wallet } from "ethers";
+import { BrowserProvider, Contract, FetchRequest, HDNodeWallet, JsonRpcProvider, Network, Wallet, isAddress } from "ethers";
 import { getConfig, getHealth, relayAction, requestFaucet } from "./api";
 import { actionJson, makeAction, signAction } from "./relay";
 import { PASS_URL } from "./config";
-import { explainError } from "./errors";
+import { explainError, explainTransactionError } from "./errors";
 import { explorerTxUrl } from "./explorer";
 
 /**
@@ -86,13 +86,18 @@ export function AppProvider({ children }) {
   // 載入執行時設定
   useEffect(() => {
     getConfig()
-      .then(setCfg)
-      .catch((e) => setBootError(e.message));
+      .then((config) => {
+        if (!Number.isSafeInteger(Number(config.chainId)) || !isAddress(config.contract || "") || !Array.isArray(config.abi)) throw new Error("服務設定不完整");
+        setCfg(config);
+      })
+      .catch((e) => { console.error(e); setBootError("暫時連不上 FairTicket 服務，請稍後重新整理"); });
   }, []);
 
   const provider = useMemo(() => {
     if (!cfg) return null;
     const req = new FetchRequest(`${PASS_URL}/v1/rpc`);
+    req.timeout = 20000;
+    req.setThrottleParams({ maxAttempts: 5 });
     // 身分驗證服務限流（429）時 ethers 會自動退避重試；記下時間，讓「載入中」改說明正在重試，不像當掉
     req.retryFunc = async () => { rateLimitedAt = Date.now(); window.dispatchEvent(new Event("ft-rate-limited")); return true; };
     return new JsonRpcProvider(req, Network.from(cfg.chainId), { staticNetwork: true, batchMaxCount: 1, pollingInterval: 2000 });
@@ -139,10 +144,11 @@ export function AppProvider({ children }) {
           s = new Wallet(account.key, provider);
         } else if (account.kind === "injected" && window.ethereum) {
           // 錢包停在別條鏈（例如 MetaMask 預設的以太坊主網）時，交易與簽章都會失敗，先切到這個網站用的鏈
-          await ensureWalletChain(window.ethereum, cfg);
+          await ensureWalletChain(window.ethereum, cfg).catch(() => { throw new Error("請在錢包切換到 ME Network 測試網後重新整理"); });
           s = await new BrowserProvider(window.ethereum).getSigner();
         }
         if (!cancelled && s) {
+          setBootError(null);
           setSigner(s);
           setAddress(await s.getAddress());
         }
@@ -200,7 +206,7 @@ export function AppProvider({ children }) {
 
   /** 送出交易：顯示「處理中」，完成後重新整理資料。失敗時回傳 null 並顯示白話錯誤。 */
   const send = useCallback(
-    async (fn, { pending = "處理中…", success = "完成" } = {}) => {
+    async (fn, { pending = "處理中…", success = "完成", context } = {}) => {
       if (!signer) {
         notify("error", "請先在右上角選擇帳號");
         return null;
@@ -215,7 +221,7 @@ export function AppProvider({ children }) {
         return rc;
       } catch (e) {
         console.error(e);
-        notify("error", explainError(e, contract.interface), 6000);
+        notify("error", explainTransactionError(e, contract.interface, context), 6000);
         return null;
       }
     },
@@ -229,28 +235,30 @@ export function AppProvider({ children }) {
    * @param direct 沒有代付時改用的合約呼叫，例如 (c) => c.withdraw()
    */
   const act = useCallback(
-    async (kind, params, direct, { pending = "處理中…", success = "完成" } = {}) => {
-      if (!cfg?.relay) return send(direct, { pending, success });
+    async (kind, params, direct, { pending = "處理中…", success = "完成", context } = {}) => {
+      if (!cfg?.relay) return send(direct, { pending, success, context });
       if (!signer) {
         notify("error", "請先在右上角選擇帳號");
         return null;
       }
       notify("pending", `${pending}（手續費由平台代付）`, 0);
+      let submitted = false;
       try {
         const nonce = await contract.sigNonces(address);
         const action = makeAction(kind, { ...params, nonce, deadline: chainNow() + 600 });
         const sig = await signAction(signer, { chainId: cfg.chainId, contract: cfg.contract }, action);
+        submitted = true;
         const r = await relayAction(actionJson(action), sig);
         notify("success", success, 6000, txLink(r.txHash));
         refresh();
         return r;
       } catch (e) {
         // C-13：平台暫停代付（保留額度不足）→ 改由自己的錢包送出
-        if (e.code === "RELAY_DISABLED") return send(direct, { pending, success });
+        if (e.code === "RELAY_DISABLED") return send(direct, { pending, success, context });
         console.error(e);
         // 合約會拒絕的操作：服務回傳錯誤名稱，轉成白話訊息
         const name = e.code === "RELAY_REJECTED" ? e.detail : null;
-        notify("error", name ? explainError({ revert: { name } }, contract.interface) : explainError(e, contract.interface), 6000);
+        notify("error", name ? explainError({ code: "CALL_EXCEPTION", revert: { name } }, contract.interface, context) : submitted ? explainTransactionError(e, contract.interface, context) : explainError(e, contract.interface, context), 6000);
         return null;
       }
     },

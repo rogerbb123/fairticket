@@ -1,3 +1,4 @@
+import { isId, parseTicketId } from "../lib/ids";
 // 票券真偽查詢（公開）＋轉讓連結的落地頁
 // 對應「臉書讓票社團假票詐騙」：任何人不用登入就能用票號查這張票是否存在、屬於哪場哪區、原價多少、目前能不能入場。
 // 朋友把票轉給你時，會傳這個頁面的連結；你用自己的帳號打開，就能在這裡確認並付款（錢與票在同一筆交易交換）。
@@ -16,15 +17,19 @@ const ZERO = "0x0000000000000000000000000000000000000000";
 export default function CheckTicket() {
   const { tokenId } = useParams();
   const nav = useNavigate();
+  const [inputError, setInputError] = useState("");
   const [input, setInput] = useState(tokenId || "");
   return (
     <div className="page mid check-page">
       <h1 className="page-title">票券查詢</h1>
-      <form className="check-form" onSubmit={(e) => { e.preventDefault(); // 接受 12、000012、No.000012、#12 等寫法，只取數字
-        const n = input.replace(/\D/g, ""); if (n) nav(`/check/${Number(n)}`); }}>
+      <form className="check-form" onSubmit={(e) => { e.preventDefault(); // 接受完整票號格式，避免把錯誤輸入誤認成另一張票
+        const id = parseTicketId(input);
+        if (!id) { setInputError("請輸入票號，例如 No.000012"); return; }
+        setInputError(""); nav(`/check/${id}`); }}>
         <input inputMode="numeric" value={input} onChange={(e) => setInput(e.target.value)} placeholder="票號，例如 No.000012" aria-label="票號" />
         <button className="btn">查詢</button>
       </form>
+      {inputError && <p className="hint" role="alert">{inputError}</p>}
       <div className={tokenId ? "check-cols" : ""}>
       {tokenId && <div><Result key={tokenId} tokenId={tokenId} /></div>}
       <div className="rules-block">
@@ -44,7 +49,7 @@ function Result({ tokenId }) {
   const { contract, address, signer, send, notify, chainNow, cfg } = useApp();
   const [busy, setBusy] = useState(false);
   const { data, error, loading } = useLoad(async () => {
-    if (!/^\d+$/.test(tokenId)) return { notFound: true };
+    if (!isId(tokenId)) return { invalid: true };
     const t = await contract.tickets(tokenId);
     if (Number(t.eventId) === 0) return { notFound: true };
     const eventId = Number(t.eventId);
@@ -57,6 +62,7 @@ function Result({ tokenId }) {
 
   if (loading && !data) return <Loading text="查詢中…" />;
   if (error) return <div className="check-result bad"><ShieldAlert size={28} aria-hidden /><div>查詢失敗，請確認網路後再試。</div></div>;
+  if (data.invalid) return <div className="notice bad">票號格式不正確</div>;
   if (data.notFound) {
     return (
       <div className="check-result bad">

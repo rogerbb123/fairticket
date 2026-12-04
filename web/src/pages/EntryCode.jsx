@@ -1,3 +1,4 @@
+import { isId } from "../lib/ids";
 // F5 入場碼：每 30 秒簽出新的 QR code（CK-1）
 // 示範帳號／匯入私鑰：錢包直接簽（FT1）。MetaMask：錢包簽一次授權給手機上的臨時入場金鑰，之後由金鑰簽（FT2）。
 import { useEffect, useRef, useState } from "react";
@@ -31,7 +32,9 @@ function Content() {
   const signedWindow = useRef(null);
 
   const { data, error, loading } = useLoad(async () => {
+    if (!isId(tokenId)) return null;
     const t = await contract.tickets(tokenId);
+    if (Number(t.eventId) === 0) return null;
     const owner = await contract.ownerOf(tokenId).catch(() => null);
     const [meta, ev] = await Promise.all([getEventMeta(Number(t.eventId)), loadEvent(contract, Number(t.eventId))]);
     const zone = Number(t.zone), seatNo = Number(t.seat);
@@ -96,6 +99,7 @@ function Content() {
 
   if (loading && !data) return <Loading shape="ticket" />;
   if (error) return <ErrorBox error={error} />;
+  if (!data) return <div className="notice">{isId(tokenId) ? "查無此票" : "找不到這張票"}</div>;
   if (!isOwner) return <div className="notice bad">這張票不在你的錢包裡。<Link to="/me">回到我的票券</Link></div>;
   if (data.used) return <div className="notice ok">這張票已經入場使用過了。</div>;
 

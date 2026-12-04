@@ -4,7 +4,7 @@ import { useApp, useLoad } from "../lib/app";
 import { KIND } from "../lib/relay";
 import { listEventMeta } from "../lib/api";
 import { fmtTime, loadEvent, mec, queryLogs, short, ticketNo, zoneLabel } from "../lib/chain";
-import { CopyButton, ErrorBox, Loading, NeedAccount } from "../components/ui";
+import { TxButton, CopyButton, ErrorBox, Loading, NeedAccount } from "../components/ui";
 
 export default function WalletPage() {
   return (
@@ -34,13 +34,13 @@ function Content() {
         <div className="wallet-main">
           <div className="wallet-k">待提領</div>
           <div className="wallet-v">{mec(data.credits)}</div>
-        <button className="btn wallet-btn" disabled={data.credits === 0n}
+        <TxButton className="btn wallet-btn" disabled={data.credits === 0n}
           onClick={() => act(KIND.withdraw, {}, (c) => c.withdraw(), { pending: "提領中…", success: "已提領到你的錢包" })}>
           {data.credits === 0n ? "目前沒有可提領的款項" : `提領 ${mec(data.credits)}`}
-        </button>
+        </TxButton>
         </div>
         <dl className="wallet-stub">
-          <div><dt>錢包餘額</dt><dd>{mec(data.balance)}</dd></div>
+          <div><dt>錢包餘額</dt><dd>{mec((data.balance / 10n ** 12n) * 10n ** 12n)}</dd></div>
           <div><dt>網路</dt><dd>{cfg.chainId === 31337 ? "本機測試鏈" : "ME Network 測試網"}</dd></div>
           <div><dt>地址</dt><dd><code>{short(address)}</code></dd></div>
         </dl>

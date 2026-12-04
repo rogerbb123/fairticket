@@ -11,7 +11,7 @@ import { posterSrc } from "../data/photos";
 import { AppealBox, reasonLabel } from "../components/Transparency";
 import { KIND } from "../lib/relay";
 import { explainError } from "../lib/errors";
-import { ErrorBox, Loading, NeedAccount } from "../components/ui";
+import { TxButton, ErrorBox, Loading, NeedAccount } from "../components/ui";
 
 export default function MyTickets() {
   return (
@@ -97,6 +97,7 @@ function Content() {
   return data.map(({ ev, meta, title, entries, orders, owned, offers, released, revoked, transferred, fee }) => {
     const pending = orders.filter((o) => o.state === "pending");
     const refunded = orders.filter((o) => o.state === "refunded");
+    if (!pending.length && !refunded.length && !entries.length && !owned.length && !offers.length && !released.length && !revoked.length && !transferred.length && !fee) return null;
     const d = new Date(ev.startTime * 1000);
     return (
       // F4：每場活動一段，持票狀態直接顯示於票面
@@ -109,15 +110,14 @@ function Content() {
           <div className="mt-tickets">
             {owned.map((t) => {
               const zone = ev.zones[t.zone || 0];
-              const top = ev.zones.length > 1 && ev.zones.every((z) => z.price <= zone.price);
               const info = zoneInfo(meta, ev, t.zone || 0);
               return (
                 <div key={t.tokenId} className="mt-ticket">
                   <HeldTicket ev={ev} meta={meta} t={t} holder={holder} info={info}
-                    ribbon={t.companion ? "陪同" : zone?.accessible ? "無障礙" : top ? "VIP" : null} />
+                    ribbon={t.companion ? "陪同" : zone?.accessible ? "無障礙" : info.tier || null} />
                   <div className="mt-actions">
                     {ev.status === "Cancelled" && !t.refunded ? (
-                      <button className="btn small press" onClick={() => send((c) => c.refundCancelledTicket(t.tokenId), { success: "退款已記入錢包，可到「錢包」提領" })}>申請退款</button>
+                      <TxButton className="btn small press" onClick={() => send((c) => c.refundCancelledTicket(t.tokenId), { success: "退款已記入錢包，可到「錢包」提領" })}>申請退款 {mec(ev.zones[t.zone]?.price ?? ev.price)}</TxButton>
                     ) : !t.used && ev.status === "Drawn" ? (
                       <>
                         <Link className="btn small press" to={`/ticket/${t.tokenId}`}>出示入場碼</Link>
@@ -138,7 +138,7 @@ function Content() {
                 <span className="badge brand">{ev.status === "Cancelled" ? "活動已取消" : "電腦配位中…"}</span>
               </div>
               {ev.status === "Cancelled" && (
-                <button className="btn small" onClick={() => send((c) => c.settleBatch(ev.id, 40), { success: "全額退款已記入錢包" })}>申請全額退款</button>
+                <TxButton className="btn small" onClick={() => send((c) => c.settleBatch(ev.id, 40), { success: "全額退款已記入錢包" })}>申請全額退款 {mec(pending.reduce((sum, o) => sum + ev.zones[o.zone].price * BigInt(o.qty), 0n))}</TxButton>
               )}
             </li>
           )}
@@ -158,9 +158,9 @@ function Content() {
                 <span className="badge warn">{ev.status === "Drawn" && chainNow() >= ev.startTime ? "沒有配對成功，請取回後入場" : "已釋出，等待配對"}</span>
               </div>
               {ev.status === "Cancelled" && !t.refunded && (
-                <button className="btn small" onClick={() => send((c) => c.refundCancelledTicket(t.tokenId), { success: "退款已記入錢包" })}>申請退款</button>
+                <TxButton className="btn small" onClick={() => send((c) => c.refundCancelledTicket(t.tokenId), { success: "退款已記入錢包" })}>申請退款 {mec(ev.zones[t.zone]?.price ?? ev.price)}</TxButton>
               )}
-              {ev.status === "Drawn" && <button className="btn small ghost" onClick={() => reclaim(ev, t)}>取回</button>}
+              {ev.status === "Drawn" && <TxButton className="btn small ghost" onClick={() => reclaim(ev, t)}>取回</TxButton>}
             </li>
           ))}
           {transferred.map((x) => (
@@ -181,13 +181,13 @@ function Content() {
           {fee > 0n && (
             <li className="row between">
               <span>退票手續費與轉讓抽成 {mec(fee)}<br /><span className="small muted">活動取消，全數退回</span></span>
-              <button className="btn small" onClick={() => send((c) => c.refundReturnFee(ev.id, address), { success: "已退回，款項已記入錢包" })}>領回 {mec(fee)}</button>
+              <TxButton className="btn small" onClick={() => send((c) => c.refundReturnFee(ev.id, address), { success: "已退回，款項已記入錢包" })}>領回 {mec(fee)}</TxButton>
             </li>
           )}
           {ev.status === "Drawn" && chainNow() < ev.startTime && offers.map((t) => (
             <li key={`o${t.tokenId}`} className="stack">
               <div>朋友想把 <b>{seatLabel(meta, ev, t)}</b> 轉給你，價格 <b>{mec(t.offerPrice)}</b></div>
-              <button className="btn small" onClick={() => acceptOffer(ev, t)}>確認並付款 {mec(t.offerPrice)}</button>
+              <TxButton className="btn small" onClick={() => acceptOffer(ev, t)}>確認並付款 {mec(t.offerPrice)}</TxButton>
             </li>
           ))}
         </ul>
@@ -225,7 +225,7 @@ function HeldTicket({ ev, meta, t, holder, info, ribbon }) {
         <span className="mt-front" aria-hidden={flipped}>
           <span className="mt-art">
             {poster ? <img src={poster} alt="" loading="lazy" /> : <Mascot className="er-mascot" />}
-            <span className={`mt-status${t.used ? " mt-used" : ""}`}>{t.used ? "已使用" : "● 持票中"}</span>
+            <span className={`mt-status${t.used ? " mt-used" : ""}`}>{t.used ? "● 已使用" : "● 持票中"}</span>
             <span className="mt-when">
               <span className="mt-date">{d.getMonth() + 1}/{d.getDate()}</span>
               <span>週{d.toLocaleString("zh-TW", { weekday: "narrow" })} {d.toLocaleString("zh-TW", { hour: "2-digit", minute: "2-digit", hour12: false })}{meta?.venue && `・${meta.venue}`}</span>
@@ -261,7 +261,9 @@ function EntryRow({ ev, meta, en, queue, send, atLimit, gone }) {
   const { act, chainNow } = useApp();
   const started = chainNow() >= ev.startTime;
   const zone = en.zone || 0;
-  const price = ev.zones[zone]?.price ?? ev.price;
+  const p1 = ev.zones[en.pref1]?.price ?? ev.price;
+  const p2 = ev.zones[en.pref2]?.price ?? 0n;
+  const price = ev.mode === "lottery" ? (p1 > p2 ? p1 : p2) : ev.zones[zone]?.price ?? ev.price;
   const zoneName = ev.mode === "batch" ? `${zoneInfo(meta, ev, zone).name} ` : "";
   const isWinnerSlot = ev.mode === "lottery" && en.assigned !== 255;
   const wonZone = isWinnerSlot && ev.zones.length > 1 ? `（${zoneInfo(meta, ev, en.assigned).name}）` : "";
@@ -270,7 +272,7 @@ function EntryRow({ ev, meta, en, queue, send, atLimit, gone }) {
     text = `${zoneName}活動已取消`;
     if (!en.withdrawn && !en.settled) {
       badge = <span className="badge bad">可退款</span>;
-      actions = <button className="btn small" onClick={() => send((c) => c.refundCancelled(ev.id, zone, en.position), { success: "全額退款已記入錢包" })}>申請全額退款</button>;
+      actions = <TxButton className="btn small" onClick={() => send((c) => c.refundCancelled(ev.id, zone, en.position), { success: "全額退款已記入錢包" })}>申請全額退款 {mec(price)}</TxButton>;
     } else badge = <span className="badge">已處理</span>;
   } else if (ev.status !== "Drawn") {
     text = ev.status === "Drawing" || ev.status === "Closed" ? "登記已截止，等待開獎" : "已登記，等待抽選";
@@ -290,8 +292,8 @@ function EntryRow({ ev, meta, en, queue, send, atLimit, gone }) {
     badge = <span className="badge ok">中籤</span>;
     actions = (
       <div className="row">
-        <button className="btn small" onClick={() => act(KIND.claim, { a: ev.id, b: en.position }, (c) => c.claim(ev.id, en.position), { pending: "領票中…", success: "已領票！" })}>領票</button>
-        {(!started || atLimit) && <button className="btn small ghost" onClick={() => act(KIND.leaveQueue, { a: ev.id, b: 0, c: en.position }, (c) => c.leaveQueue(ev.id, 0, en.position), { success: "已放棄，全額退款已記入錢包" })}>放棄並退款</button>}
+        <TxButton className="btn small" onClick={() => act(KIND.claim, { a: ev.id, b: en.position }, (c) => c.claim(ev.id, en.position), { pending: "領票中…", success: "已領票！" })}>領票</TxButton>
+        {(!started || atLimit) && <TxButton className="btn small ghost" onClick={() => act(KIND.leaveQueue, { a: ev.id, b: 0, c: en.position }, (c) => c.leaveQueue(ev.id, 0, en.position), { success: "已放棄，全額退款已記入錢包" })}>放棄並退款 {mec(price)}</TxButton>}
       </div>
     );
     hint = !started ? "請在活動開始前領票或放棄" : atLimit ? "已達上限，可以放棄並全額退款" : "活動已開始，不能放棄";
@@ -300,7 +302,7 @@ function EntryRow({ ev, meta, en, queue, send, atLimit, gone }) {
     text = <><b>候補第 {rank} 位・{zoneInfo(meta, ev, zone).name}</b><span className="small muted">有人釋出票時，依順序以原價配給你，配到會通知。</span></>;
     badge = <span className="badge warn mt-waiting-badge">候補中</span>;
     waiting = true;
-    actions = <button className="btn small ghost" onClick={() => act(KIND.leaveQueue, { a: ev.id, b: zone, c: en.position }, (c) => c.leaveQueue(ev.id, zone, en.position), { success: "已退出候補，全額退款已記入錢包" })}>退出候補並退款 {mec(price)}</button>;
+    actions = <TxButton className="btn small ghost" onClick={() => act(KIND.leaveQueue, { a: ev.id, b: zone, c: en.position }, (c) => c.leaveQueue(ev.id, zone, en.position), { success: "已退出候補，全額退款已記入錢包" })}>退出候補並退款 {mec(price)}</TxButton>;
   }
   return (
     <li className={waiting ? "mt-waiting" : "stack"}>

@@ -1,3 +1,4 @@
+import { isId } from "../lib/ids";
 // O3 活動管理：統計、結束登記、上傳種子開獎、分批排序、驗票人員、取消活動（LT-3～LT-6、EV-3、EV-5、AD-3）
 // 分批搶購：各票區銷售、待配位訂單、手動結算
 import { useEffect, useRef, useState } from "react";
@@ -9,7 +10,7 @@ import { zoneMeta } from "./OrgCreate";
 import { OrganizerAppeals } from "../components/Transparency";
 import { REFUND_REASONS } from "../lib/config";
 import { fmtCountdown, fmtTime, loadEvent, loadQueue, loadTickets, mec, priceRange, queryLogs, short, zoneInfo } from "../lib/chain";
-import { ErrorBox, Loading, ModeBadge, NeedAccount, StatusBadge } from "../components/ui";
+import { TxButton, ErrorBox, Loading, ModeBadge, NeedAccount, StatusBadge } from "../components/ui";
 import { MoneyFlow } from "../components/Motion";
 import { posterSrc } from "../data/photos";
 import { GalleryEditor, ImagePicker, SectionsEditor, badImageUrl, resolveMedia } from "../components/MediaFields";
@@ -35,8 +36,12 @@ function Content() {
   const now = useNow();
   const [gateInput, setGateInput] = useState("");
   const [drawing, setDrawing] = useState(false);
+  const seedInput = useRef(null);
+  const revealLock = useRef(false);
+  const [revealing, setRevealing] = useState(false);
 
   const { data, error, loading } = useLoad(async () => {
+    if (!isId(id)) return null;
     const ev = await loadEvent(contract, id);
     if (!ev) return null;
     const [meta, queue, tickets, block, gateLogs, released, transferred, checked, escrow, revenue] = await Promise.all([
@@ -71,7 +76,7 @@ function Content() {
       ev, meta, block, escrow, revenue, batch, unclaimed,
       gates: [...gates].filter(([, on]) => on).map(([g]) => g),
       stats: {
-        entrants: queue.length,
+        entrants: ev.entrants,
         winners: ev.winners,
         waiting, sold,
         transfers: released.length + transferred.length,
@@ -91,6 +96,9 @@ function Content() {
   const checkinRate = stats.sold ? Math.round((stats.checkins / stats.sold) * 100) : 0;
 
   async function reveal(file) {
+    if (revealLock.current) return;
+    revealLock.current = true;
+    setRevealing(true);
     try {
       const doc = JSON.parse(await file.text());
       if (!doc.seed || keccak256(doc.seed) !== ev.seedCommit) return notify("error", "這個種子檔不屬於這場活動（與建立時的承諾不符）", 6000);
@@ -98,18 +106,19 @@ function Content() {
       if (rc) await drawAll(); // 公開種子後直接接著排序，主辦方不用再按一次
     } catch {
       notify("error", "無法讀取種子檔，請確認檔案正確");
-    }
+    } finally { revealLock.current = false; setRevealing(false); }
   }
 
   async function drawAll() {
     setDrawing(true);
-    for (let i = 0; i < 100; i++) {
-      const s = Number(await contract.statusOf(ev.id));
-      if (s !== 3) break;
-      const rc = await send((c) => c.draw(ev.id, 50), { pending: `排序中（第 ${i + 1} 批）…`, success: "排序完成" });
-      if (!rc) break;
-    }
-    setDrawing(false);
+    try {
+      for (let i = 0; i < 100; i++) {
+        const s = Number(await contract.statusOf(ev.id));
+        if (s !== 3) break;
+        const rc = await send((c) => c.draw(ev.id, 50), { pending: `排序中（第 ${i + 1} 批）…`, success: "排序完成" });
+        if (!rc) break;
+      }
+    } finally { setDrawing(false); }
   }
 
   async function travel(seconds) {
@@ -126,9 +135,9 @@ function Content() {
     }
   }
 
-  function addGate(addr) {
+  async function addGate(addr) {
     if (!isAddress(addr)) return notify("error", "請輸入正確的錢包地址");
-    send((c) => c.setGate(ev.id, addr, true), { success: "已新增驗票人員" });
+    await send((c) => c.setGate(ev.id, addr, true), { success: "已新增驗票人員" });
     setGateInput("");
   }
 
@@ -173,7 +182,7 @@ function Content() {
         <div className="stat"><div className="k">候補中</div><div className="v">{stats.waiting}</div></div>
         <div className="stat"><div className="k">轉讓數</div><div className="v">{stats.transfers}</div></div>
         <div className="stat"><div className="k">核銷率</div><div className="v">{checkinRate}%</div></div>
-        <div className="stat"><div className="k">代管金額</div><div className="v" style={{ fontSize: "1rem" }}>{mec(escrow)}</div></div>
+        <div className="stat"><div className="k">代管金額</div><div className="v">{mec(escrow)}</div></div>
       </div>
 
       <div className="card" id="org-flow">
@@ -185,24 +194,25 @@ function Content() {
           <li>分批排序：處理完所有登記者後，前 {ev.supply} 名中籤，其餘依序候補</li>
         </ol>
         {(ev.status === "Registering" || ev.status === "Created") && (
-          <button className="btn block" disabled={now < ev.regEnd} onClick={() => send((c) => c.closeRegistration(ev.id), { success: "登記已結束" })}>
+          <TxButton className="btn block" disabled={now < ev.regEnd} onClick={() => send((c) => c.closeRegistration(ev.id), { success: "登記已結束" })}>
             {now < ev.regEnd ? `結束登記（${fmtCountdown(ev.regEnd - now)} 後可按）` : "結束登記"}
-          </button>
+          </TxButton>
         )}
         {ev.status === "Closed" && !revealExpired && (
           <div className="stack">
             <p className="small">開獎區塊 #{ev.drawBlock}，目前區塊 #{block}。{block <= ev.drawBlock ? `還要等 ${ev.drawBlock - block + 1} 個區塊。` : "可以上傳種子了。"}</p>
-            <label className="btn block" style={{ cursor: block > ev.drawBlock ? "pointer" : "not-allowed", opacity: block > ev.drawBlock ? 1 : 0.45 }}>
-              上傳種子檔並開獎
-              <input type="file" accept="application/json" hidden disabled={block <= ev.drawBlock} onChange={(e) => e.target.files[0] && reveal(e.target.files[0])} />
-            </label>
+            <button type="button" className="btn block" disabled={block <= ev.drawBlock || revealing || drawing} onClick={() => seedInput.current?.click()}>
+              {revealing || drawing ? "開獎中…" : "上傳種子檔並開獎"}
+            </button>
+            <input ref={seedInput} type="file" accept="application/json" hidden disabled={block <= ev.drawBlock || revealing || drawing}
+              onChange={(e) => { const file = e.target.files[0]; e.target.value = ""; if (file) void reveal(file); }} />
           </div>
         )}
         {ev.status === "Closed" && revealExpired && (
-          <button className="btn danger block" onClick={() => send((c) => c.cancelIfNotRevealed(ev.id), { success: "活動已取消，登記者可全額退款" })}>已逾期未開獎：取消活動並開放退款</button>
+          <TxButton className="btn danger block" onClick={() => send((c) => c.cancelIfNotRevealed(ev.id), { success: "活動已取消，登記者可全額退款" })}>已逾期未開獎：取消活動並開放退款</TxButton>
         )}
         {ev.status === "Drawing" && (
-          <button className="btn block" disabled={drawing} onClick={drawAll}>{drawing ? "排序中…" : `執行排序（已處理 ${ev.drawCursor}/${stats.entrants}）`}</button>
+          <TxButton className="btn block" disabled={drawing} onClick={drawAll}>{drawing ? "排序中…" : `執行排序（已處理 ${ev.drawCursor}/${stats.entrants}）`}</TxButton>
         )}
         {ev.status === "Drawn" && <div className="notice ok">抽選完成。<Link to={`/verify/${ev.id}`}>到公開驗證頁重算結果</Link></div>}
       </div>
@@ -217,16 +227,16 @@ function Content() {
           {gates.map((g) => (
             <li key={g} className="row between">
               <code>{g}</code>
-              <button className="btn small ghost" onClick={() => send((c) => c.setGate(ev.id, g, false), { success: "已移除" })}>移除</button>
+              <TxButton className="btn small ghost" onClick={() => send((c) => c.setGate(ev.id, g, false), { success: "已移除" })}>移除</TxButton>
             </li>
           ))}
         </ul>
         <div className="row" style={{ marginTop: 8 }}>
           <input style={{ flex: 1, minWidth: 0 }} value={gateInput} onChange={(e) => setGateInput(e.target.value.trim())} placeholder="驗票錢包地址 0x…" />
-          <button className="btn small" onClick={() => addGate(gateInput)}>新增</button>
+          <TxButton className="btn small" onClick={() => addGate(gateInput)}>新增</TxButton>
         </div>
-        {address && !gates.some((g) => g.toLowerCase() === address.toLowerCase()) && <button className="btn small ghost" style={{ marginTop: 8, marginRight: 8 }} onClick={() => addGate(address)}>把我自己加為驗票人員</button>}
-        {demoGate && !gates.includes(demoGate) && <button className="btn small ghost" style={{ marginTop: 8 }} onClick={() => addGate(demoGate)}>加入 demo 驗票帳號</button>}
+        {address && !gates.some((g) => g.toLowerCase() === address.toLowerCase()) && <TxButton className="btn small ghost" style={{ marginTop: 8, marginRight: 8 }} onClick={() => addGate(address)}>把我自己加為驗票人員</TxButton>}
+        {demoGate && !gates.includes(demoGate) && <TxButton className="btn small ghost" style={{ marginTop: 8 }} onClick={() => addGate(demoGate)}>加入 demo 驗票帳號</TxButton>}
       </div>
 
       {ev.status === "Drawn" && now < ev.startTime && <RefundWindowCard ev={ev} now={now} />}
@@ -239,18 +249,18 @@ function Content() {
         {ev.status === "Drawn" && now >= ev.startTime && unclaimed.length > 0 && (
           <div className="notice" style={{ marginBottom: 10 }}>
             <p className="small" style={{ marginTop: 0 }}>還有 <b>{unclaimed.length}</b> 位中籤者未領票。活動開始後視為成交：代為領票後，票會發到中籤者的錢包，票款才會算進可結算的金額。</p>
-            <button className="btn small" onClick={claimAll}>代為領票（{unclaimed.length} 筆）</button>
+            <TxButton className="btn small" onClick={claimAll}>代為領票（{unclaimed.length} 筆）</TxButton>
           </div>
         )}
-        <button className="btn ghost block" disabled={ev.status !== "Drawn" || now < ev.startTime || revenue === 0n}
-          onClick={() => send((c) => c.settleRevenue(ev.id), { success: "票款已記入你的錢包，可到「錢包」提領" })}>結算票款</button>
+        <TxButton className="btn ghost block" disabled={ev.status !== "Drawn" || now < ev.startTime || revenue === 0n}
+          onClick={() => send((c) => c.settleRevenue(ev.id), { success: "票款已記入你的錢包，可到「錢包」提領" })}>結算票款 {mec(revenue)}</TxButton>
       </div>
 
       {ev.status !== "Cancelled" && now < ev.startTime && (
         <div className="card">
           <h2>取消活動</h2>
           <p className="small">取消後所有已付款者都能領回全額，無法復原。</p>
-          <button className="btn danger block" onClick={() => window.confirm("確定取消活動？所有人都會全額退款，且無法復原。") && send((c) => c.cancelEvent(ev.id), { success: "活動已取消" })}>取消活動</button>
+          <TxButton className="btn danger block" onClick={() => window.confirm("確定取消活動？所有人都會全額退款，且無法復原。") && send((c) => c.cancelEvent(ev.id), { success: "活動已取消" })}>取消活動</TxButton>
         </div>
       )}
 
@@ -284,7 +294,7 @@ function BatchPanel({ ev, meta, batch, stats, escrow, checkinRate, now }) {
         <div className="stat"><div className="k">沒搶到退款</div><div className="v">{batch.refunded}</div></div>
         <div className="stat"><div className="k">轉讓數</div><div className="v">{stats.transfers}</div></div>
         <div className="stat"><div className="k">核銷率</div><div className="v">{checkinRate}%</div></div>
-        <div className="stat"><div className="k">代管金額</div><div className="v" style={{ fontSize: "1rem" }}>{mec(escrow)}</div></div>
+        <div className="stat"><div className="k">代管金額</div><div className="v">{mec(escrow)}</div></div>
       </div>
 
       <div className="card" id="org-flow">
@@ -310,12 +320,12 @@ function BatchPanel({ ev, meta, batch, stats, escrow, checkinRate, now }) {
         <ol className="list small">
           <li>開賣：{fmtTime(ev.regStart)} {now < ev.regStart && <span className="badge">{fmtCountdown(ev.regStart - now)} 後</span>}</li>
           <li>停售：{fmtTime(ev.regEnd)}</li>
-          <li>每 {ev.batchSecs} 秒一批：一批結束後，身分驗證服務會自動結算（錨定區塊 → 用區塊雜湊洗牌 → 依序配位，張數不夠的訂單全額退款）</li>
+          <li>每 {ev.batchSecs} 秒一批：一批結束後，身分驗證服務會自動結算（錨定區塊 → 用區塊亂數洗牌 → 依序配位，張數不夠的訂單全額退款）</li>
         </ol>
         {batch.pending > 0 ? (
           <div className="stack">
             <p className="small">還有 <b>{batch.pending}</b> 筆訂單等待配位。自動結算沒反應時，可以手動處理（任何人都能按，結果一樣由鏈上亂數決定）。</p>
-            <button className="btn ghost block" onClick={() => send((c) => c.settleBatch(ev.id, 40), { pending: "結算中…", success: "已處理一步，還有剩的話請再按一次" })}>手動結算下一步</button>
+            <TxButton className="btn ghost block" onClick={() => send((c) => c.settleBatch(ev.id, 40), { pending: "結算中…", success: "已處理一步，還有剩的話請再按一次" })}>手動結算下一步</TxButton>
           </div>
         ) : (
           <div className="notice ok">目前沒有待配位的訂單。<Link to={`/verify/${ev.id}`}>到公開驗證頁重算每一批</Link></div>
@@ -455,7 +465,7 @@ function RefundWindowCard({ ev, now }) {
     if (!(u > now) || u > ev.startTime) return notify("error", "退票截止要在現在之後、活動開始之前");
     if (!(bps >= 0 && bps <= 1000)) return notify("error", "手續費請填 0–10%");
     if (open && (u < ev.refundUntil || bps > ev.refundFeeBps)) return notify("error", "已開放的退票期只能延長、手續費只能調低");
-    send((c) => c.openRefundWindow(ev.id, u, bps, reason), { pending: "開放退票中…", success: "已開放退票，持票人會在活動頁看到公告" });
+    return send((c) => c.openRefundWindow(ev.id, u, bps, reason), { pending: "開放退票中…", success: "已開放退票，持票人會在活動頁看到公告" });
   }
 
   return (
@@ -476,7 +486,7 @@ function RefundWindowCard({ ev, now }) {
           {REFUND_REASONS.map((r) => <option key={r.code} value={r.code}>{r.label}</option>)}
         </select>
       </div>
-      <button className="btn ghost block" onClick={submit}>{open ? "更新退票期" : "開放退票"}</button>
+      <TxButton className="btn ghost block" onClick={submit}>{open ? "更新退票期" : "開放退票"}</TxButton>
     </div>
   );
 }

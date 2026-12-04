@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { useApp } from "./lib/app";
 import { AccountPicker, Loading, Toast } from "./components/ui";
+import ErrorBoundary from "./components/ErrorBoundary";
 import Home from "./pages/Home";
 import EventPage from "./pages/EventPage";
 import EventSearch from "./components/EventSearch";
@@ -31,7 +32,7 @@ export default function App() {
   const loc = useLocation();
   const area = loc.pathname.startsWith("/org") ? "org" : loc.pathname.startsWith("/gate") ? "gate" : loc.pathname.startsWith("/live") ? "live" : "fan";
   const staff = area !== "fan"; // 主辦方後台、驗票、幕後：工作人員用，導覽列換成工作人員的選單
-  // 粉絲端與幕後是暗場（舞台燈），主辦方後台與驗票是淺色：色彩變數掛在 <html data-area>
+  // 粉絲端、主辦方後台、驗票與幕後皆為暖棕暗場：色彩變數掛在 <html data-area>
   useEffect(() => { document.documentElement.dataset.area = area; }, [area]);
   // 換頁回到頂端（活動卡片展開成活動頁時要從頂端開始）
   useEffect(() => { if (!loc.hash) window.scrollTo(0, 0); }, [loc.pathname, loc.hash]);
@@ -64,11 +65,11 @@ export default function App() {
 
       {isLocal && <ChainClock chainNow={chainNow} />}
       <main className={`shell area-${area}`}>
-        {bootError && <div className="notice bad" style={{ marginTop: 16 }}>無法連線到 FairTicket 服務：{bootError}。請確認身分驗證服務已啟動。</div>}
+        {bootError && <div className="notice bad" style={{ marginTop: 16 }}>{bootError}</div>}
         {!cfg && !bootError && <Loading text="連線中…" />}
         {cfg && <Inbox />}
         {cfg && (
-          <Suspense fallback={<Loading />}>
+          <ErrorBoundary key={loc.pathname}><Suspense fallback={<Loading />}>
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/events" element={<Events />} />
@@ -92,11 +93,11 @@ export default function App() {
             <Route path="/check/:tokenId" element={<CheckTicket />} />
             <Route path="*" element={<p className="page">找不到這個頁面。</p>} />
           </Routes>
-          </Suspense>
+          </Suspense></ErrorBoundary>
         )}
       </main>
 
-      {!staff && <SiteFooter />}
+      {(!staff || area === "org") && <SiteFooter />}
       {/* 手機版主選單：底部分頁列（電腦版在導覽列） */}
       {!staff && (
         <nav className="tabbar" aria-label="主選單">

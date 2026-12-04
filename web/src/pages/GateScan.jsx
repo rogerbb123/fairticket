@@ -12,7 +12,7 @@ import { syncGateSession } from "../lib/api";
 import { decodeEntryCode, recoverEntryHolder, windowOf } from "../lib/signing";
 import { normalizeLanes, offlineLaneAllows, offlineLaneOf } from "../lib/gate";
 import { errorName, explainError } from "../lib/errors";
-import { ErrorBox, Loading, NeedAccount } from "../components/ui";
+import { TxButton, ErrorBox, Loading, NeedAccount } from "../components/ui";
 import Mascot from "../components/Mascot";
 import { CountUp } from "../lib/motion";
 
@@ -170,7 +170,7 @@ function Content() {
             {data.own.map((e) => (
               <li key={e.id} className="row between">
                 <span>{name(e)}</span>
-                <button className="btn small" onClick={() => selfGate(e)}>授權自己驗票</button>
+                <TxButton className="btn small" onClick={() => selfGate(e)}>授權自己驗票</TxButton>
               </li>
             ))}
           </ul>
@@ -384,7 +384,7 @@ function Content() {
         </div>
       ))}
       {result && (
-        <div className={`gate-result ${result.ok ? "pass" : "fail"}`} onClick={() => { setResult(null); busy.current = false; }}>
+        <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setResult(null); busy.current = false; } }} className={`gate-result ${result.ok ? "pass" : "fail"}`} onClick={() => { setResult(null); busy.current = false; }}>
           <div>
             <Mascot mood={result.ok ? "jump" : "sad"} className="gate-mascot" />
             <div className="big">{result.ok ? "通過" : "不通過"}</div>
@@ -406,7 +406,7 @@ function Content() {
             <span className="gate-count"><CountUp value={count ?? 0} /></span>
             <span className="gate-count-k">今日已核銷（張）{pending.length > 0 && <>，待補送 <b>{pending.length}</b> 張</>}</span>
           </div>
-          <span className={`badge ${offline ? "bad" : "ok"}`}>{offline ? "離線" : "線上"}</span>
+          <span className={`gate-connection ${offline ? "bad" : "ok"}`}>● {offline ? "離線" : "線上"}</span>
         </div>
         <div className="row between small" style={{ marginTop: 8 }}>
           <span className="muted">離線名單：{snapshot ? `${Object.keys(snapshot.tickets).length} 張，${new Date(snapshot.at).toLocaleTimeString("zh-TW", { hour12: false })} 更新` : "尚未下載"}</span>
