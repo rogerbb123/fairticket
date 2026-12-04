@@ -321,6 +321,7 @@ hr { border: 0; border-top: 1px dashed var(--line); margin: 16px 0; }
 .btn.ghost:hover:not(:disabled) { box-shadow: inset 0 0 0 1.5px var(--st-2); }
 /* 複製、重新驗證完成後的短暫回饋：綠色字與外框 */
 .btn.is-copied, .btn.is-copied:hover:not(:disabled) { color: var(--ok); box-shadow: inset 0 0 0 1.5px currentColor; }
+.done-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 .btn.danger { background: var(--bad); color: var(--on-bad); }
 .btn.small { min-height: 36px; padding: 6px 14px; font-size: 0.9rem; }
 .press { transition: transform 0.18s var(--ease-bounce); }
@@ -960,7 +961,7 @@ textarea { min-height: 90px; resize: vertical; }
 .check-result.warn { background: var(--warn-soft); color: var(--warn); }
 .check-result.bad { background: var(--bad-soft); color: var(--bad); }
 .share-link { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: start; margin-top: 10px; }
-.share-link svg { background: var(--qr-paper); }
+.share-link > svg { background: var(--qr-paper); } /* 只給 QR 碼白底，不要套到按鈕裡的圖示 */
 .zone-edit { display: grid; gap: 6px; padding-bottom: 8px; border-bottom: 1px dashed var(--line); }
 .appeal { display: grid; gap: 8px; padding: 12px; background: var(--surface-2); }
 .appeal textarea { min-height: 70px; }

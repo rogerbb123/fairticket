@@ -289,7 +289,7 @@ function BatchVerify({ ev, meta, result, refresh, loading, address, cfg }) {
   );
 }
 
-/** 重新驗證：重算時畫面內容不變，所以按鈕本身要顯示「驗證中…」與「✓ 已重新驗證」 */
+/** 重新驗證：重算時畫面內容不變，所以按鈕本身要顯示「驗證中…」與「● 已重新驗證」 */
 function RefreshButton({ refresh, loading }) {
   const [phase, setPhase] = useState(""); // "" | "asked"（已按、還沒開始讀）| "running" | "done"
   const timer = useRef(null);
@@ -305,7 +305,7 @@ function RefreshButton({ refresh, loading }) {
   return (
     <button className={`btn ghost verify-refresh${phase === "done" ? " is-copied" : ""}`} disabled={busy} aria-live="polite"
       onClick={() => { clearTimeout(timer.current); setPhase("asked"); refresh(); }}>
-      {busy ? "驗證中…" : phase === "done" ? "✓ 已重新驗證" : "重新驗證"}
+      {busy ? "驗證中…" : phase === "done" ? <><span className="done-dot" aria-hidden />已重新驗證</> : "重新驗證"}
     </button>
   );
 }
