@@ -2,7 +2,7 @@
 import { Link } from "react-router-dom";
 import { loadBurners, useApp, useLoad } from "../lib/app";
 import { listEventMeta, requestPass } from "../lib/api";
-import { fmtTime, loadAllEvents, loadMyOrders, loadTransfersOut, loadQueue, loadTickets, mec, queryLogs, refundOpen, seatLabel, short, waitlistRank, zoneInfo } from "../lib/chain";
+import { fmtTime, loadAllEvents, loadMyOrders, loadTransfersOut, loadQueue, loadTickets, mec, queryLogs, refundOpen, seatLabel, short, ticketNo, waitlistRank, zoneInfo } from "../lib/chain";
 import { useEffect, useRef, useState } from "react";
 import { useTilt } from "../lib/motion";
 import { QRCodeSVG } from "qrcode.react";
@@ -165,14 +165,14 @@ function Content() {
           ))}
           {transferred.map((x) => (
             <li key={`x${x.tokenId}`} className="row between">
-              <span>{x.t ? seatLabel(meta, ev, x.t) : `票券 #${x.tokenId}`}<br /><span className="small muted">{x.viaPool ? "釋出後由候補者以原價接手" : `已轉給 ${short(x.to)}`}</span></span>
+              <span>{x.t ? seatLabel(meta, ev, x.t) : `票號 ${ticketNo(x.tokenId)}`}<br /><span className="small muted">{x.viaPool ? "釋出後由候補者以原價接手" : `已轉給 ${short(x.to)}`}</span></span>
               <span className="badge">已轉讓</span>
             </li>
           ))}
           {revoked.map((r) => (
             <li key={`r${r.tokenId}`} className="stack">
               <div className="row between">
-                <span>票券 #{r.tokenId} 已被主辦方取消<br /><span className="small muted">原因：{reasonLabel(r.reasonCode)}，已全額退款</span></span>
+                <span>票號 {ticketNo(r.tokenId)} 已被主辦方取消<br /><span className="small muted">原因：{reasonLabel(r.reasonCode)}，已全額退款</span></span>
                 <span className="badge bad">已取消</span>
               </div>
               <AppealBox eventId={ev.id} tokenId={r.tokenId} />
@@ -216,7 +216,7 @@ function HeldTicket({ ev, meta, t, holder, info, ribbon }) {
   const tilt = useTilt(4); // 滑鼠移到票上會傾斜，聚光燈跟著移動；傾斜和翻面合在 .mt-faces 同一個 transform
   const d = new Date(ev.startTime * 1000);
   const poster = posterSrc(meta?.poster_url);
-  const no = `No.${String(t.tokenId).padStart(6, "0")}`;
+  const no = ticketNo(t.tokenId);
   return (
     <div className="tiltable" {...tilt}>
     <button type="button" className="mt-flip" aria-label={`票券 ${no}，按一下翻面`}
@@ -237,7 +237,7 @@ function HeldTicket({ ev, meta, t, holder, info, ribbon }) {
               <span><span className="mt-label">票區</span><strong>{info.name}</strong>{ribbon && <small>{ribbon}</small>}</span>
               <span><span className="mt-label">座號</span><strong>{t.seat ? String(t.seat).padStart(3, "0") : "配位中"}</strong></span>
             </span>
-            <span className="mt-no">{no}</span>
+            <span className="mt-no">票號 {no}</span>
           </span>
           <i className="tk-glare" aria-hidden />
         </span>

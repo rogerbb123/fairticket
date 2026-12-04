@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useApp } from "../lib/app";
 import { listEventMeta } from "../lib/api";
-import { queryLogs } from "../lib/chain";
+import { queryLogs, ticketNo } from "../lib/chain";
 import { reasonLabel } from "./Transparency";
 
 // 已看過的位置存在這個瀏覽器（每個部署、每個帳號各一份）。讀寫失敗（私密視窗等）就當作沒看過
@@ -47,11 +47,11 @@ export default function Inbox() {
       const list = [
         ...matched.filter((l) => l.args.buyer.toLowerCase() === me).map((l) => ({
           block: l.blockNumber, kind: "ok",
-          text: `候補配到票：${title(Number(l.args.eventId))} 票號 #${l.args.tokenId}（以原價配給你）`,
+          text: `候補配到票：${title(Number(l.args.eventId))} 票號 ${ticketNo(l.args.tokenId)}（以原價配給你）`,
         })),
         ...revoked.filter((l) => l.args.wallet.toLowerCase() === me).map((l) => ({
           block: l.blockNumber, kind: "bad",
-          text: `你在${title(Number(l.args.eventId))}的票號 #${l.args.tokenId} 被主辦方取消（${reasonLabel(l.args.reasonCode)}），已全額退款到錢包；有疑問可以在「我的票券」申訴`,
+          text: `你在${title(Number(l.args.eventId))}的票號 ${ticketNo(l.args.tokenId)} 被主辦方取消（${reasonLabel(l.args.reasonCode)}），已全額退款到錢包；有疑問可以在「我的票券」申訴`,
         })),
       ].sort((a, b) => a.block - b.block);
       if (alive) setItems(list);

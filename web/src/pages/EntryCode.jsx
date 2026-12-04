@@ -5,7 +5,7 @@ import { Link, useParams } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
 import { useApp, useLoad, useNow } from "../lib/app";
 import { getEventMeta } from "../lib/api";
-import { loadEvent, zoneInfo, zoneLabel } from "../lib/chain";
+import { loadEvent, ticketNo, zoneInfo, zoneLabel } from "../lib/chain";
 import { areaOfSeat } from "../lib/tiers";
 import { posterSrc } from "../data/photos";
 import { Wallet } from "ethers";
@@ -150,7 +150,7 @@ function Content() {
         </dl>
         {data.obstructed && <p className="pass-note">這區視線部分受限</p>}
       </div>
-      <p className="pass-foot">No.{String(tokenId).padStart(6, "0")}{data.onePerHolder && "・本場一人只能入場一張"}</p>
+      <p className="pass-foot">票號 {ticketNo(tokenId)}{data.onePerHolder && "・本場一人只能入場一張"}</p>
       <details className="small pass-raw">
         <summary>入場碼文字</summary>
         <code>{code}</code>

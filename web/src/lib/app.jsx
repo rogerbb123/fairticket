@@ -93,6 +93,8 @@ export function AppProvider({ children }) {
   const provider = useMemo(() => {
     if (!cfg) return null;
     const req = new FetchRequest(`${PASS_URL}/v1/rpc`);
+    // 身分驗證服務限流（429）時 ethers 會自動退避重試；記下時間，讓「載入中」改說明正在重試，不像當掉
+    req.retryFunc = async () => { rateLimitedAt = Date.now(); window.dispatchEvent(new Event("ft-rate-limited")); return true; };
     return new JsonRpcProvider(req, Network.from(cfg.chainId), { staticNetwork: true, batchMaxCount: 1, pollingInterval: 2000 });
   }, [cfg]);
 
@@ -265,6 +267,9 @@ export function AppProvider({ children }) {
 export const useApp = () => useContext(AppCtx);
 
 /** 依 tick 重新載入的非同步資料 */
+/** 最近一次被限流的時間（毫秒），給 Loading 用 */
+export let rateLimitedAt = 0;
+
 export function useLoad(fn, deps = []) {
   const { tick } = useApp();
   const [state, setState] = useState({ data: null, error: null, loading: true });

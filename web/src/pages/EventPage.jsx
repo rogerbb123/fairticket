@@ -837,20 +837,20 @@ function Rules({ ev, meta }) {
       <h2>購票須知</h2>
       <ul className="rules ev-rules-list">
         {ev.mode === "batch" ? (
-          <li><b>分批搶購</b>每 {ev.batchSecs} 秒一批，早一批優先，同批隨機配位。</li>
+          <li><b>分批搶購</b>每 {ev.batchSecs} 秒為一批次，依批次先後配票；同一批次內隨機分配座位。</li>
         ) : (
-          <li><b>抽選</b>截止後公開抽選，沒中籤自動候補，可隨時全額退款。</li>
+          <li><b>抽選</b>報名截止後公開抽選，未中籤者自動列入候補，可隨時申請全額退款。</li>
         )}
-        <li><b>限購</b>每人每場最多 {ev.maxPerPerson} 張，換錢包也一樣。</li>
+        <li><b>限購</b>每人每場限購 {ev.maxPerPerson} 張，以 ME ID 實名計算，更換錢包不另計。</li>
         <li>
           <b>轉讓</b>
           <span>{ev.transferLimit === 0 && ev.maxPerPerson <= 1
-            ? "不開放指定轉讓，可釋出給候補的人。"
-            : <>只能原價轉給朋友，{ev.transferLimit === 0 ? "不開放一般轉讓" : `每人 ${ev.transferLimit} 次`}，主辦方抽成 {royalty}%。</>}</span>
+            ? "不開放指定轉讓，可將票券釋出給候補者。"
+            : <>僅限以原價轉讓，{ev.transferLimit === 0 ? "不開放一般轉讓" : `每人限 ${ev.transferLimit} 次`}，主辦方收取 {royalty}% 轉讓手續費。</>}</span>
         </li>
-        {ev.onePerHolder && <li><b>一人一張入場</b>多買的票要在活動前分給朋友。</li>}
-        {ev.mode === "batch" && ev.zones.some((z) => z.accessible) && <li><b>無障礙席</b>需資格確認，可帶 1 位陪同。</li>}
-        {ev.mode === "batch" && <li><b>售完後</b>可排原價候補。</li>}
+        {ev.onePerHolder && <li><b>實名入場</b>每人限持 1 張票入場，代購的票券請於活動開始前轉讓給同行者。</li>}
+        {ev.mode === "batch" && ev.zones.some((z) => z.accessible) && <li><b>無障礙席</b>須通過資格確認，可攜 1 名陪同者。</li>}
+        {ev.mode === "batch" && <li><b>候補</b>售完後可登記候補，釋出的票券以原價依序配給。</li>}
       </ul>
       {meta?.notice && <p className="small" style={{ whiteSpace: "pre-wrap", marginBottom: 0 }}>{meta.notice}</p>}
     </div>

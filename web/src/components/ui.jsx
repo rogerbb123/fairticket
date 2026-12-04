@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { addBurner, loadBurners, useApp } from "../lib/app";
+import { addBurner, loadBurners, rateLimitedAt, useApp } from "../lib/app";
 import { HAS_MODES, STATUS_LABEL, setSiteMode, siteMode } from "../lib/config";
 import { saleState, short } from "../lib/chain";
 
@@ -20,7 +20,14 @@ export function ModeBadge({ ev }) {
 }
 
 export function Loading({ text = "載入中…" }) {
-  return <p className="muted center" style={{ padding: "32px 0" }}>{text}</p>;
+  // 被限流時 ethers 會自動重試，可能要等幾十秒：說明原因，免得使用者以為當掉
+  const [busy, setBusy] = useState(() => Date.now() - rateLimitedAt < 60_000);
+  useEffect(() => {
+    const on = () => setBusy(true);
+    window.addEventListener("ft-rate-limited", on);
+    return () => window.removeEventListener("ft-rate-limited", on);
+  }, []);
+  return <p className="muted center" style={{ padding: "32px 0" }}>{busy ? "目前連線請求較多，正在自動重試，請稍候…" : text}</p>;
 }
 
 export function ErrorBox({ error }) {

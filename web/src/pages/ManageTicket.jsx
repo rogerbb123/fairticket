@@ -6,7 +6,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { useApp, useLoad, useNow } from "../lib/app";
 import { KIND } from "../lib/relay";
 import { getEventMeta } from "../lib/api";
-import { fmtTime, loadEvent, loadQueue, mec, refundOpen, seatLabel } from "../lib/chain";
+import { fmtTime, loadEvent, loadQueue, mec, refundOpen, seatLabel, ticketNo } from "../lib/chain";
 import { ErrorBox, Loading, NeedAccount } from "../components/ui";
 
 export default function ManageTicket() {
@@ -94,7 +94,7 @@ function Content() {
   return (
     <>
       <h1>釋出或轉讓</h1>
-      <p className="muted">{title} · {seatLabel(meta, ev, ticket)} · 票券 #{tokenId}</p>
+      <p className="muted">{title} · {seatLabel(meta, ev, ticket)} · 票號 {ticketNo(tokenId)}</p>
 
       {canReturn && (
         <div className="card">

@@ -138,6 +138,9 @@ export function zoneLabel(meta, ev, zone) {
 }
 
 /** 座位標籤，例如「搖滾 A 區 012 號」；系統配區依座號算出小區，例如「看台 左區 012 號」 */
+/** 票號的顯示格式：No.000012（鏈上編號，全平台共用一個流水號，不是座位） */
+export const ticketNo = (id) => `No.${String(id).padStart(6, "0")}`;
+
 export function seatLabel(meta, ev, t) {
   const head = zoneLabel(meta, ev, t?.zone || 0);
   if (!t?.seat) return head;
