@@ -42,7 +42,7 @@ test("API 設定十五秒逾時、拒絕非 JSON 成功回應並補上空陣列"
     bundle: true, write: false, format: "esm",
     plugins: [{ name: "測試設定", setup(b) {
       b.onResolve({ filter: /^\.\/config$/ }, () => ({ path: "設定", namespace: "測試" }));
-      b.onLoad({ filter: /.*/, namespace: "測試" }, () => ({ contents: 'export const PASS_URL = "https://本機測試"; export const AI_URL = PASS_URL;' }));
+      b.onLoad({ filter: /.*/, namespace: "測試" }, () => ({ contents: 'export const PASS_URL = "https://本機測試"; export const AI_URL = "https://本機測試/ai";' }));
     } }],
   });
   const api = await import("data:text/javascript;base64," + Buffer.from(compiled.outputFiles[0].text).toString("base64"));
