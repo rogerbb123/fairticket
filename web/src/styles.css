@@ -756,6 +756,38 @@ textarea { min-height: 90px; resize: vertical; }
 .stepper span { min-width: 36px; text-align: center; font-family: var(--font-num); font-stretch: 75%; font-weight: 800; font-size: 1.1rem; }
 .buy-btn { margin-top: 12px; min-height: 56px; font-size: 1.08rem; }
 .seat-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+/* 我的訂單：每筆是一張小票（左邊深色訂單內容＋票區色條、右邊米色票根放狀態），和 C1 列表同一套設計 */
+.my-orders { margin-top: 28px; --page-bg: var(--bg); }
+.my-orders > h2 { margin: 0 0 14px; }
+.my-orders > h3 { margin-top: 22px !important; }
+.mo-list { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+.mo-item { display: grid; grid-template-columns: minmax(0, 1fr) 220px; }
+.mo-main { display: grid; align-content: center; justify-items: start; gap: 4px; min-width: 0; padding: 18px 22px 18px 28px; border-radius: var(--r-box) 0 0 var(--r-box); background: #171a20; box-shadow: inset 6px 0 0 var(--zone, var(--brand)); color: var(--text); }
+.mo-kind { font-size: 0.8125rem; font-weight: 700; color: var(--muted); }
+.mo-zone { font-size: 1.3rem; line-height: 1.2; color: var(--text-strong); }
+.mo-meta { font-family: var(--font-num); font-stretch: 75%; font-weight: 700; color: var(--muted); }
+.mo-steps { display: flex; gap: 6px; width: 100%; max-width: 360px; margin: 10px 0 0; padding: 0; list-style: none; font-size: 0.8125rem; color: var(--muted); }
+.mo-steps li { flex: 1; padding-top: 6px; border-top: 3px solid var(--line-strong); }
+.mo-steps li.done { border-color: var(--brand); color: var(--text); }
+.mo-steps li.now { border-color: var(--brand); color: var(--brand); font-weight: 800; animation: ft-pulse 1.6s ease-in-out infinite; }
+.mo-retry { margin-top: 10px; }
+.mo-stub { position: relative; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 4px; padding: 18px 20px; border-left: 2px dashed rgba(26, 18, 11, 0.35); border-radius: 0 var(--r-box) var(--r-box) 0; background: #f3e7d6; color: #1a120b; }
+.mo-stub::before, .mo-stub::after { content: ""; position: absolute; left: -12px; width: 22px; height: 22px; border-radius: 50%; background: var(--page-bg); }
+.mo-stub::before { top: -11px; }
+.mo-stub::after { bottom: -11px; }
+.mo-stub small { font-size: 0.8125rem; color: #57483b; }
+.mo-status { display: inline-flex; align-items: center; gap: 8px; font-size: 1.15rem; font-weight: 900; color: #4a4038; }
+.mo-status.brand { color: #9a3412; }
+.mo-status.ok { color: #166534; }
+@media (max-width: 640px) {
+  .mo-item { grid-template-columns: minmax(0, 1fr); }
+  .mo-main { border-radius: var(--r-box) var(--r-box) 0 0; }
+  .mo-stub { border-left: 0; border-top: 2px dashed rgba(26, 18, 11, 0.35); border-radius: 0 0 var(--r-box) var(--r-box); }
+  .mo-stub::before, .mo-stub::after { top: -12px; bottom: auto; }
+  .mo-stub::before { left: -11px; }
+  .mo-stub::after { left: auto; right: -11px; }
+}
+@media (prefers-reduced-motion: reduce) { .mo-steps li.now { animation: none; } }
 .seat-chip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 8px; border: 1.5px solid var(--line-strong); color: var(--text); font-weight: 800; font-size: 0.92rem; }
 .seat-chip::before { content: ""; width: 6px; height: 18px; background: var(--zone, var(--brand)); flex: none; }
 .seat-chip:hover { background: var(--surface-2); text-decoration: none; }
@@ -867,12 +899,14 @@ textarea { min-height: 90px; resize: vertical; }
 
 /* 錢包 */
 .wallet-ticket { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 0.65fr); margin-bottom: 16px; border-radius: var(--r-box); overflow: hidden; }
-.wallet-main { display: grid; align-content: center; gap: 18px; min-width: 0; padding: 28px; background: #171a20; color: #fff; }
-.wallet-k { font-size: 0.92rem; font-weight: 700; color: #c9ced6; }
+.wallet-main { display: grid; align-content: center; gap: 18px; min-width: 0; padding: 28px; color: #fff;
+  /* 錢包票面用品牌的深橘漸層（右上一點暖光），不用冷灰：和米色票根一起看起來比較有精神 */
+  background: radial-gradient(120% 110% at 100% 0%, rgb(255 179 107 / 0.24), transparent 60%), linear-gradient(135deg, #3b1608 0%, #6a250b 60%, #8a2f0d 100%); }
+.wallet-k { font-size: 0.92rem; font-weight: 700; color: #f6d9bf; }
 .wallet-v { font-family: var(--font-num); font-stretch: 62%; font-weight: 900; font-size: clamp(2.5rem, 6vw, 4rem); line-height: 1.1; overflow-wrap: anywhere; }
-.wallet-main .wallet-btn { justify-self: start; min-height: 44px; border-radius: var(--r-ctl); background: #ff934f; color: #1a120b; white-space: normal; }
-.wallet-main .wallet-btn:hover:not(:disabled) { background: #ffae7a; }
-.wallet-main .wallet-btn:disabled { opacity: 1; background: #343840; color: #c9ced6; }
+.wallet-main .wallet-btn { justify-self: start; min-height: 44px; border-radius: var(--r-ctl); background: #f3e7d6; color: #1a120b; white-space: normal; }
+.wallet-main .wallet-btn:hover:not(:disabled) { background: #fff4e6; }
+.wallet-main .wallet-btn:disabled { opacity: 1; background: rgb(255 255 255 / 0.12); color: #f6d9bf; }
 .wallet-stub { position: relative; display: grid; align-content: center; gap: 18px; margin: 0; padding: 24px; background: #f3e7d6; color: #1a120b; border-left: 2px dashed rgba(26,18,11,0.35); }
 .wallet-stub::before, .wallet-stub::after { content: ""; position: absolute; left: -12px; width: 22px; height: 22px; border-radius: 50%; background: var(--bg); }
 .wallet-stub::before { top: -11px; }
