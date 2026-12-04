@@ -62,7 +62,7 @@ export default function Events() {
       {data && <p className="events-count">{filtered ? `${shown.length} 場活動（共 ${data.length} 場）` : `${data.length} 場活動`}</p>}
 
       <ErrorBox error={error} />
-      {loading && !data && <Loading />}
+      {loading && !data && <Loading shape="rows" count={3} />}
       {data && !shown.length && (
         <div className="notice events-empty">
           <span>{q ? `找不到「${q}」的活動。` : "這個條件下目前沒有活動。"}</span>

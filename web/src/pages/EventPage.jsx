@@ -69,7 +69,7 @@ export default function EventPage({ buy = false }) {
   // 分批搶購選到的票區：左邊座位圖與右邊清單共用
   const [zone, setZone] = useState(null);
 
-  if (loading && !data) return <Loading />;
+  if (loading && !data) return <Loading shape="event" />;
   if (error) return <div className="page"><ErrorBox error={error} /></div>;
   if (!data?.ev) return <div className="page notice">找不到此活動</div>;
   const { ev, meta } = data;

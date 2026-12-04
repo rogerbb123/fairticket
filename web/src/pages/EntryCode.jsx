@@ -94,7 +94,7 @@ function Content() {
     return () => lock?.release?.();
   }, []);
 
-  if (loading && !data) return <Loading />;
+  if (loading && !data) return <Loading shape="ticket" />;
   if (error) return <ErrorBox error={error} />;
   if (!isOwner) return <div className="notice bad">這張票不在你的錢包裡。<Link to="/me">回到我的票券</Link></div>;
   if (data.used) return <div className="notice ok">這張票已經入場使用過了。</div>;
