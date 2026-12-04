@@ -285,14 +285,14 @@ code, .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; f
 .card.flat { background: var(--surface-2); border-color: transparent; }
 .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 0; border: 1px solid var(--line); background: var(--surface); }
-.stat { padding: 16px 20px; border-right: 1px dashed var(--line); }
+.stat { display: grid; align-content: start; gap: 8px; padding: 16px 20px; border-right: 1px dashed var(--line); } /* 標題、數值、說明三行之間留同樣的間距 */
 .stat:last-child { border-right: 0; }
-.stat .k { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; font-size: 0.8rem; color: var(--muted); }
+.stat .k { display: flex; align-items: center; gap: 6px; font-size: 0.8rem; color: var(--muted); }
 .stat .v, .score, .mini-score, .date-d {
   font-family: var(--font-num); font-stretch: 62%; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: 0;
 }
 .stat .v { font-size: 1.7rem; line-height: 1.15; color: var(--text-strong); overflow-wrap: anywhere; }
-.stat .small-v { font-size: 1rem; font-family: var(--font-body); font-stretch: 100%; }
+.stat .small-v { font-size: 1rem; line-height: 1.4; font-family: var(--font-body); font-stretch: 100%; }
 .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .between { justify-content: space-between; }
 .stack > * + * { margin-top: 10px; }
