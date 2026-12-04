@@ -25,7 +25,7 @@ function Content() {
     return { balance, credits, history };
   }, [address]);
 
-  if (loading && !data) return <Loading />;
+  if (loading && !data) return <Loading shape="wallet" />;
   if (error) return <ErrorBox error={error} />;
 
   return (

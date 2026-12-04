@@ -1967,6 +1967,23 @@ a.section-count:hover { color: var(--brand); text-decoration: none; }
 /* 掃光在各票面內裁切，避免亮帶蓋住打孔。 */
 .sk-sweep { position: relative; overflow: hidden; }
 .sk-sweep::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.08), transparent); transform: translateX(-100%); animation: sk-sweep 1.4s linear 0.3s infinite; }
+/* 錢包骨架：票面用淡化的深橘漸層、票根用調暗的米色；票根的 ::before/::after 是打孔，所以掃光不放在票根上 */
+.sk-wallet-main { background: linear-gradient(135deg, rgb(59 22 8 / 0.75) 0%, rgb(138 47 13 / 0.45) 100%); }
+.sk-wallet-stub { background: rgb(243 231 214 / 0.12); border-left-color: rgb(243 231 214 / 0.2); }
+.sk-w-k { width: 64px; }
+.sk-w-v { width: 55%; height: clamp(2.5rem, 6vw, 4rem); }
+.sk-w-btn { width: 180px; height: 44px; }
+.sk-w-pair { gap: 8px; }
+.sk-w-dt { width: 60px; height: 12px; }
+.sk-w-dd { width: 75%; height: 18px; }
+.sk-w-h { width: 96px; height: 24px; margin-bottom: 14px; }
+.sk-w-qr { width: 130px; height: 130px; border-radius: var(--r-box); background: rgb(255 255 255 / 0.06); }
+.sk-w-copy { width: 96px; height: 36px; }
+.sk-w-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px dashed var(--line); }
+.sk-w-row:last-child { border-bottom: 0; }
+.sk-w-row .sk-lines { gap: 8px; }
+.sk-w-tag { width: 56px; height: 22px; }
+.sk-w-amt { width: 72px; height: 18px; }
 .sk-busy { display: grid; justify-items: center; padding: 32px 0; color: var(--muted); text-align: center; }
 .sk-mascot { width: 96px; height: 92px; }
 .sk-busy p { margin: 12px 0 0; }
