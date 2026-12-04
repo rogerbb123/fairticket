@@ -1703,6 +1703,7 @@ a.section-count:hover { color: var(--brand); text-decoration: none; }
 
 /* 帳號選單：最上面是目前帳號；模式切換、帳號清單（頭像＋名字＋地址，使用中打勾）、新增錢包、進階、工作人員入口，各段用細線分開 */
 .picker-btn { display: inline-flex !important; align-items: center; gap: 8px; }
+.btn.picker-btn { min-height: 46px; padding-inline: 16px; } /* 和左邊搜尋框同高（46px），帳號名稱上下不擠 */
 .picker-btn-name { overflow: hidden; text-overflow: ellipsis; }
 .picker-menu { width: 340px; border-radius: var(--r-box); padding: 6px; background: var(--surface); }
 .pm-avatar { flex: none; display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #f3e7d6; color: #1a120b; font-weight: 900; font-size: 0.95rem; }
