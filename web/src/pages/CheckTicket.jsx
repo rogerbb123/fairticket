@@ -14,6 +14,27 @@ import { Loading } from "../components/ui";
 
 const ZERO = "0x0000000000000000000000000000000000000000";
 
+/** 票券須知：查詢結果怎麼看、怎麼安全轉讓、怎麼入場、退票與候補（入場碼時間窗與驗票規則見 GateScan：前後 1 個 30 秒窗都接受） */
+function TicketGuide() {
+  return (
+    <section className="check-guide" aria-labelledby="check-guide-title">
+      <h2 id="check-guide-title">買票、轉票、入場須知</h2>
+      {/* 第一排：查詢結果的四種狀態；第二排：三件最重要的事，各一兩句 */}
+      <ul className="check-legend">
+        <li className="ok"><b>● 有效票券</b><span>可以入場</span></li>
+        <li className="warn"><b>● 已釋出</b><span>會以原價配給候補</span></li>
+        <li className="bad"><b>● 已使用／已退款／已取消</b><span>不能再用，不要買</span></li>
+        <li className="bad"><b>● 查無票號</b><span>多半是假票</span></li>
+      </ul>
+      <div className="check-guide-grid">
+        <article className="card"><h3>轉讓只能原價</h3><p className="small">在平台上付款，錢和票同時交換。要你先匯款或加價的，都不要付。</p></article>
+        <article className="card"><h3>入場碼會更新</h3><p className="small">每 30 秒換一次，截圖約 1 分鐘失效。請本人帶手機到場。</p></article>
+        <article className="card"><h3>退票與候補</h3><p className="small">退票期間可在「我的票券」自己退。售完可排候補，退出後不能再排同一區。</p></article>
+      </div>
+    </section>
+  );
+}
+
 export default function CheckTicket() {
   const { tokenId } = useParams();
   const nav = useNavigate();
@@ -30,16 +51,10 @@ export default function CheckTicket() {
         <button className="btn">查詢</button>
       </form>
       {inputError && <p className="hint" role="alert">{inputError}</p>}
-      <div className={tokenId ? "check-cols" : ""}>
+      {/* 查詢結果整排寬（電腦版是橫票：左海報、右票根），注意事項放在下面，不再左右高低差 */}
+      <div>
       {tokenId && <div><Result key={tokenId} tokenId={tokenId} /></div>}
-      <div className="rules-block">
-        <h2>買賣票券前請注意</h2>
-        <ul className="small rules">
-          <li>票<b>只能原價</b>在平台上轉讓，付款與過戶同時完成。</li>
-          <li>要你「先匯款再轉票」或加價的，請不要匯款。</li>
-          <li>截圖的入場碼無法入場。</li>
-        </ul>
-      </div>
+      <TicketGuide />
       </div>
     </div>
   );
@@ -60,7 +75,7 @@ function Result({ tokenId }) {
     return { t, ev, meta, owner, offer, ticket };
   }, [tokenId, address]);
 
-  if (loading && !data) return <Loading text="查詢中…" />;
+  if (loading && !data) return <Loading text="查詢中…" shape="check" />;
   if (error) return <div className="check-result bad"><ShieldAlert size={28} aria-hidden /><div>查詢失敗，請確認網路後再試。</div></div>;
   if (data.invalid) return <div className="notice bad">票號格式不正確</div>;
   if (data.notFound) {

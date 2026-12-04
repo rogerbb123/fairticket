@@ -57,24 +57,35 @@ export function Loading({ text = "載入中…", shape, count = 3 }) {
           </div>
         </>}
         {shape === "wallet" && <>
-          {/* 錢包：沿用真實版面的 class（票面、兩欄卡片），尺寸自然一致 */}
+          {/* 錢包：沿用真實版面的 class（票面、收票地址一排、紀錄整排），尺寸自然一致 */}
           <div className="wallet-ticket">
-            <div className="wallet-main sk-wallet-main sk-sweep"><span className="sk-line sk-w-k" /><span className="sk-line sk-w-v" /><span className="sk-line sk-w-btn" /></div>
+            <div className="wallet-main sk-wallet-main sk-sweep"><span className="sk-line sk-w-k" /><span className="sk-line sk-w-v" /></div>
             <div className="wallet-stub sk-wallet-stub">
               {[0, 1, 2].map((i) => <div key={i} className="sk-lines sk-w-pair"><span className="sk-line sk-w-dt" /><span className="sk-line sk-w-dd" /></div>)}
             </div>
           </div>
-          <div className="wallet-cols">
-            <div className="card wallet-card sk-sweep">
-              <span className="sk-line sk-w-h" />
-              <div className="share-link"><div className="sk-w-qr" /><div className="sk-lines"><span className="sk-line" /><span className="sk-line sk-short" /><span className="sk-line sk-w-copy" /></div></div>
-            </div>
-            <div className="card wallet-card sk-sweep">
-              <span className="sk-line sk-w-h" />
-              {[0, 1, 2, 3].map((i) => <div key={i} className="sk-w-row"><span className="sk-line sk-w-tag" /><div className="sk-lines"><span className="sk-line" /><span className="sk-line sk-short" /></div><span className="sk-line sk-w-amt" /></div>)}
-            </div>
+          <div className="card wallet-card wallet-recv sk-sweep">
+            <div className="sk-w-qr" />
+            <div className="sk-lines"><span className="sk-line sk-w-h" /><span className="sk-line sk-short" /><span className="sk-line" /></div>
+            <span className="sk-line sk-w-copy" />
+          </div>
+          <div className="card wallet-card wallet-history sk-sweep">
+            <span className="sk-line sk-w-h" />
+            {[0, 1, 2, 3].map((i) => <div key={i} className="sk-w-row"><span className="sk-line sk-w-tag" /><div className="sk-lines"><span className="sk-line" /><span className="sk-line sk-short" /></div><span className="sk-line sk-w-amt" /></div>)}
           </div>
         </>}
+        {shape === "check" && (
+          /* 票券查詢：沿用查詢結果的票面 class（電腦版橫票、手機直票），載完位置不跳 */
+          <div className="epass check-ticket">
+            <div className="pass-poster sk-sweep"><div className="pass-title sk-lines"><span className="sk-line sk-title" /><span className="sk-line sk-short" /></div></div>
+            <div className="pass-stub check-stub sk-check-stub">
+              <div className="sk-check-rows">
+                <span className="sk-line sk-status" />
+                {[0, 1, 2, 3].map((i) => <div key={i} className="sk-check-row"><span className="sk-line" /><span className="sk-line" /></div>)}
+              </div>
+            </div>
+          </div>
+        )}
         {shape === "ticket" && <>
           <div className="sk-pass-top"><span className="sk-line sk-short" /></div>
           <div className="sk-pass-poster sk-sweep">{lines}</div>

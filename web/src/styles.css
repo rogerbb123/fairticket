@@ -919,13 +919,20 @@ textarea { min-height: 90px; resize: vertical; }
 .wallet-stub::after { bottom: -11px; }
 .wallet-stub dt { font-size: 0.85rem; color: #57483b; }
 .wallet-stub dd { margin: 2px 0 0; font-weight: 700; overflow-wrap: anywhere; }
-.wallet-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.wallet-pending { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; } /* 待提領金額右邊放提領按鈕 */
+.wallet-stub .wallet-withdraw { background: #1a120b; color: #f3e7d6; } /* 票根上的深色按鈕，和列表票根的「立即搶購」同一種 */
+.wallet-stub .wallet-withdraw:hover:not(:disabled) { background: #3a2a1d; }
+/* 收票地址一排：QR｜說明與地址｜複製；紀錄在下面整排 */
+.wallet-recv { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 18px; margin-bottom: 16px; }
+.wallet-recv-text h2 { margin: 0 0 4px; }
+.wallet-recv-text p { margin: 0 0 6px; }
+.wh-more { margin-top: 12px; }
 .wallet-card { min-width: 0; border: 1px solid var(--line); border-radius: var(--r-box); }
 .wallet-qr { flex: none; padding: 10px; border-radius: var(--r-box); background: #fff; }
 .wallet-qr svg { display: block; }
 .wallet-card code { overflow-wrap: anywhere; }
 /* 錢包紀錄：左邊類型標籤、中間活動與說明、右邊金額（付款紅、記入綠、提領中性） */
-.wh-list { display: grid; margin: 0; padding: 0 8px 0 0; list-style: none; max-height: 460px; overflow-y: auto; scrollbar-gutter: stable; }
+.wh-list { display: grid; margin: 0; padding: 0; list-style: none; }
 .wh-item { display: grid; grid-template-columns: 5.5em minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px dashed var(--line); }
 .wh-item:last-child { border-bottom: 0; }
 .wh-tag { min-width: 4.5em; padding: 3px 8px; border-radius: var(--r-ctl); font-size: 0.75rem; font-weight: 800; text-align: center; white-space: nowrap; background: var(--surface-2); color: var(--muted); }
@@ -945,7 +952,8 @@ textarea { min-height: 90px; resize: vertical; }
   .wallet-stub { border-left: 0; border-top: 2px dashed rgba(26,18,11,0.35); padding: 20px; }
   .wallet-stub::before { top: -12px; left: -11px; }
   .wallet-stub::after { top: -12px; bottom: auto; left: auto; right: -11px; }
-  .wallet-card .share-link { grid-template-columns: minmax(0, 1fr); }
+  .wallet-recv { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
+  .wallet-recv .copy-btn, .wallet-recv .sk-w-copy { grid-column: 1 / -1; justify-self: start; }
   .wallet-qr { justify-self: start; }
 }
 
@@ -955,8 +963,6 @@ textarea { min-height: 90px; resize: vertical; }
 .check-form input { flex: 1; min-width: 0; min-height: 52px; padding: 0 16px; border: 1.5px solid var(--line-strong); border-radius: var(--r-box); background: var(--surface); font-size: 1.1rem; }
 .check-form input:focus { border-color: var(--brand); }
 .check-form .btn { min-height: 52px; padding-inline: 28px; border-radius: var(--r-box); }
-.check-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; align-items: start; }
-.check-cols .rules-block { padding-top: 0; border-top: 0; }
 .check-result { border-radius: var(--r-box); display: grid; grid-template-columns: 32px 1fr; gap: 12px; align-items: start; padding: 20px; margin-bottom: 16px; border: 1px solid currentColor; }
 .check-result p { margin: 2px 0 0; color: var(--text); }
 .check-result b { font-size: 1.2rem; }
@@ -1012,7 +1018,7 @@ textarea { min-height: 90px; resize: vertical; }
 
 /* ── 主辦方後台、驗票（暗色） ─────────────────────────── */
 .area-org h1, .area-live h1, .area-gate h1 { font-size: clamp(1.9rem, 3.6vw, 2.6rem); }
-.area-org .page.wide, .area-live .page.wide { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.area-org .page.wide, .area-live .page.wide { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: stretch; } /* 同一排的兩張卡片等高，底部對齊 */
 .area-org .page.wide > *, .area-live .page.wide > * { grid-column: 1 / -1; margin-bottom: 0; }
 .area-org .page.wide > .card, .area-org .page.wide > form.card { grid-column: auto; }
 .area-org .page.wide > .card:has(.rg, .hist, .meval, .scroll-x, table), .area-org .page.wide > .card.drill,
@@ -1208,7 +1214,6 @@ textarea { min-height: 90px; resize: vertical; }
   .demo-band { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .event-cols { grid-template-columns: minmax(0, 1fr); grid-template-areas: "buy" "info"; gap: 28px; }
   .event-info { position: static; }
-  .check-cols, .wallet-cols { grid-template-columns: minmax(0, 1fr); }
   .area-org .page.wide, .area-live .page.wide { grid-template-columns: minmax(0, 1fr); }
   .live-board, .org-live { grid-template-columns: minmax(0, 1fr); }
   .create-cols { grid-template-columns: minmax(0, 1fr); }
@@ -1704,6 +1709,33 @@ a.section-count:hover { color: var(--brand); text-decoration: none; }
 .check-ticket .pass-poster { margin-top: 0; box-shadow: none; }
 .check-ticket .pass-poster::after { background: linear-gradient(0deg, rgb(23 10 5 / 0.95), rgb(23 10 5 / 0.65)); }
 .check-ticket .pass-title { overflow-wrap: anywhere; }
+/* 票券須知：一排狀態說明＋三張短卡片 */
+.check-guide { margin-top: 28px; padding-top: 24px; border-top: 1px dashed var(--line-strong); }
+.check-guide > h2 { font-size: 1.35rem; margin: 0 0 14px; }
+.check-legend { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0 0 16px; padding: 0; list-style: none; }
+.check-legend li { display: grid; align-content: start; gap: 2px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-box); }
+.check-legend b { font-size: 0.92rem; }
+.check-legend span { font-size: 0.85rem; color: var(--muted); }
+.check-legend .ok b { color: var(--ok); }
+.check-legend .warn b { color: var(--warn); }
+.check-legend .bad b { color: var(--bad); }
+.check-guide-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.check-guide .card { margin: 0; }
+.check-guide h3 { margin: 0 0 6px; font-size: 1.05rem; color: var(--text-strong); }
+.check-guide .card p { margin: 0; line-height: 1.7; }
+@media (max-width: 640px) {
+  .check-legend { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .check-guide-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (min-width: 900px) {
+  /* 電腦版查詢結果改成橫票：左邊海報、右邊米色票根，打孔移到中間虛線上下 */
+  .check-ticket { display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 420px); }
+  .check-ticket .pass-poster { min-height: 100%; border-radius: var(--r-box) 0 0 var(--r-box); }
+  .check-ticket .pass-stub { align-content: center; margin: 0 0 0 -1px; border-top: 0; border-left: 2px dashed rgba(26, 18, 11, 0.35); border-radius: 0 var(--r-box) var(--r-box) 0; }
+  .check-ticket .pass-stub::before, .check-ticket .pass-stub::after { left: -12px; right: auto; }
+  .check-ticket .pass-stub::before { top: -11px; }
+  .check-ticket .pass-stub::after { top: auto; bottom: -11px; }
+}
 .check-stub { justify-items: stretch; }
 .check-valid { display: flex; align-items: center; gap: 10px; color: #166534; font-size: 1.2rem; }
 .check-stub .list li { border-bottom: 1px solid rgba(26,18,11,0.2); gap: 12px; }
@@ -1977,6 +2009,13 @@ a.section-count:hover { color: var(--brand); text-decoration: none; }
 /* 錢包骨架：票面用淡化的深橘漸層、票根用調暗的米色；票根的 ::before/::after 是打孔，所以掃光不放在票根上 */
 .sk-wallet-main { background: linear-gradient(135deg, rgb(59 22 8 / 0.75) 0%, rgb(138 47 13 / 0.45) 100%); }
 .sk-wallet-stub { background: rgb(243 231 214 / 0.12); border-left-color: rgb(243 231 214 / 0.2); }
+/* 票券查詢骨架：票根用調暗的米色；掃光放在內層，不要蓋到票根的打孔 */
+.sk-check-stub { background: rgb(243 231 214 / 0.12); border-color: rgb(243 231 214 / 0.2); }
+.sk-check-rows { display: grid; gap: 22px; width: 100%; padding: 6px 0; }
+.sk-check-row { display: grid; grid-template-columns: 30% 40%; justify-content: space-between; padding-bottom: 14px; border-bottom: 1px solid rgb(243 231 214 / 0.12); }
+.sk-check-row:last-child { border-bottom: 0; padding-bottom: 0; }
+.sk-check-rows .sk-status { width: 40%; height: 26px; }
+.sk-check .pass-poster { min-height: 230px; }
 .sk-w-k { width: 64px; }
 .sk-w-v { width: 55%; height: clamp(2.5rem, 6vw, 4rem); }
 .sk-w-btn { width: 180px; height: 44px; }
@@ -1984,7 +2023,7 @@ a.section-count:hover { color: var(--brand); text-decoration: none; }
 .sk-w-dt { width: 60px; height: 12px; }
 .sk-w-dd { width: 75%; height: 18px; }
 .sk-w-h { width: 96px; height: 24px; margin-bottom: 14px; }
-.sk-w-qr { width: 130px; height: 130px; border-radius: var(--r-box); background: rgb(255 255 255 / 0.06); }
+.sk-w-qr { width: 108px; height: 108px; border-radius: var(--r-box); background: rgb(255 255 255 / 0.06); }
 .sk-w-copy { width: 96px; height: 36px; }
 .sk-w-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px dashed var(--line); }
 .sk-w-row:last-child { border-bottom: 0; }
