@@ -11,12 +11,13 @@ export class ApiError extends Error {
   }
 }
 
-async function request(base, path, { method = "GET", body, headers = {}, cache } = {}) {
+async function request(base, path, { method = "GET", body, headers = {}, cache, timeout } = {}) {
   let res;
   try {
     res = await fetch(base + path, {
       method,
-      signal: AbortSignal.timeout(15000),
+      // AI 服務的重新分析、說明、貼文比對會呼叫模型，可能要一兩分鐘；其他 API 15 秒逾時
+      signal: AbortSignal.timeout(timeout ?? (base === AI_URL ? 120_000 : 15_000)),
       cache,
       headers: { ...(body ? { "content-type": "application/json" } : {}), ...headers },
       body: body ? JSON.stringify(body) : undefined,
@@ -43,7 +44,7 @@ async function request(base, path, { method = "GET", body, headers = {}, cache }
 export const getConfig = () => request(PASS_URL, "/v1/config", { cache: "no-store" });
 export const getHealth = () => request(PASS_URL, "/v1/health");
 export const getAiHealth = () => request(AI_URL, "/v1/health");
-export const requestFaucet = (address) => request(PASS_URL, "/v1/demo/faucet", { method: "POST", body: { address } });
+export const requestFaucet = (address) => request(PASS_URL, "/v1/demo/faucet", { method: "POST", body: { address }, timeout: 60_000 }); // 會等轉帳確認
 /** 紅隊演練的進度：{ drill: null | { tactic, state, count, won, done, failed, … } } */
 export const getSybilDrill = (eventId) => request(PASS_URL, `/v1/demo/sybils/${eventId}`);
 /** 紅隊演練：依手法現場建立人頭錢包並登記（只在體驗模式／本機開放） */
@@ -53,7 +54,7 @@ export async function runSybilDrill(signer, eventId, count, tactic) {
 活動:${eventId}
 時間:${ts}`);
   return request(PASS_URL, `/v1/demo/sybils/${eventId}`, {
-    method: "POST", body: { count, tactic },
+    method: "POST", body: { count, tactic }, timeout: 120_000, // 現場建立一批人頭並登記，要等多筆交易
     headers: { "x-ft-address": await signer.getAddress(), "x-ft-timestamp": String(ts), "x-ft-signature": sig },
   });
 }
@@ -247,4 +248,4 @@ export async function replyAppeal(signer, eventId, tokenId, reply, wallet) {
 export const appealStats = (eventId) => request(PASS_URL, `/v1/appeals/${eventId}/stats`).catch(() => null);
 
 // ── 手續費代付 ──
-export const relayAction = (action, sig) => request(PASS_URL, "/v1/relay", { method: "POST", body: { action, sig } });
+export const relayAction = (action, sig) => request(PASS_URL, "/v1/relay", { method: "POST", body: { action, sig }, timeout: 90_000 }); // 代付會等交易確認
