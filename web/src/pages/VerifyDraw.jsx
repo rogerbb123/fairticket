@@ -3,7 +3,7 @@
 // 呈現由淺到深三層：結論（含「你的結果」）→ 流程圖說明為什麼沒辦法作弊（每步以鏈上時間核對先後）→ 原始資料（收起來，給想自己重算的人）
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ShieldAlert, ShieldCheck } from "lucide-react";
+import { Check, ShieldAlert, ShieldCheck } from "lucide-react";
 import { useApp, useLoad } from "../lib/app";
 import { getEventMeta } from "../lib/api";
 import { batchName, fmtTime, loadEvent, queryLogs, short, zoneInfo } from "../lib/chain";
@@ -289,7 +289,7 @@ function BatchVerify({ ev, meta, result, refresh, loading, address, cfg }) {
   );
 }
 
-/** 重新驗證：重算時畫面內容不變，所以按鈕本身要顯示「驗證中…」與「● 已重新驗證」 */
+/** 重新驗證：重算時畫面內容不變，所以按鈕本身要顯示「驗證中…」與「✓ 已重新驗證」 */
 function RefreshButton({ refresh, loading }) {
   const [phase, setPhase] = useState(""); // "" | "asked"（已按、還沒開始讀）| "running" | "done"
   const timer = useRef(null);
@@ -305,7 +305,7 @@ function RefreshButton({ refresh, loading }) {
   return (
     <button className={`btn ghost verify-refresh${phase === "done" ? " is-copied" : ""}`} disabled={busy} aria-live="polite"
       onClick={() => { clearTimeout(timer.current); setPhase("asked"); refresh(); }}>
-      {busy ? "驗證中…" : phase === "done" ? <><span className="done-dot" aria-hidden />已重新驗證</> : "重新驗證"}
+      {busy ? "驗證中…" : phase === "done" ? <><Check size={16} strokeWidth={3} aria-hidden />已重新驗證</> : "重新驗證"}
     </button>
   );
 }
