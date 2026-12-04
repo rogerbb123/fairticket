@@ -4,7 +4,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { useApp, useLoad } from "../lib/app";
 import { KIND } from "../lib/relay";
 import { listEventMeta } from "../lib/api";
-import { fmtTime, loadEvent, mec, queryLogs, short, ticketNo, zoneLabel } from "../lib/chain";
+import { fmtTime, loadEvent, mec, queryLogs, ticketNo, zoneLabel } from "../lib/chain";
 import { TxButton, CopyButton, ErrorBox, Loading, NeedAccount } from "../components/ui";
 
 export default function WalletPage() {
@@ -51,7 +51,7 @@ function Content() {
             </dd>
           </div>
           <div><dt>網路</dt><dd>{cfg.chainId === 31337 ? "本機測試鏈" : "ME Network 測試網"}</dd></div>
-          <div><dt>地址</dt><dd><code>{short(address)}</code></dd></div>
+          <div><dt>地址</dt><dd><code title={address}>{`${address.slice(0, 10)}…${address.slice(-8)}`}</code></dd></div>{/* 票根放得下前 10、後 8 碼；完整地址在下方「收票地址」 */}
         </dl>
       </div>
       {/* 收票地址：橫向一排（QR、說明與地址、複製），紀錄在下面佔滿整排，不會左右高低差 */}
