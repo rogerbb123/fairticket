@@ -19,41 +19,17 @@ function TicketGuide() {
   return (
     <section className="check-guide" aria-labelledby="check-guide-title">
       <h2 id="check-guide-title">買票、轉票、入場須知</h2>
+      {/* 第一排：查詢結果的四種狀態；第二排：三件最重要的事，各一兩句 */}
+      <ul className="check-legend">
+        <li className="ok"><b>● 有效票券</b><span>可以入場</span></li>
+        <li className="warn"><b>● 已釋出</b><span>會以原價配給候補</span></li>
+        <li className="bad"><b>● 已使用／已退款／已取消</b><span>不能再用，不要買</span></li>
+        <li className="bad"><b>● 查無票號</b><span>多半是假票</span></li>
+      </ul>
       <div className="check-guide-grid">
-        <article className="card">
-          <h3>查詢結果怎麼看</h3>
-          <ul className="small rules">
-            <li><b>有效票券</b>：票是真的，目前可以入場。</li>
-            <li><b>已釋出，等待配對</b>：持有人已釋出給候補，會以原價配給排隊的人。</li>
-            <li><b>已入場使用、已退款、活動已取消</b>：這張票不能再用，不要買。</li>
-            <li><b>查無票號</b>：鏈上沒有這張票，多半是假票。</li>
-          </ul>
-        </article>
-        <article className="card">
-          <h3>安全轉讓</h3>
-          <ul className="small rules">
-            <li>票<b>只能原價</b>在平台上轉讓，付款和過戶在同一筆交易完成。</li>
-            <li>賣家在「我的票券」選這張票的「釋出／轉讓」，填你的錢包地址，再把轉讓連結傳給你。</li>
-            <li>你打開連結，確認活動、票區與原價後付款。</li>
-            <li>要你「先匯款再轉票」或加價的，請不要匯款。</li>
-          </ul>
-        </article>
-        <article className="card">
-          <h3>入場</h3>
-          <ul className="small rules">
-            <li>入場碼每 30 秒自動更新，截圖或轉傳的碼約 1 分鐘內就會失效，不能事先截好給別人用。</li>
-            <li>請持票人本人帶手機到場，在「我的票券」打開入場碼給驗票人員掃描。</li>
-            <li>標示「實名入場」的活動，每人只能入場一張；代買的票要在活動前轉給同行的人。</li>
-          </ul>
-        </article>
-        <article className="card">
-          <h3>退票與候補</h3>
-          <ul className="small rules">
-            <li>主辦方開放退票期間，可以在「我的票券」自行退票。</li>
-            <li>售完後可以登記候補；有人釋出時依序以原價配給你，配到會通知。</li>
-            <li>退出候補會全額退款，但退出後不能再排同一區。</li>
-          </ul>
-        </article>
+        <article className="card"><h3>轉讓只能原價</h3><p className="small">在平台上付款，錢和票同時交換。要你先匯款或加價的，都不要付。</p></article>
+        <article className="card"><h3>入場碼會更新</h3><p className="small">每 30 秒換一次，截圖約 1 分鐘失效。請本人帶手機到場。</p></article>
+        <article className="card"><h3>退票與候補</h3><p className="small">退票期間可在「我的票券」自己退。售完可排候補，退出後不能再排同一區。</p></article>
       </div>
     </section>
   );

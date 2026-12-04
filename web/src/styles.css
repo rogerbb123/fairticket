@@ -1706,14 +1706,24 @@ a.section-count:hover { color: var(--brand); text-decoration: none; }
 .check-ticket .pass-poster { margin-top: 0; box-shadow: none; }
 .check-ticket .pass-poster::after { background: linear-gradient(0deg, rgb(23 10 5 / 0.95), rgb(23 10 5 / 0.65)); }
 .check-ticket .pass-title { overflow-wrap: anywhere; }
-/* 票券須知：四張卡片，電腦兩欄、手機一欄 */
+/* 票券須知：一排狀態說明＋三張短卡片 */
 .check-guide { margin-top: 28px; padding-top: 24px; border-top: 1px dashed var(--line-strong); }
 .check-guide > h2 { font-size: 1.35rem; margin: 0 0 14px; }
-.check-guide-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.check-legend { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0 0 16px; padding: 0; list-style: none; }
+.check-legend li { display: grid; align-content: start; gap: 2px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-box); }
+.check-legend b { font-size: 0.92rem; }
+.check-legend span { font-size: 0.85rem; color: var(--muted); }
+.check-legend .ok b { color: var(--ok); }
+.check-legend .warn b { color: var(--warn); }
+.check-legend .bad b { color: var(--bad); }
+.check-guide-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .check-guide .card { margin: 0; }
-.check-guide h3 { margin: 0 0 8px; font-size: 1.05rem; color: var(--text-strong); }
-.check-guide .rules { margin: 0; }
-@media (max-width: 640px) { .check-guide-grid { grid-template-columns: minmax(0, 1fr); } }
+.check-guide h3 { margin: 0 0 6px; font-size: 1.05rem; color: var(--text-strong); }
+.check-guide .card p { margin: 0; line-height: 1.7; }
+@media (max-width: 640px) {
+  .check-legend { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .check-guide-grid { grid-template-columns: minmax(0, 1fr); }
+}
 @media (min-width: 900px) {
   /* 電腦版查詢結果改成橫票：左邊海報、右邊米色票根，打孔移到中間虛線上下 */
   .check-ticket { display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 420px); }
