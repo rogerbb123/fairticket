@@ -918,6 +918,20 @@ textarea { min-height: 90px; resize: vertical; }
 .wallet-qr { flex: none; padding: 10px; border-radius: var(--r-box); background: #fff; }
 .wallet-qr svg { display: block; }
 .wallet-card code { overflow-wrap: anywhere; }
+/* 錢包紀錄：左邊類型標籤、中間活動與說明、右邊金額（付款紅、記入綠、提領中性） */
+.wh-list { display: grid; margin: 0; padding: 0 8px 0 0; list-style: none; max-height: 460px; overflow-y: auto; scrollbar-gutter: stable; }
+.wh-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px dashed var(--line); }
+.wh-item:last-child { border-bottom: 0; }
+.wh-tag { min-width: 4.5em; padding: 3px 8px; border-radius: var(--r-ctl); font-size: 0.75rem; font-weight: 800; text-align: center; white-space: nowrap; background: var(--surface-2); color: var(--muted); }
+.wh-tag.out { background: var(--bad-soft); color: var(--bad); }
+.wh-tag.in { background: var(--ok-soft); color: var(--ok); }
+.wh-text { display: grid; gap: 2px; min-width: 0; }
+.wh-text b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-strong); font-size: 0.92rem; }
+.wh-text small { color: var(--muted); font-size: 0.8rem; }
+.wh-amt { font-family: var(--font-num); font-stretch: 75%; font-weight: 800; white-space: nowrap; color: var(--text-strong); }
+.wh-amt.out { color: var(--bad); }
+.wh-amt.in { color: var(--ok); }
+.wh-note { margin: 12px 0 0; }
 .wallet-card .btn { min-height: 44px; }
 @media (max-width: 640px) {
   .wallet-ticket { grid-template-columns: minmax(0, 1fr); }
