@@ -59,7 +59,7 @@ export function Loading({ text = "載入中…", shape, count = 3 }) {
         {shape === "wallet" && <>
           {/* 錢包：沿用真實版面的 class（票面、收票地址一排、紀錄整排），尺寸自然一致 */}
           <div className="wallet-ticket">
-            <div className="wallet-main sk-wallet-main sk-sweep"><span className="sk-line sk-w-k" /><span className="sk-line sk-w-v" /><span className="sk-line sk-w-btn" /></div>
+            <div className="wallet-main sk-wallet-main sk-sweep"><span className="sk-line sk-w-k" /><span className="sk-line sk-w-v" /></div>
             <div className="wallet-stub sk-wallet-stub">
               {[0, 1, 2].map((i) => <div key={i} className="sk-lines sk-w-pair"><span className="sk-line sk-w-dt" /><span className="sk-line sk-w-dd" /></div>)}
             </div>

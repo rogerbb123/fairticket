@@ -32,16 +32,22 @@ function Content() {
   return (
     <>
       <div className="wallet-ticket">
+        {/* 大數字放錢包餘額（使用者最在意「我有多少錢」）；待提領放在右邊票根，有款項時旁邊才出現提領按鈕 */}
         <div className="wallet-main">
-          <div className="wallet-k">待提領</div>
-          <div className="wallet-v">{mec(data.credits)}</div>
-        <TxButton className="btn wallet-btn" disabled={data.credits === 0n}
-          onClick={() => act(KIND.withdraw, {}, (c) => c.withdraw(), { pending: "提領中…", success: "已提領到你的錢包" })}>
-          {data.credits === 0n ? "目前沒有可提領的款項" : `提領 ${mec(data.credits)}`}
-        </TxButton>
+          <div className="wallet-k">錢包餘額</div>
+          <div className="wallet-v">{mec((data.balance / 10n ** 12n) * 10n ** 12n)}</div>
         </div>
         <dl className="wallet-stub">
-          <div><dt>錢包餘額</dt><dd>{mec((data.balance / 10n ** 12n) * 10n ** 12n)}</dd></div>
+          <div>
+            <dt>待提領</dt>
+            <dd>{mec(data.credits)}</dd>
+            {data.credits > 0n && (
+              <TxButton className="btn small wallet-withdraw" pending="提領中…"
+                onClick={() => act(KIND.withdraw, {}, (c) => c.withdraw(), { pending: "提領中…", success: "已提領到你的錢包" })}>
+                提領 {mec(data.credits)} 到錢包
+              </TxButton>
+            )}
+          </div>
           <div><dt>網路</dt><dd>{cfg.chainId === 31337 ? "本機測試鏈" : "ME Network 測試網"}</dd></div>
           <div><dt>地址</dt><dd><code>{short(address)}</code></dd></div>
         </dl>
