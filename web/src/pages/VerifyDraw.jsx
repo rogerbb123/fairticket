@@ -1,7 +1,7 @@
 // P1 抽選驗證：任何人用公開的種子與開獎區塊雜湊重算中籤名單，與鏈上結果比對（LT-8）
 // 分批搶購：用每一批的區塊雜湊重算洗牌順序，與合約實際的配位順序比對
 // 呈現由淺到深三層：結論（含「你的結果」）→ 流程圖說明為什麼沒辦法作弊（每步以鏈上時間核對先後）→ 原始資料（收起來，給想自己重算的人）
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ShieldAlert, ShieldCheck } from "lucide-react";
 import { useApp, useLoad } from "../lib/app";
@@ -39,8 +39,8 @@ export default function VerifyDraw() {
   if (error) return <ErrorBox error={error} />;
   if (!data) return <div className="page notice">找不到此活動</div>;
   const { ev, meta } = data;
-  if (data.batch) return <BatchVerify ev={ev} meta={meta} result={data.batch} refresh={refresh} address={address} cfg={cfg} />;
-  return <LotteryVerify data={data} refresh={refresh} address={address} cfg={cfg} />;
+  if (data.batch) return <BatchVerify ev={ev} meta={meta} result={data.batch} refresh={refresh} loading={loading} address={address} cfg={cfg} />;
+  return <LotteryVerify data={data} refresh={refresh} loading={loading} address={address} cfg={cfg} />;
 }
 
 /** 結論框：通過、失敗或還不能驗證 */
@@ -60,7 +60,7 @@ function DataSource({ cfg }) {
 
 // ═════════════ 抽選 ═════════════
 
-function LotteryVerify({ data, refresh, address, cfg }) {
+function LotteryVerify({ data, refresh, loading, address, cfg }) {
   const { ev, meta, times } = data;
   const [showAll, setShowAll] = useState(false);
   const verified = data.status === "verified";
@@ -141,7 +141,7 @@ function LotteryVerify({ data, refresh, address, cfg }) {
           </details>
         </>
       )}
-      <button className="btn ghost verify-refresh" onClick={refresh}>重新驗證</button>
+      <RefreshButton refresh={refresh} loading={loading} />
       <DataSource cfg={cfg} />
       <TransparencyReport eventId={ev.id} />
       <p className="center small"><Link to={`/e/${ev.id}`}>← 回到活動頁</Link></p>
@@ -206,7 +206,7 @@ async function verifyBatches(contract, provider, cfg, ev) {
   return out;
 }
 
-function BatchVerify({ ev, meta, result, refresh, address, cfg }) {
+function BatchVerify({ ev, meta, result, refresh, loading, address, cfg }) {
   const checked = result.filter((r) => r.settled);
   const allOk = checked.length > 0 && checked.every((r) => r.randOk && r.orderOk);
   const me = address?.toLowerCase();
@@ -281,10 +281,31 @@ function BatchVerify({ ev, meta, result, refresh, address, cfg }) {
           <li>亂數 = keccak256(錨定區塊雜湊, 活動編號, 批次)，用它把這一批的訂單洗牌，依序配位；剩餘張數不夠的訂單全額退款。</li>
         </ol>
       </details>
-      <button className="btn ghost verify-refresh" onClick={refresh}>重新驗證</button>
+      <RefreshButton refresh={refresh} loading={loading} />
       <DataSource cfg={cfg} />
       <TransparencyReport eventId={ev.id} />
       <p className="center small"><Link to={`/e/${ev.id}`}>← 回到活動頁</Link></p>
     </div>
+  );
+}
+
+/** 重新驗證：重算時畫面內容不變，所以按鈕本身要顯示「驗證中…」與「✓ 已重新驗證」 */
+function RefreshButton({ refresh, loading }) {
+  const [phase, setPhase] = useState(""); // "" | "asked"（已按、還沒開始讀）| "running" | "done"
+  const timer = useRef(null);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => {
+    if (phase === "asked" && loading) setPhase("running");
+    if (phase === "running" && !loading) {
+      setPhase("done");
+      timer.current = setTimeout(() => setPhase(""), 2500);
+    }
+  }, [phase, loading]);
+  const busy = phase === "asked" || phase === "running";
+  return (
+    <button className={`btn ghost verify-refresh${phase === "done" ? " is-copied" : ""}`} disabled={busy} aria-live="polite"
+      onClick={() => { clearTimeout(timer.current); setPhase("asked"); refresh(); }}>
+      {busy ? "驗證中…" : phase === "done" ? "✓ 已重新驗證" : "重新驗證"}
+    </button>
   );
 }

@@ -7,7 +7,7 @@ import { useApp, useLoad, useNow } from "../lib/app";
 import { KIND } from "../lib/relay";
 import { getEventMeta } from "../lib/api";
 import { fmtTime, loadEvent, loadQueue, mec, refundOpen, seatLabel, ticketNo } from "../lib/chain";
-import { ErrorBox, Loading, NeedAccount } from "../components/ui";
+import { CopyButton, ErrorBox, Loading, NeedAccount } from "../components/ui";
 
 export default function ManageTicket() {
   return (
@@ -156,16 +156,7 @@ function Content() {
 
 /** 轉讓連結：朋友打開後在票券查詢頁確認付款，不必私下匯款 */
 function ShareLink({ tokenId }) {
-  const { notify } = useApp();
   const url = `${window.location.origin}/check/${tokenId}`;
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(url);
-      notify("success", "已複製轉讓連結");
-    } catch {
-      notify("error", "無法複製，請手動選取連結");
-    }
-  }
   return (
     <div className="share-link">
       <QRCodeSVG value={url} size={120} marginSize={1} />
@@ -173,7 +164,7 @@ function ShareLink({ tokenId }) {
         <b className="small">把這個連結傳給朋友</b>
         <p className="hint" style={{ marginTop: 2 }}>請勿私下匯款。</p>
         <code className="small">{url}</code>
-        <div><button type="button" className="btn small ghost" style={{ marginTop: 6 }} onClick={copy}>複製連結</button></div>
+        <div><CopyButton text={url} label="複製連結" style={{ marginTop: 6 }} /></div>
       </div>
     </div>
   );

@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { Check } from "lucide-react";
 import { addBurner, loadBurners, rateLimitedAt, useApp } from "../lib/app";
 import { HAS_MODES, STATUS_LABEL, setSiteMode, siteMode } from "../lib/config";
 import { saleState, short } from "../lib/chain";
@@ -86,6 +87,30 @@ export function Loading({ text = "載入中…", shape, count = 3 }) {
         </>}
       </div>
     </div>
+  );
+}
+
+/** 複製按鈕：按下後 2 秒內變成「✓ 已複製」，讀螢幕軟體也會念出來；瀏覽器不允許時跳錯誤提示 */
+export function CopyButton({ text, label, className = "btn small ghost", style }) {
+  const { notify } = useApp();
+  const [copied, setCopied] = useState(false);
+  const timer = useRef(null);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(typeof text === "function" ? text() : text);
+      setCopied(true);
+      clearTimeout(timer.current);
+      timer.current = setTimeout(() => setCopied(false), 2000);
+    } catch {
+      notify("error", "瀏覽器不允許複製，請手動選取文字");
+    }
+  }
+  return (
+    <button type="button" className={`${className} copy-btn${copied ? " is-copied" : ""}`} style={style} onClick={copy}>
+      {copied ? <><Check size={16} aria-hidden />已複製</> : label}
+      <span className="sr-only" aria-live="polite">{copied ? `${label}：已複製` : ""}</span>
+    </button>
   );
 }
 

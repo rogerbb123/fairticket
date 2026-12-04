@@ -4,7 +4,7 @@ import { useApp, useLoad } from "../lib/app";
 import { KIND } from "../lib/relay";
 import { listEventMeta } from "../lib/api";
 import { fmtTime, loadEvent, mec, queryLogs, short, ticketNo, zoneLabel } from "../lib/chain";
-import { ErrorBox, Loading, NeedAccount } from "../components/ui";
+import { CopyButton, ErrorBox, Loading, NeedAccount } from "../components/ui";
 
 export default function WalletPage() {
   return (
@@ -53,7 +53,7 @@ function Content() {
           <div style={{ minWidth: 0 }}>
             <p className="small" style={{ marginTop: 0 }}>朋友轉票給你時，把這個地址給他。</p>
             <code className="small">{address}</code>
-            <div><button type="button" className="btn small ghost" style={{ marginTop: 6 }} onClick={() => navigator.clipboard?.writeText(address)}>複製地址</button></div>
+            <div><CopyButton text={address} label="複製地址" style={{ marginTop: 6 }} /></div>
           </div>
         </div>
       </div>
