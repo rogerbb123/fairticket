@@ -6,7 +6,7 @@ const CONTRACT_ERRORS = {
   AccessControlUnauthorizedAccount: "你沒有這個操作的權限",
   ReentrancyGuardReentrantCall: "操作進行中，請稍候再試",
   InvalidPass: "身分驗證已過期或不符，請重新整理頁面再試一次",
-  AlreadyJoined: "你已經登記過這場活動了，到「我的票券」查看狀態",
+  AlreadyJoined: "這個 ME ID 已經登記過這場活動（換錢包也一樣），到「我的票券」查看狀態",
   WrongStatus: "現在不能進行這個操作（可能尚未開賣、已截止或活動已開始），請重新整理查看最新狀態",
   WrongPayment: "付款金額不正確，請重新整理後再試",
   PriceAboveFace: "轉讓價格不能高於原價",

@@ -107,7 +107,7 @@ function LotteryVerify({ data, refresh, loading, address, cfg }) {
           <div className="stats" style={{ marginBottom: 16 }}>
             <div className="stat"><div className="k">登記</div><div className="v">{data.order.length}</div></div>
             <div className="stat"><div className="k">中籤</div><div className="v">{data.winners}</div></div>
-            <div className="stat"><div className="k">候補</div><div className="v">{data.waitlist}</div></div>
+            <div className="stat"><div className="k">開獎時候補</div><div className="v">{data.waitlist}</div></div>
           </div>
           <details className="card raw-data">
             <summary>完整名單（{data.order.length} 人）</summary>

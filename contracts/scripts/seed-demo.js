@@ -20,6 +20,12 @@ const { attachFairTicket } = require("../lib/deploy");
 
 const ROOT = path.join(__dirname, "..", "..");
 const DEPLOY_DIR = path.join(ROOT, "deployments");
+// 活動開始時間取「之後的第一個台北時間晚上 7 點」：活動頁不會出現凌晨 3:17 開演這種時間（只往後調，不影響各階段的先後）
+const evening = (t) => {
+  const TPE = 8 * 3600, DAY = 86400;
+  const at = Math.floor((t + TPE) / DAY) * DAY - TPE + 19 * 3600;
+  return at >= t ? at : at + DAY;
+};
 const SCENARIO = process.env.SCENARIO || path.join(ROOT, "ai", "data", "scenario.json");
 
 async function main() {
@@ -183,7 +189,7 @@ async function main() {
   const now2 = clock + 60;
   const ev2 = await createEvent(now2, {
     price: ethers.parseEther("0.01"), supply: 3, maxPerPerson: 1, royaltyBps: 500,
-    regStart: now2 + 5, regEnd: now2 + 86400, revealDeadline: now2 + 86400 + 3600, startTime: now2 + 7 * 86400,
+    regStart: now2 + 5, regEnd: now2 + 86400, revealDeadline: now2 + 86400 + 3600, startTime: evening(now2 + 7 * 86400),
   });
   await send(now2 + 1, () => ft.connect(organizer).setGate(ev2.eventId, gate.address, true));
   for (const [i, name] of ["extra1", "extra2", "extra3"].entries()) {
@@ -203,7 +209,7 @@ async function main() {
   const now3 = clock + 60;
   const ev3 = await createEvent(now3, {
     price: ethers.parseEther("0.01"), supply: 10, maxPerPerson: 1, royaltyBps: 500,
-    regStart: now3 + 10, regEnd: now3 + 600, revealDeadline: now3 + 600 + 3600, startTime: now3 + 30 * 86400,
+    regStart: now3 + 10, regEnd: now3 + 600, revealDeadline: now3 + 600 + 3600, startTime: evening(now3 + 30 * 86400),
   });
   await send(now3 + 1, () => ft.connect(organizer).setGate(ev3.eventId, gate.address, true));
   const demoFans = ["fanA", "fanB", "fanC", "fanD", "fanE"];
@@ -273,7 +279,7 @@ async function main() {
   const sale4 = now4 + 120;
   const ev4 = await createBatch(now4, {
     maxPerPerson: 4, royaltyBps: 500, transferLimit: 1, onePerHolder: true, batchSecs: 5,
-    regStart: sale4, regEnd: sale4 + 7 * 86400, startTime: sale4 + 14 * 86400,
+    regStart: sale4, regEnd: sale4 + 7 * 86400, startTime: evening(sale4 + 14 * 86400),
   }, [
     // 看台是「系統配區」：合約 1 個票區 120 張，左區 60、右區 60 依序配（活動資訊的 areas）
     { price: P4[0], supply: 6 }, { price: P4[1], supply: 30 }, { price: P4[2], supply: 120 }, { price: P4[2], supply: 4, accessible: true },
@@ -344,7 +350,7 @@ async function main() {
   const sale5 = now5 + 300;
   const ev5 = await createBatch(now5, {
     maxPerPerson: 2, royaltyBps: 500, transferLimit: 1, onePerHolder: false, batchSecs: 5,
-    regStart: sale5, regEnd: sale5 + 3 * 86400, startTime: sale5 + 20 * 86400,
+    regStart: sale5, regEnd: sale5 + 3 * 86400, startTime: evening(sale5 + 20 * 86400),
   }, [
     // 舞台前 A／B 粉絲挑區；廣場系統配區（左右各 10 張）
     { price: ethers.parseEther("0.02"), supply: 5 }, { price: ethers.parseEther("0.01"), supply: 20 }, { price: ethers.parseEther("0.02"), supply: 5 },
@@ -377,7 +383,7 @@ async function main() {
   await send(now6, async () => {
     const tx = await ft.connect(organizer).createEvent(
       { mode: 0, maxPerPerson: 1, royaltyBps: 500, transferLimit: 1, onePerHolder: false, batchSecs: 0,
-        regStart: now6 + 5, regEnd: now6 + 86400, revealDeadline: now6 + 86400 + 3600, startTime: now6 + 10 * 86400 },
+        regStart: now6 + 5, regEnd: now6 + 86400, revealDeadline: now6 + 86400 + 3600, startTime: evening(now6 + 10 * 86400) },
       [{ price: Z6[0], supply: 3, accessible: false }, { price: Z6[1], supply: 5, accessible: false }],
       ethers.keccak256(seed6)
     );
@@ -409,7 +415,7 @@ async function main() {
   const sale7 = now7 + 2 * 86400;
   const ev7 = await createBatch(now7, {
     maxPerPerson: 4, royaltyBps: 500, transferLimit: 1, onePerHolder: false, batchSecs: 5,
-    regStart: sale7, regEnd: sale7 + 5 * 86400, startTime: sale7 + 9 * 86400,
+    regStart: sale7, regEnd: sale7 + 5 * 86400, startTime: evening(sale7 + 9 * 86400),
   }, [
     // 場邊主隊側／客隊側粉絲挑區；看台系統配區（東、西各 40 張）
     { price: ethers.parseEther("0.015"), supply: 10 }, { price: ethers.parseEther("0.015"), supply: 10 }, { price: ethers.parseEther("0.005"), supply: 80 },
@@ -431,7 +437,7 @@ async function main() {
   const now8 = clock + 60;
   const ev8 = await createBatch(now8, {
     maxPerPerson: 1, royaltyBps: 0, transferLimit: 1, onePerHolder: true, batchSecs: 5,
-    regStart: now8 + 5, regEnd: now8 + 6 * 86400, startTime: now8 + 7 * 86400,
+    regStart: now8 + 5, regEnd: now8 + 6 * 86400, startTime: evening(now8 + 7 * 86400),
   }, [{ price: ethers.parseEther("0.005"), supply: 100 }]);
   await send(now8 + 1, () => ft.connect(organizer).setGate(ev8, gate.address, true));
   meta[ev8] = {
@@ -448,7 +454,7 @@ async function main() {
   const now9 = clock + 60;
   const ev9 = await createBatch(now9, {
     maxPerPerson: 1, royaltyBps: 500, transferLimit: 1, onePerHolder: true, batchSecs: 5,
-    regStart: now9 + 5, regEnd: now9 + 6 * 86400, startTime: now9 + 7 * 86400,
+    regStart: now9 + 5, regEnd: now9 + 6 * 86400, startTime: evening(now9 + 7 * 86400),
   }, [{ price: ethers.parseEther("0.01"), supply: 2 }]);
   await send(now9 + 1, () => ft.connect(organizer).setGate(ev9, gate.address, true));
   const fan = (name) => ({ w: acct(name), did: DEMO_ACCOUNTS[name].did, eventId: ev9, zone: 0, qty: 1, price: ethers.parseEther("0.01") });
@@ -474,7 +480,7 @@ async function main() {
   const now10 = clock + 60;
   const ev10 = await createBatch(now10, {
     maxPerPerson: 1, royaltyBps: 0, transferLimit: 1, onePerHolder: false, batchSecs: 5,
-    regStart: now10 + 5, regEnd: now10 + 30 * 86400, startTime: now10 + 31 * 86400,
+    regStart: now10 + 5, regEnd: now10 + 30 * 86400, startTime: evening(now10 + 31 * 86400),
   }, [{ price: ethers.parseEther("0.001"), supply: 500 }]);
   meta[ev10] = {
     title: "黃牛攻擊實驗室（演練專用場次）", category: "other",

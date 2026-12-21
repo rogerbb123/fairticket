@@ -76,7 +76,7 @@ export function MoneyFlow({ pulses = [], labels = {} }) {
  * 同一場在同一個分頁只自動播一次；減少動態效果時直接顯示結果。
  */
 const autoplay = new Map();
-export function DrawReveal({ storageKey, won, number, title, detail }) {
+export function DrawReveal({ storageKey, won, number, title, detail, verb = "開獎", formatNumber = (n) => `#${String(n).padStart(4, "0")}` }) {
   const reduce = useReducedMotion();
   const [shown, setShown] = useState(() => {
     if (!autoplay.has(storageKey)) autoplay.set(storageKey, firstTime(storageKey));
@@ -84,6 +84,9 @@ export function DrawReveal({ storageKey, won, number, title, detail }) {
   });
   const [roll, setRoll] = useState("----");
   const play = () => setShown("rolling");
+  const ref = useRef(null);
+  // 結果卡可能在畫面外（使用者已捲到下面按購買）：開始揭曉時捲過來
+  useEffect(() => { if (shown === "rolling") ref.current?.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" }); }, [shown, reduce]);
 
   useEffect(() => {
     if (shown !== "rolling") return;
@@ -98,18 +101,18 @@ export function DrawReveal({ storageKey, won, number, title, detail }) {
 
   const done = shown === "done";
   return (
-    <section className={`reveal ${done ? (won ? "is-win" : "is-wait") : "is-rolling"}`}>
+    <section ref={ref} className={`reveal ${done ? (won ? "is-win" : "is-wait") : "is-rolling"}`}>
       <Mascot mood={done ? (won ? "jump" : "sad") : "idle"} className="reveal-mascot" />
       <div className="reveal-body">
-        {(!done || number != null) && <span className="reveal-num" aria-hidden={!done || undefined}>#{done ? String(number).padStart(4, "0") : roll}</span>}
-        <span className="sr-only" aria-live="polite">{done ? `開獎結果：${title}` : ""}</span>
+        {(!done || number != null) && <span className="reveal-num" aria-hidden={!done || undefined}>{done ? formatNumber(number) : `#${roll}`}</span>}
+        <span className="sr-only" aria-live="polite">{done ? `${verb}結果：${title}` : ""}</span>
         {done ? (
           <>
             <strong className="reveal-title">{title}</strong>
             {detail && <span className="reveal-detail">{detail}</span>}
-            <button type="button" className="linkish press" onClick={play}>再看一次開獎</button>
+            <button type="button" className="linkish press" onClick={play}>再看一次{verb}</button>
           </>
-        ) : <strong className="reveal-title">開獎中…</strong>}
+        ) : <strong className="reveal-title">{verb}中…</strong>}
       </div>
     </section>
   );

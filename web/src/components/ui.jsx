@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Check } from "lucide-react";
-import { addBurner, loadBurners, rateLimitedAt, useApp } from "../lib/app";
+import { loadBurners, rateLimitedAt, useApp } from "../lib/app";
 import { HAS_MODES, STATUS_LABEL, setSiteMode, siteMode } from "../lib/config";
 import { saleState, short } from "../lib/chain";
 import { explainError } from "../lib/errors";
@@ -129,19 +129,27 @@ export function CopyButton({ text, label, className = "btn small ghost", style }
 }
 
 /** 同步鎖住連點，等待完整非同步操作後才恢復。 */
-export function TxButton({ onClick, pending = "處理中…", disabled, children, ...props }) {
+export function TxButton({ onClick, pending = "處理中…", disabled, children, confirm, className = "", ...props }) {
   const lock = useRef(false);
   const [busy, setBusy] = useState(false);
+  const [armed, setArmed] = useState(false); // confirm：第一次按只換成確認文字，5 秒內再按一次才執行（不用瀏覽器原生確認框）
   const { notify } = useApp();
+  useEffect(() => {
+    if (!armed) return;
+    const t = setTimeout(() => setArmed(false), 5000);
+    return () => clearTimeout(t);
+  }, [armed]);
   async function run(e) {
     if (lock.current || disabled) return;
+    if (confirm && !armed) return setArmed(true);
+    setArmed(false);
     lock.current = true;
     setBusy(true);
     try { await onClick?.(e); }
     catch (err) { notify("error", explainError(err)); }
     finally { lock.current = false; setBusy(false); }
   }
-  return <button type="button" {...props} disabled={disabled || busy} aria-busy={busy} onClick={run}>{busy ? pending : children}</button>;
+  return <button type="button" {...props} className={`${className}${armed ? " armed" : ""}`} disabled={disabled || busy} aria-busy={busy} onClick={run}>{busy ? pending : armed ? confirm : children}</button>;
 }
 
 export function ErrorBox({ error }) {
@@ -161,10 +169,17 @@ export function Toast() {
   );
 }
 
-export function NeedAccount({ children, text = "請先在右上角選擇帳號" }) {
-  const { address } = useApp();
-  if (!address) return <div className="notice warn">{text}</div>;
-  return children;
+export function NeedAccount({ children, text = "請先在右上角選擇帳號", role = "粉絲" }) {
+  const { address, canBurner, createBurner } = useApp();
+  if (address) return children;
+  // 體驗模式：直接給建立錢包的按鈕，不用自己去找右上角選單
+  if (canBurner && role) return (
+    <div className="notice warn need-account">
+      <span>{text}，或直接建立一個體驗錢包（自動領測試幣）。</span>
+      <button type="button" className="btn small" onClick={() => createBurner(role)}>建立{role}體驗錢包</button>
+    </div>
+  );
+  return <div className="notice warn">{text}</div>;
 }
 
 const GROUPS = { fan: "粉絲", organizer: "主辦方", gate: "驗票人員", attacker: "紅隊（同一個 ME ID 的 5 個錢包）", admin: "平台" };
@@ -177,7 +192,7 @@ export function accountLabel(cfg, account, address) {
 }
 
 export function AccountPicker() {
-  const { cfg, isLocal, address, account, chooseAccount, notify } = useApp();
+  const { cfg, isLocal, address, account, chooseAccount, notify, createBurner } = useApp();
   const [open, setOpen] = useState(false);
   const [key, setKey] = useState("");
   const demo = cfg?.demoAccounts || [];
@@ -186,13 +201,12 @@ export function AccountPicker() {
   const realMode = !!cfg && !isLocal && !demoMode; // 真實模式：只接受瀏覽器錢包（MetaMask 等）
   const hasWallet = typeof window !== "undefined" && !!window.ethereum;
   const label = accountLabel(cfg, account, address);
-  const newBurner = (name) => {
-    const b = addBurner(name);
-    chooseAccount({ kind: "burner", id: b.id, key: b.key });
+  const newBurner = (role) => {
+    createBurner(role);
     setOpen(false);
   };
 
-  const modeName = HAS_MODES ? (siteMode() === "demo" ? "體驗模式" : "真實模式") : isLocal ? "本機 demo" : "";
+  const modeName = HAS_MODES ? (siteMode() === "demo" ? "體驗模式・測試幣" : "真實模式・ME ID") : isLocal ? "本機 demo" : "";
   const pickerRef = useRef(null);
   const pickerButton = useRef(null);
   const close = () => { setOpen(false); pickerButton.current?.focus(); };
@@ -257,8 +271,8 @@ export function AccountPicker() {
               {burners.map((b) => item(b.id, account?.kind === "burner" && account.id === b.id, b.name, short(b.id),
                 () => { chooseAccount({ kind: "burner", id: b.id }); close(); }))}
               <div className="pm-new">
-                <button type="button" className="pm-chip" onClick={() => newBurner(`粉絲 ${burners.filter((b) => b.name.startsWith("粉絲")).length + 1}`)}>＋ 粉絲錢包</button>
-                <button type="button" className="pm-chip" onClick={() => newBurner(`主辦方 ${burners.filter((b) => b.name.startsWith("主辦方")).length + 1}`)}>＋ 主辦方錢包</button>
+                <button type="button" className="pm-chip" onClick={() => newBurner("粉絲")}>＋ 粉絲錢包</button>
+                <button type="button" className="pm-chip" onClick={() => newBurner("主辦方")}>＋ 主辦方錢包</button>
               </div>
             </div>
           )}

@@ -35,7 +35,7 @@ function Content() {
         {/* 大數字放錢包餘額（使用者最在意「我有多少錢」）；待提領放在右邊票根，有款項時旁邊才出現提領按鈕 */}
         <div className="wallet-main">
           <div className="wallet-k">錢包餘額</div>
-          <div className="wallet-v">{mec((data.balance / 10n ** 12n) * 10n ** 12n)}</div>
+          <div className="wallet-v">{mec((data.balance / 10n ** 14n) * 10n ** 14n)}</div>
         </div>
         <dl className="wallet-stub">
           <div>

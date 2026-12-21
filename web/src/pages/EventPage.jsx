@@ -7,7 +7,7 @@ import { Link, useParams } from "react-router-dom";
 import { Minus, Plus } from "lucide-react";
 import { useApp, useLoad, useNow } from "../lib/app";
 import { getEventMeta, imageUrl, requestPass } from "../lib/api";
-import { fmtCountdown, fmtTime, loadEvent, loadMyOrders, loadQueue, loadTickets, loadTransfersOut, mec, priceRange, queryLogs, refundOpen, saleState, seatLabel, waitlistRank, zoneInfo, zoneLabel, zoneStock } from "../lib/chain";
+import { fmtCountdown, fmtTime, loadEvent, loadMyOrders, loadQueue, loadTickets, loadTransfersOut, mec, priceRange, queryLogs, refundOpen, saleState, seatLabel, waitlistRank, zoneInfo, zoneLabel, zoneStock, ticketNo } from "../lib/chain";
 import { explainError } from "../lib/errors";
 import { TxButton, ErrorBox, Loading, ModeBadge, StatusBadge } from "../components/ui";
 import { DrawReveal } from "../components/Motion";
@@ -185,7 +185,7 @@ function SaleCard({ ev, meta, data }) {
     if (ev.status === "Created") { state = "開放登記倒數"; clockTo = ev.regStart; cta = "進入登記頁"; }
     else if (ev.status === "Registering" && now < ev.regEnd) { state = `登記中，已有 ${ev.entrants} 人`; clockTo = ev.regEnd; cta = joined ? "查看我的登記" : "前往登記抽選"; }
     else if (ev.status === "Registering" || ev.status === "Drawing") { state = "登記已截止，等待開獎"; cta = joined ? "查看我的登記" : null; }
-    else if (ev.status === "Drawn") { state = "已開獎"; cta = joined ? "看開獎結果" : now < ev.startTime ? "加入候補" : null; }
+    else if (ev.status === "Drawn") { state = ev.sold >= ev.supply && now < ev.startTime ? "已開獎・票已配完，可排原價候補" : "已開獎"; cta = joined ? "看開獎結果" : now < ev.startTime ? "加入候補" : null; }
     else state = "活動已取消，已付款的人都能全額退款";
   }
   return (
@@ -297,7 +297,7 @@ function PrefPicker({ ev, meta, pref1, pref2, setPref1, setPref2, allowSecond })
 }
 
 function LotteryFlow({ ev, meta, mine, drawn, transferred }) {
-  const { address, signer, send, notify, cfg } = useApp();
+  const { address, signer, send, notify, cfg, needAccount } = useApp();
   const now = useNow();
   const idn = useIdentityError(address);
   const [flow, setFlow] = useState("idle"); // idle | confirm | paying | done
@@ -314,7 +314,7 @@ function LotteryFlow({ ev, meta, mine, drawn, transferred }) {
   const joined = mine.length > 0;
 
   function start() {
-    if (!signer) return notify("error", "請先在右上角選擇帳號");
+    if (!signer) return needAccount();
     idn.clear();
     setFlow("confirm");
   }
@@ -390,7 +390,7 @@ function LotteryFlow({ ev, meta, mine, drawn, transferred }) {
         </div>
       )}
 
-      {flow === "done" && <div className="notice ok">完成！<Link to="/me">到「我的票券」查看</Link></div>}
+      {flow === "done" && !joined && <div className="notice ok">完成！<Link to="/me">到「我的票券」查看</Link></div>}
       </div>
     </>
   );
@@ -402,7 +402,7 @@ function LotteryFlow({ ev, meta, mine, drawn, transferred }) {
 const PREFETCH_SECS = 540;
 
 function BatchSale({ ev, meta, data, zone, setZone, onMapPick }) {
-  const { address, signer, contract, send, notify, refresh, chainNow, cfg } = useApp();
+  const { address, signer, contract, send, notify, refresh, chainNow, cfg, needAccount } = useApp();
   const now = useNow();
   const idn = useIdentityError(address);
   // 開賣前先拿好的通行證（W2a）：腳本會在開賣前備好，真人也要，否則開賣瞬間大家一起擠身分驗證服務
@@ -460,7 +460,7 @@ function BatchSale({ ev, meta, data, zone, setZone, onMapPick }) {
 
   async function buy() {
     if (!z) return;
-    if (!signer) return notify("error", "請先在右上角選擇帳號");
+    if (!signer) return needAccount();
     idn.clear();
     setBusy(true);
     try {
@@ -484,7 +484,7 @@ function BatchSale({ ev, meta, data, zone, setZone, onMapPick }) {
   }
 
   async function prepare() {
-    if (!signer) return notify("error", "請先在右上角選擇帳號");
+    if (!signer) return needAccount();
     idn.clear();
     setPreparing(true);
     try {
@@ -499,7 +499,7 @@ function BatchSale({ ev, meta, data, zone, setZone, onMapPick }) {
   }
 
   async function joinWaitlist(zi) {
-    if (!signer) return notify("error", "請先在右上角選擇帳號");
+    if (!signer) return needAccount();
     idn.clear();
     try {
       const p = await requestPass(signer, ev.id, { config: cfg, access: ev.zones[zi].accessible });
@@ -521,7 +521,7 @@ function BatchSale({ ev, meta, data, zone, setZone, onMapPick }) {
   return (
     <>
       {last && !pendingOrders.length ? (
-        <DrawReveal storageKey={`reveal-b-${ev.id}-${address}-${filled.length}-${lost.length}`} won={filled.length > 0} number={tickets[tickets.length - 1]?.tokenId}
+        <DrawReveal storageKey={`reveal-b-${ev.id}-${address}-${filled.length}-${lost.length}`} won={filled.length > 0} number={tickets[tickets.length - 1]?.tokenId} verb="配位" formatNumber={ticketNo}
           title={filled.length ? `搶到了：${tickets.map((t) => seatLabel(meta, ev, t)).join("、") || "已配位"}` : "這次沒搶到"}
           detail={filled.length ? (last.batch < 100 ? `第 ${last.batch + 1} 批配位完成` : "配位完成") : "已全額退款到「錢包」，售完的票區可以排原價候補"} />
       ) : (
@@ -890,7 +890,7 @@ function Rules({ ev, meta }) {
           <b>轉讓</b>
           <span>{ev.transferLimit === 0 && ev.maxPerPerson <= 1
             ? "不開放指定轉讓，可將票券釋出給候補者。"
-            : <>僅限以原價轉讓，{ev.transferLimit === 0 ? "不開放一般轉讓" : `每人限 ${ev.transferLimit} 次`}，主辦方收取 {royalty}% 轉讓手續費。</>}</span>
+            : <>最高以原價轉讓，{ev.transferLimit === 0 ? "只能把多買的票分給同行者" : `每個 ME ID 可指定轉讓 ${ev.transferLimit} 次${ev.maxPerPerson > 1 ? "（買多張時，每多一張多 1 次，用來分給同行者）" : ""}`}；{royalty > 0 ? `成交時從賣方收到的款項扣 ${royalty}% 手續費給主辦方。` : "不收手續費。"}</>}</span>
         </li>
         {ev.onePerHolder && <li><b>實名入場</b>每人限持 1 張票入場，代購的票券請於活動開始前轉讓給同行者。</li>}
         {ev.mode === "batch" && ev.zones.some((z) => z.accessible) && <li><b>無障礙席</b>須通過資格確認，可攜 1 名陪同者。</li>}

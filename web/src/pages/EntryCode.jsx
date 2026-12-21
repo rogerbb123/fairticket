@@ -15,7 +15,7 @@ import { accountLabel, ErrorBox, Loading, NeedAccount } from "../components/ui";
 
 export default function EntryCode() {
   return (
-    <div className="page narrow">
+    <div className="page narrow entry-page">
       <NeedAccount>
         <Content />
       </NeedAccount>
@@ -49,6 +49,13 @@ function Content() {
   }, [tokenId]);
 
   const window_ = windowOf(now);
+  // 驗票通過後手機上要馬上看到「已入場」：顯示入場碼期間每 4 秒查一次是否已核銷
+  const [usedLive, setUsedLive] = useState(false);
+  useEffect(() => {
+    if (!data || data.used || usedLive) return;
+    const t = setInterval(() => contract.tickets(tokenId).then((x) => x.used && setUsedLive(true)).catch(() => {}), 4000);
+    return () => clearInterval(t);
+  }, [data, usedLive, contract, tokenId]);
   const isOwner = data?.owner && address && data.owner.toLowerCase() === address.toLowerCase();
 
   // 外部錢包（MetaMask）每次簽章都會跳視窗，改用「手機入場金鑰」：錢包只簽一次授權
@@ -101,7 +108,14 @@ function Content() {
   if (error) return <ErrorBox error={error} />;
   if (!data) return <div className="notice">{isId(tokenId) ? "查無此票" : "找不到這張票"}</div>;
   if (!isOwner) return <div className="notice bad">這張票不在你的錢包裡。<Link to="/me">回到我的票券</Link></div>;
-  if (data.used) return <div className="notice ok">這張票已經入場使用過了。</div>;
+  if (data.used || usedLive) return (
+    <div className="entry-used" role="status">
+      <span className="entry-used-mark" aria-hidden>✓</span>
+      <b>已入場</b>
+      <span>這張票已經核銷，入場碼不再顯示。</span>
+      <Link to="/me">回到我的票券</Link>
+    </div>
+  );
 
   const left = CHECKIN_WINDOW - (now % CHECKIN_WINDOW);
   const d = data.startTime ? new Date(data.startTime * 1000) : null;

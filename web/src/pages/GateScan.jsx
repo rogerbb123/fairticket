@@ -23,7 +23,7 @@ export default function GateScan() {
     <div className="page narrow">
       <h1>驗票</h1>
       {!address && demo ? <DemoGateGuide /> : (
-        <NeedAccount text="請先在右上角選擇驗票人員帳號">
+        <NeedAccount text="請先在右上角選擇驗票人員帳號" role={null}>
           <Content />
         </NeedAccount>
       )}
@@ -189,9 +189,14 @@ function Content() {
 
   const { data: count } = useLoad(async () => (eventId ? (await queryLogs(contract, contract.filters.CheckedIn(eventId), cfg.deployBlock)).length : 0), [eventId]);
 
+  // 記住上次驗的活動（重新整理或換頁回來不用再選一次）
+  const lastKey = `fairticket.gate.last.${cfg?.deploymentId || cfg?.contract}`;
   useEffect(() => {
-    if (data?.length && !eventId) setEventId(data[0].id);
-  }, [data, eventId]);
+    if (!data?.length || eventId) return;
+    const last = Number(localStorage.getItem(lastKey));
+    setEventId(data.some((e) => e.id === last) ? last : data[0].id);
+  }, [data, eventId, lastKey]);
+  useEffect(() => { if (eventId) localStorage.setItem(lastKey, String(eventId)); }, [eventId, lastKey]);
   const evObj = data?.find((e) => e.id === eventId) || null;
   useEffect(() => {
     const on = () => setOnline(true), off = () => setOnline(false);
@@ -245,7 +250,15 @@ function Content() {
         savePending([...pendingRef.current, { text: String(text).trim(), tokenId, scannedAt: Date.now() }]);
         return done(true, `${seatText(snap, tokenId)}（離線放行）`, { tokenId, chain: "queued" });
       }
-      if (Number(t.eventId) !== eventId) return done(false, "不是這場活動的票", { tokenId });
+      if (Number(t.eventId) !== eventId) {
+        // 掃到自己也能驗的另一場活動：直接切過去，請對方再出示一次（不用回頭找下拉選單）
+        const other = data.find((e) => e.id === Number(t.eventId));
+        if (other) {
+          setEventId(other.id);
+          return done(false, `這是「${other.title || `活動 #${other.id}`}」的票，已切換到這場，請再掃一次`, { tokenId });
+        }
+        return done(false, "不是這場活動的票", { tokenId });
+      }
       if (t.used || seen.current.has(tokenId)) return done(false, "這張票已經使用過了", { tokenId });
       if (t.inPool) return done(false, "這張票已被釋出，不能入場", { tokenId });
       if (!owner || holder.toLowerCase() !== owner.toLowerCase()) return done(false, "出示者不是持票人", { tokenId });
@@ -281,7 +294,7 @@ function Content() {
       console.error(e);
       done(false, "讀取失敗，請再掃一次");
     }
-  }, [cfg, chainNow, contract, signer, eventId, offline, snapshot, store, savePending, evObj, lanes, checkGas]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [cfg, chainNow, contract, signer, eventId, offline, snapshot, store, savePending, evObj, lanes, checkGas, data]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function rememberHolder(h) {
     seenHolders.current.add(h);
@@ -363,7 +376,6 @@ function Content() {
 
   return (
     <>
-      {ownCard}
       {gasLow && (
         <div className="notice bad">
           <b>這個驗票錢包沒有 MEC，核銷寫不上鏈。</b>
@@ -463,6 +475,7 @@ function Content() {
           </ul>
         </div>
       )}
+      {ownCard}
     </>
   );
 }

@@ -42,7 +42,7 @@ export default function Home() {
         {loading && !data && <Loading shape="rows" count={2} />}
         {data?.length === 0 && <div className="notice">目前沒有活動。</div>}
 
-        <EventRow title="販售中" list={open} more="/events?phase=open" now={now} />
+        <EventRow title="開放中" list={open} more="/events?phase=open" now={now} />
         <EventRow title="即將開賣" list={soon} more="/events?phase=soon" now={now} />
         {data && !open.length && !soon.length && <EventRow title="最新活動" list={sorted} more="/events" now={now} />}
 
@@ -66,7 +66,7 @@ function EventRow({ title, list, more, now }) {
         {list.length > ROW && <Link to={more} className="section-more">看全部 {list.length} 場</Link>}
       </div>
       <div className="event-list">
-        {list.slice(0, ROW).map((e) => <EventCard key={e.id} e={e} now={now} />)}
+        {list.slice(0, ROW).map((e, i) => <EventCard key={e.id} e={e} now={now} eager={i < 3} />)}
       </div>
     </section>
   );

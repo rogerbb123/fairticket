@@ -15,7 +15,7 @@ const LEVEL = { high: "高風險", medium: "中風險", low: "低風險" };
 // 從貼文取消時預選的原因：發現私下加價轉賣的證據
 const RESALE_REASON = 2;
 
-export default function PostCheck({ eventId, eventTitle, liveTicket, canRevoke, onRevoke }) {
+export default function PostCheck({ eventId, eventTitle, liveTicket, canRevoke, onRevoke, accounts = [] }) {
   const { signer, notify } = useApp();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -55,19 +55,19 @@ export default function PostCheck({ eventId, eventTitle, liveTicket, canRevoke, 
           {samples.map((s, i) => (
             <li key={i} className="row between">
               <span style={{ flex: 1 }}>{s}</span>
-              <button className="btn ghost small" onClick={() => setText(s)}>使用</button>
+              <button className="btn ghost small" onClick={() => { setText(s); setSamples(null); }}>使用</button>
             </li>
           ))}
         </ul>
       )}
 
       {posts?.length === 0 && <p className="small muted" style={{ marginTop: 10 }}>還沒有比對紀錄。</p>}
-      {posts?.map((p) => <PostResult key={p.id} p={p} eventTitle={eventTitle} liveTicket={liveTicket} canRevoke={canRevoke} onRevoke={onRevoke} />)}
+      {posts?.map((p) => <PostResult key={p.id} p={p} eventTitle={eventTitle} liveTicket={liveTicket} canRevoke={canRevoke} onRevoke={onRevoke} accounts={accounts} />)}
     </div>
   );
 }
 
-function PostResult({ p, eventTitle, liveTicket, canRevoke, onRevoke }) {
+function PostResult({ p, eventTitle, liveTicket, canRevoke, onRevoke, accounts }) {
   const [code, setCode] = useState(RESALE_REASON);
   const { parsed, match } = p;
   const hit = match.tickets.find((t) => t.tokenId === match.tokenId);
@@ -99,6 +99,11 @@ function PostResult({ p, eventTitle, liveTicket, canRevoke, onRevoke }) {
                 <b>票號 #{t.tokenId}</b>：比對時的持有人 <code>{short(t.owner)}</code>（匿名代號 <code>{t.holderPrefix}…</code>）
                 {t.used ? "，已入場" : t.inPool ? "，已在候補池" : ""}
                 {t.risk ? <>；AI 風險 <b>{t.risk.score}</b>（{LEVEL[t.risk.level]}）{t.risk.explanation ? `：${t.risk.explanation}` : ""}</> : "；尚無風險分數（請先重新分析）"}
+                {(() => {
+                  // 貼文直接連回金流：持有人屬於關係圖上的哪個群組
+                  const a = t.holderPrefix && accounts.find((x) => x.nullifier.toLowerCase().startsWith(t.holderPrefix.toLowerCase()));
+                  return a && a.clusterSize >= 3 ? <>。持有人屬於上方資金關係圖中 <b>{a.clusterSize} 人的群組</b></> : null;
+                })()}
               </>
             )}
         </div>
@@ -115,7 +120,7 @@ function PostResult({ p, eventTitle, liveTicket, canRevoke, onRevoke }) {
             <select style={{ flex: 1, minWidth: 160 }} value={code} onChange={(e) => setCode(Number(e.target.value))} aria-label="取消原因">
               {REVOKE_REASONS.map((r) => <option key={r.code} value={r.code}>{r.label}</option>)}
             </select>
-            <TxButton className="btn small danger" onClick={() => onRevoke(hit.tokenId, code, hit.holderPrefix)}>取消票券 #{hit.tokenId} 並退款 {mec(live.refundAmount)}</TxButton>
+            <TxButton className="btn small danger" onClick={() => onRevoke(hit.tokenId, code, hit.holderPrefix)} confirm={`再按一次確認取消票券 #${hit.tokenId}（全額退款、會留下鏈上紀錄）`}>取消票券 #{hit.tokenId} 並退款 {mec(live.refundAmount)}</TxButton>
           </>
         )}
         {hit?.found && <CopyButton className="btn ghost small" text={() => reportText(p, eventTitle)} label="複製檢舉資料" />}

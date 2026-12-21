@@ -37,9 +37,10 @@ const HARDHAT_MNEMONIC = "test test test test test test test test test test test
 const AppCtx = createContext(null);
 const STORAGE_KEY = "fairticket.account";
 
+// 選的帳號記在 localStorage：開新分頁（例如從區塊瀏覽器點回來）不用重選；匯入的私鑰只放 sessionStorage，關分頁即清除
 function readSaved() {
   try {
-    return JSON.parse(sessionStorage.getItem(STORAGE_KEY) || "null");
+    return JSON.parse(sessionStorage.getItem(STORAGE_KEY) || localStorage.getItem(STORAGE_KEY) || "null");
   } catch {
     return null;
   }
@@ -66,7 +67,9 @@ export function addBurner(name) {
 
 function save(v) {
   try {
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(v));
+    sessionStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(STORAGE_KEY);
+    if (v) (v.kind === "key" ? sessionStorage : localStorage).setItem(STORAGE_KEY, JSON.stringify(v));
   } catch {
     /* 無痕模式 */
   }
@@ -100,7 +103,8 @@ export function AppProvider({ children }) {
     req.setThrottleParams({ maxAttempts: 5 });
     // 身分驗證服務限流（429）時 ethers 會自動退避重試；記下時間，讓「載入中」改說明正在重試，不像當掉
     req.retryFunc = async () => { rateLimitedAt = Date.now(); window.dispatchEvent(new Event("ft-rate-limited")); return true; };
-    return new JsonRpcProvider(req, Network.from(cfg.chainId), { staticNetwork: true, batchMaxCount: 1, pollingInterval: 2000 });
+    // cacheTimeout -1：連續送兩筆交易（例如上傳種子後立刻排序）時不沿用 250 毫秒內的舊結果，避免拿到同一個交易序號
+    return new JsonRpcProvider(req, Network.from(cfg.chainId), { staticNetwork: true, batchMaxCount: 1, pollingInterval: 2000, cacheTimeout: -1 });
   }, [cfg]);
 
   const contract = useMemo(() => (cfg && provider ? new Contract(cfg.contract, cfg.abi, provider) : null), [cfg, provider]);
@@ -197,18 +201,32 @@ export function AppProvider({ children }) {
     } catch {
       /* 無痕模式 */
     }
+    notify("pending", "體驗錢包建立好了，正在領取測試幣（約 10 秒）…", 0);
     requestFaucet(address)
-      .then((r) => r.txHash && notify("success", "已自動領取測試幣，可以開始買票了", 6000, explorerTxUrl(cfg.explorer, PASS_URL, r.txHash)))
-      .catch(() => {});
+      .then((r) => notify("success", "測試幣已到帳，可以開始買票了", 6000, r.txHash ? explorerTxUrl(cfg.explorer, PASS_URL, r.txHash) : null))
+      .catch(() => notify("error", "領取測試幣失敗，請稍後重新整理再試", 6000));
   }, [cfg, account, address, notify]);
 
   const refresh = useCallback(() => setTick((t) => t + 1), []);
+
+  // 體驗模式（模擬身分、測試幣）可以直接在瀏覽器建立錢包
+  const canBurner = !!cfg && !isLocal && cfg.identityMode === "mock";
+  const createBurner = useCallback((role = "粉絲") => {
+    const n = loadBurners().filter((b) => b.name.startsWith(role)).length + 1;
+    const b = addBurner(`${role} ${n}`);
+    chooseAccount({ kind: "burner", id: b.id, key: b.key });
+  }, [chooseAccount]);
+  /** 沒有帳號時：體驗模式直接建立體驗錢包（領完測試幣再按一次），其他模式提示選帳號 */
+  const needAccount = useCallback((role = "粉絲") => {
+    if (canBurner) return createBurner(role);
+    notify("error", "請先在右上角選擇帳號");
+  }, [canBurner, createBurner, notify]);
 
   /** 送出交易：顯示「處理中」，完成後重新整理資料。失敗時回傳 null 並顯示白話錯誤。 */
   const send = useCallback(
     async (fn, { pending = "處理中…", success = "完成", context } = {}) => {
       if (!signer) {
-        notify("error", "請先在右上角選擇帳號");
+        needAccount();
         return null;
       }
       notify("pending", pending, 0);
@@ -225,7 +243,7 @@ export function AppProvider({ children }) {
         return null;
       }
     },
-    [signer, contract, notify, refresh, txLink]
+    [signer, contract, notify, refresh, txLink, needAccount]
   );
 
   /**
@@ -238,7 +256,7 @@ export function AppProvider({ children }) {
     async (kind, params, direct, { pending = "處理中…", success = "完成", context } = {}) => {
       if (!cfg?.relay) return send(direct, { pending, success, context });
       if (!signer) {
-        notify("error", "請先在右上角選擇帳號");
+        needAccount();
         return null;
       }
       notify("pending", `${pending}（手續費由平台代付）`, 0);
@@ -262,12 +280,12 @@ export function AppProvider({ children }) {
         return null;
       }
     },
-    [cfg, signer, contract, address, chainNow, send, notify, refresh, txLink]
+    [cfg, signer, contract, address, chainNow, send, notify, refresh, txLink, needAccount]
   );
 
   const value = {
     cfg, bootError, provider, contract, isLocal, account, chooseAccount, signer, address,
-    chainNow, syncTime, tick, refresh, toast, notify, send, act, txLink,
+    chainNow, syncTime, tick, refresh, toast, notify, send, act, txLink, canBurner, createBurner, needAccount,
   };
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;
 }

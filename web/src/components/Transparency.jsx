@@ -83,7 +83,6 @@ export function OrganizerAppeals({ eventId }) {
   }
 
   async function restore(a) {
-    if (!window.confirm("確認是誤判？會歸還這位持票人一張購票額度，對方可以重新購買或加入候補。被取消的那張票不會回到對方手上。")) return;
     const rc = await send((c) => c.restoreEligibility(eventId, a.nullifier), { pending: "恢復資格中…", success: "已恢復購票資格，記得回覆申訴告訴對方" });
     if (rc) await load();
   }
@@ -119,7 +118,7 @@ export function OrganizerAppeals({ eventId }) {
               </div>
               <div className="small">{a.message}</div>
               {a.restorable > 0 ? (
-                <TxButton className="btn small ghost" onClick={() => restore(a)}>確認誤判：恢復購票資格</TxButton>
+                <TxButton className="btn small ghost" onClick={() => restore(a)} confirm="再按一次：歸還一張購票額度（被取消的票不會回來）">確認誤判：恢復購票資格</TxButton>
               ) : a.nullifier ? (
                 <span className="small muted">已恢復購票資格</span>
               ) : null}
@@ -162,8 +161,8 @@ export function TransparencyReport({ eventId }) {
     <div className="card">
       <h2>透明度報告</h2>
       <p className="small muted">以下數字全部來自鏈上紀錄（申訴件數除外），任何人都能查證。</p>
-      <div className="stats" style={{ marginBottom: 12 }}>
-        <div className="stat"><div className="k">主辦方取消票券</div><div className="v">{data.revoked}</div></div>
+      <div className="stats tr-stats" style={{ marginBottom: 12 }}>
+        <div className="stat"><div className="k">取消票券</div><div className="v">{data.revoked}</div></div>
         <div className="stat"><div className="k">退款筆數</div><div className="v">{data.refunds}</div></div>
         <div className="stat"><div className="k">指定轉讓</div><div className="v">{data.transfers}</div></div>
         <div className="stat"><div className="k">釋出到候補池</div><div className="v">{data.releases}</div></div>

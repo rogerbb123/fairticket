@@ -122,7 +122,11 @@ function build(graph, accounts, showPersonal) {
   const clusters = [...byC.entries()]
     .map(([id, members]) => {
       const regs = members.filter((i) => col[i] === 2);
-      const c = { id, members, regs: regs.length, max: Math.max(0, ...regs.map(score)), lv: Math.max(0, ...regs.map((i) => LV[nodes[i].level] || 0)) };
+      // 群組等級看多數成員（同票數取較高）：12 人福委會裡混進 1 個人頭時，框仍是「中風險群組」，不會整組被標成集團
+      const n = [0, 0, 0];
+      regs.forEach((i) => n[LV[nodes[i].level] || 0]++);
+      const lv = [2, 1, 0].reduce((best, k) => (n[k] > n[best] ? k : best), 2);
+      const c = { id, members, regs: regs.length, max: Math.max(0, ...regs.map(score)), lv: regs.length ? lv : 0, mix: n };
       // 資金來源：共同來源在前（注資人數多的優先），個人錢包與交易所在後；登記者照自己的來源分組
       const rank = { upstream: 0, source: 0, personal: 1, exchange: 2 };
       const srcs = members.filter((i) => col[i] < 2).sort((a, b) => rank[role[a]] - rank[role[b]] || kids[b] - kids[a] || (nodes[a].id < nodes[b].id ? -1 : 1));
@@ -235,7 +239,9 @@ function story(S, c) {
   }
   const ex = E.filter((e) => e.kind === "exchange");
   if (ex.length) {
-    const linked = new Set(E.filter((e) => e.kind === "same_amount").flatMap((e) => [e.from, e.to]));
+    // 只算交易所入金的這幾人裡，有虛線（同時段相同金額）相連的
+    const exTo = new Set(ex.map((e) => e.to));
+    const linked = new Set(E.filter((e) => e.kind === "same_amount").flatMap((e) => [e.from, e.to]).filter((i) => exTo.has(i)));
     notes.push({ when: span(ex), text: `${ex.length} 人直接從交易所入金（共 ${fmt(sum(ex, (e) => e.amount))} MEC）。交易所人人都用，本身不算關係${linked.size ? `；但其中 ${linked.size} 人在同一小時內收到幾乎相同的金額（圖上的虛線）` : ""}。` });
   }
   const exact = feats.filter((f) => f.funded_exact_price).length;
@@ -288,7 +294,11 @@ function step(S, t, float) {
   }
 }
 
-const title = (c) => (c.id === SOLO ? `各自把票轉給別人（彼此沒有資金關係）· ${c.regs} 人` : `${LV_NAME[c.lv]} · ${c.regs} 人${c.max ? ` · 最高 ${c.max} 分` : ""}`);
+const mixText = (c) => {
+  const parts = [[2, "高"], [1, "中"], [0, "低"]].filter(([k]) => c.mix?.[k]).map(([k, t]) => `${c.mix[k]} ${t}`);
+  return parts.length > 1 ? `（${parts.join("、")}）` : "";
+};
+const title = (c) => (c.id === SOLO ? `各自把票轉給別人（彼此沒有資金關係）· ${c.regs} 人` : `${LV_NAME[c.lv]} · ${c.regs} 人${mixText(c)}${c.max ? ` · 最高 ${c.max} 分` : ""}`);
 const NODE_R = (S, i) => (S.nodes[i].type === "registrant" ? 10 : 11);
 
 function geom(S, e) {
@@ -386,7 +396,8 @@ export default function RiskGraph({ graph, accounts, selected, onSelect }) {
   const tale = story(S, told);
   const edgeCount = new Map();
   S.edges.forEach((e) => edgeCount.set(S.of[e.from], (edgeCount.get(S.of[e.from]) || 0) + 1));
-  const showLabel = (e) => e.kind !== "same_amount" && (focus === S.of[e.from].id || (edgeCount.get(S.of[e.from]) || 0) <= LABEL_EDGES);
+  // 同一個來源超過 8 條線時不畫個別金額（會疊成一團），來源節點上方已有「出 N · 入 N」
+  const showLabel = (e) => e.kind !== "same_amount" && (edgeCount.get(S.of[e.from]) || 0) <= LABEL_EDGES;
   const edgeTitle = (e) => (e.kind === "same_amount" ? "同一時段收到幾乎相同的金額" : `${e.kind === "exchange" ? "交易所入金 · " : ""}${e.count} 筆 · ${fmt(e.amount)} MEC${e.firstAt != null ? ` · ${when(e.firstAt, e.lastAt)}` : ""}`);
   const t = tip && S.nodes[tip.i];
   const tix = t && t.type === "registrant" ? ticketOf(S, t) : null;
@@ -446,7 +457,7 @@ export default function RiskGraph({ graph, accounts, selected, onSelect }) {
                     {n.level === "high" && <circle r="14" className="rg-pulse" />}
                     <circle r={selected === n.id ? 12 : 10} className={`rg-reg ${n.level}`} />
                     <text y="3.5" className="rg-score" textAnchor="middle">{n.riskScore}</text>
-                    {tk && <rect x="8" y="-15" width="9" height="6.5" rx="1.5" className={`rg-tix ${tk}`} />}
+                    {tk && <rect x="7" y="-17" width="12" height="8.5" rx="1.5" className={`rg-tix ${tk}`} />}
                   </>
                 ) : (
                   <>

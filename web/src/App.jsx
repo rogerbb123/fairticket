@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { useApp } from "./lib/app";
+import { HAS_MODES, siteMode } from "./lib/config";
 import { AccountPicker, Loading, Toast } from "./components/ui";
 import ErrorBoundary from "./components/ErrorBoundary";
 import Home from "./pages/Home";
@@ -44,6 +45,8 @@ export default function App() {
         <NavLink to="/" className="brand" aria-label="FairTicket 首頁">
           <img className="brand-mark" src="/mascot.webp" alt="" width="34" height="34" />FairTicket
         </NavLink>
+        {/* 一眼看出現在是測試幣還是真實身分（評審分享畫面時也看得到） */}
+        {HAS_MODES && <span className={`site-mode-badge ${siteMode()}`}>{siteMode() === "demo" ? "體驗模式・測試幣" : "真實模式・ME ID"}</span>}
         {staff ? (
           <nav className="rolelinks" aria-label="工作人員">
             <NavLink to="/org">主辦方</NavLink>
@@ -91,7 +94,7 @@ export default function App() {
             <Route path="/about" element={<About />} />
             <Route path="/lab" element={<AttackLab />} />
             <Route path="/check/:tokenId" element={<CheckTicket />} />
-            <Route path="*" element={<p className="page">找不到這個頁面。</p>} />
+            <Route path="*" element={<div className="page narrow"><h1>找不到這個頁面</h1><p className="muted">網址可能打錯了，或這場活動在另一個模式（體驗／真實）。</p><Link to="/" className="btn">回首頁</Link></div>} />
           </Routes>
           </Suspense></ErrorBoundary>
         )}
@@ -128,7 +131,7 @@ function ChainClock({ chainNow }) {
   return (
     <div className="chain-clock" role="note">
       本機 demo 鏈的時間：<b>{d.getFullYear()}/{pad(d.getMonth() + 1)}/{pad(d.getDate())} {pad(d.getHours())}:{pad(d.getMinutes())}</b>
-      <span>（{days >= 1 ? `比現實快約 ${days} 天` : "與現實不同"}，因為按過「快轉」；網站上的日期與倒數都以這個時間為準）</span>
+      <span>（{days >= 1 ? `比現實快約 ${days} 天` : "與現實不同"}，本機 demo 會把鏈上時間往前推，讓活動走到各個階段；網站上的日期與倒數都以這個時間為準）</span>
     </div>
   );
 }

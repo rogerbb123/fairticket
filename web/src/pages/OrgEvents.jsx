@@ -15,7 +15,7 @@ export default function OrgEvents() {
         <Link to="/org/new" className="btn press">建立活動</Link>
       </div>
       <p className="muted">規則寫在合約裡：限購、原價轉讓、核銷都由程式自動執行，已發行的規則連主辦方也改不了。</p>
-      <NeedAccount text="請先在右上角選擇主辦方帳號">
+      <NeedAccount text="請先在右上角選擇主辦方帳號" role="主辦方">
         <List />
       </NeedAccount>
     </div>
@@ -29,7 +29,9 @@ function List() {
     const metaOf = Object.fromEntries(metas.map((m) => [Number(m.event_id), m]));
     const mine = events.filter((e) => e.organizer.toLowerCase() === address.toLowerCase()).reverse();
     const escrows = await Promise.all(mine.map((e) => contract.escrow(e.id).catch(() => 0n)));
-    return mine.map((e, i) => ({ ...e, meta: metaOf[e.id], title: metaOf[e.id]?.title, escrow: escrows[i] }));
+    // 參與人數多的排前面（最需要主辦方處理、也是 demo 的主角），同人數時新的在前
+    const load = (e) => Number(e.mode === "batch" ? e.orders : e.entrants) || 0;
+    return mine.map((e, i) => ({ ...e, meta: metaOf[e.id], title: metaOf[e.id]?.title, escrow: escrows[i] })).sort((a, b) => load(b) - load(a));
   }, [address]);
 
   if (loading && !data) return <Loading />;
@@ -59,7 +61,7 @@ function List() {
               </span>
               <span className="org-row-when">{fmtTime(e.startTime)}</span>
               <span className="org-row-sale">
-                <span className="org-row-num">{e.mode === "batch" ? `${sold}／${e.supply} 張` : `${e.entrants} 人登記／${e.supply} 張`}</span>
+                <span className="org-row-num">{e.mode === "batch" ? `${sold}／${e.supply} 張` : `${e.entrants} 人登記／${e.supply} 張${e.entrants > e.supply ? `（${(e.entrants / e.supply).toFixed(1)} 倍）` : ""}`}</span>
                 <span className="org-meter" aria-hidden><i style={{ transform: `scaleX(${Math.min(1, pct / 100)})` }} /></span>
               </span>
               <span className="org-row-price">{priceRange(e)}</span>

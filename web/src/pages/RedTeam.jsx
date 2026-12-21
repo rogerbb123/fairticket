@@ -41,7 +41,7 @@ export default function RedTeam() {
         </section>
       ))}
 
-      <p className="hint">共 {cards.length} 張精選；完整的 60 種攻擊、結果與對應測試在專案文件 <code>docs/紅隊測試總表.md</code>。資料更新：{data.updated}。測試網的交易是 11/24–11/25 在前一版合約上實測的，交易會永久留在鏈上。</p>
+      <p className="hint">共 {cards.length} 張精選；完整的 60 種攻擊、結果與對應測試在專案文件 <a href="https://github.com/rogerbb123/fairticket/blob/main/docs/%E7%B4%85%E9%9A%8A%E6%B8%AC%E8%A9%A6%E7%B8%BD%E8%A1%A8.md" target="_blank" rel="noreferrer">紅隊測試總表</a>。資料更新：{data.updated}。測試網的交易是 11/24–11/25 在前一版合約上實測的，交易會永久留在鏈上。</p>
     </div>
   );
 }

@@ -72,13 +72,12 @@ function Content() {
   const selling = ev.mode === "batch" && now < ev.regEnd && zone && zone.issued < zone.supply;
 
   async function returnTicket() {
-    if (!window.confirm(`確定退票？會退回 ${mec(face - returnFee)} 到你的錢包，這張票會配給下一位候補者，無法復原。`)) return;
     const rc = await act(KIND.returnTicket, { a: tokenId }, (c) => c.returnTicket(tokenId), { pending: "退票中…", success: "已退票，款項已記入錢包" });
     if (rc) nav("/me");
   }
 
   async function release() {
-    const rc = await act(KIND.release, { a: tokenId }, (c) => c.releaseToPool(tokenId), { pending: "釋出中…", success: "已釋出！配對成功後款項會記入你的錢包" });
+    const rc = await act(KIND.release, { a: tokenId }, (c) => c.releaseToPool(tokenId), { pending: "釋出中…", success: "已釋出。有人候補時會立刻以原價配給第 1 位、款項記入你的錢包；沒人候補就留在候補池等人接手" });
     if (rc) nav("/me");
   }
 
@@ -105,7 +104,7 @@ function Content() {
         <div className="card">
           <h2>退票</h2>
           <p>主辦方開放退票到 {fmtTime(ev.refundUntil)}。退票{ev.refundFeeBps === 0 ? "全額退款" : `扣 ${ev.refundFeeBps / 100}% 手續費`}。</p>
-          <TxButton className="btn block" onClick={returnTicket}>退票，拿回 {mec(face - returnFee)}</TxButton>
+          <TxButton className="btn block" onClick={returnTicket} confirm={`確定退票？無法復原，再按一次退回 ${mec(face - returnFee)}`}>退票，拿回 {mec(face - returnFee)}</TxButton>
         </div>
       )}
 

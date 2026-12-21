@@ -8,7 +8,8 @@ import { markFlip, useFlipIn, useTilt } from "../lib/motion";
 import { posterSrc } from "../data/photos";
 import Mascot from "./Mascot";
 
-export default function EventCard({ e, now }) {
+export default function EventCard({ e, now, eager = false }) {
+  const load = eager ? "eager" : "lazy"; // 首頁第一排一進來就看得到，不要等捲動才載入海報
   const ref = useRef(null);
   useFlipIn(e.id, ref);
   const tilt = useTilt(2); // 橫的票很寬，只傾斜一點點
@@ -20,8 +21,8 @@ export default function EventCard({ e, now }) {
     <div className="tiltable" {...tilt}>
     <Link ref={ref} to={`/e/${e.id}`} className={`event-row tilt-target${st.ended ? " is-ended" : ""}`} onClick={() => markFlip(e.id, ref.current)}>
       <div className="er-art">
-        {poster && <img className="er-bg" src={poster} alt="" loading="lazy" decoding="async" />}
-        <div className="er-thumb">{poster ? <img src={poster} alt="" loading="lazy" decoding="async" /> : <Mascot className="er-mascot" />}</div>
+        {poster && <img className="er-bg" src={poster} alt="" loading={load} decoding="async" />}
+        <div className="er-thumb">{poster ? <img src={poster} alt="" loading={load} decoding="async" /> : <Mascot className="er-mascot" />}</div>
         <div className="er-main">
           <p className="er-kind">{kind}</p>
           <h3>{e.meta?.title || `活動 #${e.id}`}</h3>

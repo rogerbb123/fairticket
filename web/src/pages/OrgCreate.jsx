@@ -50,7 +50,7 @@ export default function OrgCreate() {
   return (
     <div className="page create">
       <h1>建立活動</h1>
-      <NeedAccount text="請先在右上角選擇主辦方帳號">
+      <NeedAccount text="請先在右上角選擇主辦方帳號" role="主辦方">
         <Form />
       </NeedAccount>
     </div>

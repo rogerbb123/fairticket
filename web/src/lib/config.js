@@ -22,6 +22,7 @@ export function setSiteMode(mode) {
   try {
     localStorage.setItem(MODE_KEY, mode);
     sessionStorage.removeItem("fairticket.account");
+    localStorage.removeItem("fairticket.account");
   } catch {
     /* 無痕模式 */
   }
