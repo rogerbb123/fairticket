@@ -24,7 +24,7 @@ def client(monkeypatch):
 
     monkeypatch.setattr(api, "require_organizer", lambda *a: None)
     monkeypatch.setattr(api, "load_event_data", load)
-    monkeypatch.setattr(api.pipeline, "run", lambda data: ([], {"nodes": [], "edges": []}))
+    monkeypatch.setattr(api.pipeline, "run_scored", lambda data, use_llm: ([], {"nodes": [], "edges": []}, None))
     monkeypatch.setattr(api, "store", FakeStore())
     api._recompute_success.clear()
     c = TestClient(api.app)  # 不用 with：不觸發啟動時的背景同步

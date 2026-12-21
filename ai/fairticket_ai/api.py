@@ -21,7 +21,7 @@ from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from . import config, pipeline, posts
+from . import config, pipeline, posts, explain
 from .explain import backend as llm_backend
 from . import indexer
 from .indexer import get_event_params, load_event_data
@@ -41,6 +41,26 @@ SIG_TTL = 300
 _recompute_locks: dict[int, threading.Lock] = {}
 _recompute_guard = threading.Lock()
 _recompute_success: dict[int, float] = {}
+# 值是本次背景工作的識別物件，舊工作結束時不能清掉新工作的狀態。
+_explaining: dict[int, object] = {}
+
+
+def _finish_explanations(event_id, scored, computed_at, token, target_store, lock):
+    try:
+        texts = explain.explain(scored)
+        updates = {
+            row["nullifier"]: texts.loc[idx]
+            for idx, row in scored.iterrows() if row["level"] in ("medium", "high")
+        }
+        with lock:
+            target_store.update_explanations(event_id, updates, computed_at)
+    except Exception:
+        # 不記錄例外內容，避免資料或提示詞中的資訊被寫入日誌。
+        logging.getLogger(__name__).warning("背景說明失敗，保留模板說明")
+    finally:
+        with _recompute_guard:
+            if _explaining.get(event_id) is token:
+                _explaining.pop(event_id, None)
 
 
 @app.on_event("startup")
@@ -101,8 +121,11 @@ def health():
 def get_risk(event_id: int, x_ft_address: str | None = Header(None), x_ft_timestamp: str | None = Header(None),
              x_ft_signature: str | None = Header(None)):
     require_organizer(event_id, x_ft_address, x_ft_timestamp, x_ft_signature, "view")
+    with _recompute_guard:
+        explaining = event_id in _explaining
     rows = store.load(event_id)
-    return {"eventId": event_id, "computed": bool(rows), "accounts": rows, "graph": store.load_graph(event_id)}
+    return {"eventId": event_id, "computed": bool(rows), "accounts": rows, "graph": store.load_graph(event_id),
+            "explaining": explaining}
 
 
 @app.post("/v1/risk/{event_id}/recompute")
@@ -124,9 +147,31 @@ def recompute(event_id: int, x_ft_address: str | None = Header(None), x_ft_times
         except Exception as e:
             logging.getLogger(__name__).warning("讀取鏈上資料失敗：%s", e)
             raise HTTPException(502, {"code": "CHAIN_UNAVAILABLE", "message": "讀取鏈上資料失敗，請稍後再試"})
-        rows, graph = pipeline.run(data)
+        rows, graph, scored = pipeline.run_scored(data, use_llm=False)
         store.save(event_id, rows, graph)
-        result = {"eventId": event_id, "computed": True, "accounts": store.load(event_id), "graph": graph}
+        accounts = store.load(event_id)
+        explaining = llm_backend() != "template" and any(r["level"] in ("medium", "high") for r in accounts)
+        token = object()
+        with _recompute_guard:
+            if explaining:
+                _explaining[event_id] = token
+            else:
+                _explaining.pop(event_id, None)
+        if explaining:
+            try:
+                threading.Thread(
+                    target=_finish_explanations,
+                    args=(event_id, scored, accounts[0]["computed_at"], token, store, lock),
+                    daemon=True,
+                ).start()
+            except Exception:
+                with _recompute_guard:
+                    if _explaining.get(event_id) is token:
+                        _explaining.pop(event_id, None)
+                explaining = False
+                logging.getLogger(__name__).warning("背景說明無法啟動，保留模板說明")
+        result = {"eventId": event_id, "computed": True, "accounts": accounts, "graph": graph,
+                  "explaining": explaining}
         _recompute_success[event_id] = time.monotonic()
         return result
 
