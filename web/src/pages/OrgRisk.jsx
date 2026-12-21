@@ -231,7 +231,7 @@ function TransferStats({ accounts }) {
   const pct = (n) => `${Math.round((100 * n) / got.length)}%`;
   const warn = gave.length >= GIVEAWAY_WARN_MIN && gave.length / got.length >= GIVEAWAY_WARN_RATIO;
   return (
-    <div className="card">
+    <div className="card full">
       <h2>轉讓與釋出概況</h2>
       <p className="hint">整場的統計，不針對個人。把票送給朋友很正常，但比例很高時，可能有人找真人代買、私下收錢後轉給買家；這種做法從單一帳號看不出來。</p>
       <div className="stats">
