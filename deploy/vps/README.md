@@ -94,6 +94,8 @@ sudo systemctl reload caddy
 journalctl -u caddy -n 50   # 看到 certificate obtained successfully 代表 HTTPS 憑證拿到了
 ```
 
+網頁存取紀錄（誰在什麼時間開了哪些頁）在 `/var/log/caddy/fairticket.log`、`fairticket-test.log`，每行一筆 JSON，每檔 20 MB、留 5 份。不要用 `sudo caddy validate` 檢查設定：它會先用 root 建出紀錄檔，Caddy 之後寫不進去、reload 失敗（舊設定照常運作）；真的建了就刪掉空檔再 reload。
+
 ## 7. 驗證
 
 - 打開 `https://fairticket.kevinlinlab.com`：體驗模式買一張票、真實模式頁面能載入。
