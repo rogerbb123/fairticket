@@ -1,7 +1,7 @@
 """LLM 中文說明（AI-4，規格書 13.3 第 5 點）。
 
 把每個高／中風險帳號分數最高的 3 項特徵交給 Claude，產生 50 字以內、主辦方看得懂的說明。
-提示詞中只有特徵數值，不放入任何身分資訊（地址、匿名代號都不送出）。
+提示詞中只有白話事實句子，不放入任何身分資訊（地址、匿名代號都不送出）。
 
 產生方式由 .env 的 LLM_BACKEND 決定（claude-cli／api／gemini／opencode／template，見 llm.py）；
 任何一種失敗（未安裝、逾時、格式錯誤、餘額不足）都改用模板，demo 不會中斷。
@@ -15,14 +15,14 @@ import pandas as pd
 
 from . import llm
 from .llm import LLMUnavailable
-from .models import FEATURE_LABELS
 
 log = logging.getLogger(__name__)
 
 SYSTEM = (
     "你是票務平台的風險分析助理，協助活動主辦方審查可能的黃牛人頭帳號。"
-    "根據每個帳號的可疑特徵與數值，用繁體中文寫一句 50 字以內的白話說明，讓沒有技術背景的主辦方看懂為什麼它可疑。"
+    "根據每個帳號的可疑特徵事實句子，用繁體中文寫一句 50 字以內的白話說明，讓沒有技術背景的主辦方看懂為什麼它可疑。"
     "只陳述資料顯示的事實（例如「與其他 18 個帳號由同一錢包注資」），不要下定論說對方一定是黃牛，"
+    "照著事實句子改寫成通順的一句話，不要改動數字，不要用「才」形容很快完成的動作。"
     "不要使用「nullifier」「雜湊」「gas」等技術詞。"
 )
 
@@ -58,8 +58,8 @@ def _duration(sec: float) -> str:
     return f"{sec} 秒" if sec < 120 else f"{round(sec / 60)} 分鐘"
 
 
-def template_explanation(row: pd.Series) -> str:
-    """不呼叫 LLM 的固定模板說明（50 字以內；放不下的特徵整句省略，不截斷句子）"""
+def _facts(row: pd.Series) -> list[str]:
+    """將特徵轉成白話事實，模板與 LLM 共用，不包含身分資訊。"""
     parts = []
     for r in row["top_reasons"]:
         k, v = _parse_reason(r)
@@ -84,8 +84,13 @@ def template_explanation(row: pd.Series) -> str:
             parts.append(f"所屬群組共 {int(float(v))} 人")
         elif k == "cluster_reg_spread_sec":
             parts.append("群組成員幾乎同時登記" if float(v) < 1 else f"群組成員登記時間只相差約 {_duration(float(v))}")
+    return parts
+
+
+def template_explanation(row: pd.Series) -> str:
+    """不呼叫 LLM 的固定模板說明（50 字以內；放不下的特徵整句省略，不截斷句子）"""
     text = ""
-    for p in parts[:3]:
+    for p in _facts(row)[:3]:
         candidate = f"{text}，{p}" if text else p
         if len(candidate) + 1 <= MAX_LEN:  # +1 是句號
             text = candidate
@@ -95,22 +100,18 @@ def template_explanation(row: pd.Series) -> str:
 def _payload(rows: pd.DataFrame) -> list[dict]:
     items = []
     for i, (_, row) in enumerate(rows.iterrows()):
-        feats = []
-        for r in row["top_reasons"]:
-            k, v = _parse_reason(r)
-            feats.append({"特徵": FEATURE_LABELS.get(k, k), "數值": v})
         items.append({
             "id": i,
             "風險分數": int(row["risk_score"]),
             "所屬群組人數": int(row["cluster_size"]),
-            "可疑特徵": feats,
+            "可疑特徵": _facts(row),
         })
     return items
 
 
 def _prompt(targets: pd.DataFrame) -> str:
     return (
-        "以下是 AI 偵測標記出的可疑帳號（只有特徵數值，沒有身分資訊）。"
+        "以下是 AI 偵測標記出的可疑帳號（只有白話事實，沒有身分資訊）。"
         "請為每個帳號寫一句 50 字以內的中文說明，依 id 回傳。\n\n"
         + json.dumps(_payload(targets), ensure_ascii=False, indent=1)
     )

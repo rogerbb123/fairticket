@@ -13,6 +13,12 @@ from .models import score
 
 
 def run(data: EventData, use_llm: bool | None = None) -> tuple[list[dict], dict]:
+    rows, graph, _ = run_scored(data, use_llm=use_llm)
+    return rows, graph
+
+
+def run_scored(data: EventData, use_llm: bool | None = None) -> tuple[list[dict], dict, pd.DataFrame]:
+    """保留同一次分析的計分資料，供背景補說明，不重算特徵或分數。"""
     feats, g = build_features(data)
     s = score(feats)
     s["explanation"] = explain(s, use_llm=use_llm)
@@ -50,7 +56,7 @@ def run(data: EventData, use_llm: bool | None = None) -> tuple[list[dict], dict]
                          }.items()},
             "explanation": r["explanation"],
         })
-    return rows, graph_view(g, s)
+    return rows, graph_view(g, s), s
 
 
 def graph_view(g: nx.Graph, s: pd.DataFrame, min_cluster: int = 2) -> dict:
