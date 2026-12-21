@@ -12,7 +12,9 @@ export function StatusBadge({ status, ev }) {
   const { chainNow } = useApp();
   const sale = ev ? saleState(ev, chainNow()) : null;
   if (sale) return <span className={`badge ${sale.tone}`}>{sale.label}</span>;
-  const st = status ?? ev?.status;
+  let st = status ?? ev?.status;
+  // 登記截止後主辦方還沒結束登記，合約仍是 Registering：照時間顯示「等待開獎」，與活動頁內文一致
+  if (st === "Registering" && ev && ev.regEnd <= chainNow()) st = "Closed";
   const tone = { Registering: "brand", Drawn: "ok", Cancelled: "bad", Closed: "warn", Drawing: "warn" }[st] || "";
   return <span className={`badge ${tone}`}>{STATUS_LABEL[st] || st}</span>;
 }
