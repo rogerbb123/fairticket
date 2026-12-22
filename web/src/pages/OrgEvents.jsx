@@ -29,9 +29,7 @@ function List() {
     const metaOf = Object.fromEntries(metas.map((m) => [Number(m.event_id), m]));
     const mine = events.filter((e) => e.organizer.toLowerCase() === address.toLowerCase()).reverse();
     const escrows = await Promise.all(mine.map((e) => contract.escrow(e.id).catch(() => 0n)));
-    // 參與人數多的排前面（最需要主辦方處理、也是 demo 的主角），同人數時新的在前
-    const load = (e) => Number(e.mode === "batch" ? e.orders : e.entrants) || 0;
-    return mine.map((e, i) => ({ ...e, meta: metaOf[e.id], title: metaOf[e.id]?.title, escrow: escrows[i] })).sort((a, b) => load(b) - load(a));
+    return mine.map((e, i) => ({ ...e, meta: metaOf[e.id], title: metaOf[e.id]?.title, escrow: escrows[i] }));
   }, [address]);
 
   if (loading && !data) return <Loading />;

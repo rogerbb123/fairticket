@@ -71,10 +71,7 @@ export function ZoneCards({ items, value, onPick, chip, groupSub, label = "票�
   const [openKey, setOpenKey] = useState(null); // null：自動展開目前選到的價位；"" 全部收起
   const query = q.trim().toLowerCase().replace(/\s+/g, "");
   const match = (z) => !query || `${z.tier || ""}${z.name}`.toLowerCase().replace(/\s+/g, "").includes(query);
-  // 整組售完的價位排到最後，可買的區先看到（不用捲過已售完的區）
-  const soldOut = (g) => g.zones.every((z) => (z.left ?? 1) <= 0);
-  const groups = zoneGroups(items).map((g) => ({ ...g, shown: g.zones.filter(match) })).filter((g) => g.shown.length)
-    .sort((a, b) => soldOut(a) - soldOut(b));
+  const groups = zoneGroups(items).map((g) => ({ ...g, shown: g.zones.filter(match) })).filter((g) => g.shown.length);
   return (
     <>
       {items.length > SEARCH_FROM && (
