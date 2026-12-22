@@ -66,7 +66,7 @@ function EventRow({ title, list, more, now }) {
         {list.length > ROW && <Link to={more} className="section-more">看全部 {list.length} 場</Link>}
       </div>
       <div className="event-list">
-        {list.slice(0, ROW).map((e) => <EventCard key={e.id} e={e} now={now} />)}
+        {list.slice(0, ROW).map((e, i) => <EventCard key={e.id} e={e} now={now} eager={i < 3} />)}
       </div>
     </section>
   );

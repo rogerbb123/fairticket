@@ -21,6 +21,7 @@ export default function RushRace({ data }) {
   const T = Math.max(2, Math.ceil((lastT + 1) / data.batchSecs)) * data.batchSecs;
   const H = TOP + lanes.length * LANE_H + 26;
   const x = (t) => LEFT + ((t + 1) / (T + 1)) * (W - LEFT - RIGHT);
+
   const reduce = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
   const [t, setT] = useState(reduce ? T : -1);
@@ -107,7 +108,7 @@ export default function RushRace({ data }) {
           </div>
         ))}
       </div>
-      <p className="hint">快幾秒沒有用：同一批之內每個人機會一樣。準時按下的人一定贏過晚到的人（晚到的人只能買第 1 批剩下的票）。{data.source !== "testnet" && "這份是本機鏈照真實時間跑的資料；ME 測試網實測完成後會換成實測資料，每個點都能點開交易。"}</p>
+      <p className="hint">快幾秒沒有用：同一批之內每個人機會一樣。準時按下的人一定贏過晚到的人（晚到的人只能買第 1 批剩下的票）。{data.source !== "testnet" && "這張圖是本機鏈照真實時間重播的搶票資料；ME 測試網上的同類交易見上方卡片的「鏈上證據」。"}</p>
     </div>
   );
 }

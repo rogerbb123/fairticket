@@ -38,7 +38,7 @@ async function main() {
   fs.writeFileSync(seedFile, JSON.stringify({ app: "FairTicket", eventId: a, seed, chainId: 400, contract: dep.address }, null, 2), { mode: 0o600 });
   meta[a] = {
     title: "校園演唱會（體驗）",
-    description: "抽選示範：登記期間任何時候登記機會都一樣，不用搶。一個真人一張票、只能原價轉讓。開獎用登記截止後的區塊雜湊，任何人都能在公開驗證頁重算。",
+    description: "抽選示範：登記期間任何時候登記機會都一樣，不用搶。一個真人一張票、只能原價轉讓。開獎用登記截止後才產生的區塊亂數，任何人都能在公開驗證頁重算。",
     venue: "體育館", organizer_name: "FairTicket 示範", poster_url: "",
     zones: [{ name: "全區", color: "#2d3bf0" }],
     notice: "體驗模式使用模擬身分與測試幣，不會花到真的錢。每人 1 張，票只能以原價轉讓或釋出到候補池。",

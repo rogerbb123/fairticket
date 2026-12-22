@@ -53,7 +53,7 @@ export default function Ticket({
   };
   // 點擊掛在外層：翻到背面後，3D 旋轉的票面有一塊點擊會落在外層而不是背面（2026-11-28 瀏覽器實測背面左側點了翻不回來）
   const faceProps = (label) => (flip ? { onKeyDown: onKey, tabIndex: 0, "aria-label": label } : {});
-  const no = tokenId != null ? `No.${String(tokenId).padStart(6, "0")}` : "No.——";
+  const no = tokenId != null ? `No.${String(tokenId).padStart(6, "0")}` : "範例票券";
 
   return (
     <div className={`tk-wrap${compact ? " is-compact" : ""}`}>

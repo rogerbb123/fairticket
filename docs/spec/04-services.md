@@ -100,7 +100,7 @@
 | --- | --- |
 | `GET /v1/health` | LLM 後端、Supabase、鏈上同步進度 |
 | `GET /v1/risk/:eventId` | 上次的分數與關係圖 |
-| `POST /v1/risk/:eventId/recompute` | 重新分析（同步執行，含 LLM 約 10–20 秒）。同一場活動距離上次成功分析不到 `RECOMPUTE_COOLDOWN_SEC`（預設 30，`0` 關閉）時回 `429 RATE_LIMITED` |
+| `POST /v1/risk/:eventId/recompute` | 重新分析：算完分數、存好模板說明就回應（約 10 秒），回應的 `explaining: true` 表示 LLM 說明在背景撰寫，寫好後依 `computed_at` 覆蓋同一次分析的說明（期間又重新分析就丟棄）；`GET /v1/risk/:eventId` 也帶 `explaining`，前端每 8 秒重讀到 `false` 為止（2026-12-22）。同一場活動距離上次成功分析不到 `RECOMPUTE_COOLDOWN_SEC`（預設 30，`0` 關閉）時回 `429 RATE_LIMITED` |
 | `POST /v1/risk/:eventId/review` | 標記已人工審查 `{nullifier, reviewed}` |
 | `POST /v1/posts/:eventId` | 解析一則轉賣貼文（1–2000 字）並比對票券 |
 | `GET /v1/posts/:eventId`、`GET /v1/posts/:eventId/samples` | 歷史紀錄、自製範例貼文（前面是轉賣貼文，最後 `negatives` 則是不該抓的反例：收票、原價讓票、假票號） |

@@ -59,7 +59,7 @@ function List() {
               </span>
               <span className="org-row-when">{fmtTime(e.startTime)}</span>
               <span className="org-row-sale">
-                <span className="org-row-num">{e.mode === "batch" ? `${sold}／${e.supply} 張` : `${e.entrants} 人登記／${e.supply} 張`}</span>
+                <span className="org-row-num">{e.mode === "batch" ? `${sold}／${e.supply} 張` : `${e.entrants} 人登記／${e.supply} 張${e.entrants > e.supply ? `（${(e.entrants / e.supply).toFixed(1)} 倍）` : ""}`}</span>
                 <span className="org-meter" aria-hidden><i style={{ transform: `scaleX(${Math.min(1, pct / 100)})` }} /></span>
               </span>
               <span className="org-row-price">{priceRange(e)}</span>

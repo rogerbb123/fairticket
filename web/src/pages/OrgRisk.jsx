@@ -29,10 +29,10 @@ export default function OrgRisk() {
 
 function Content() {
   const { id } = useParams();
-  const { cfg, contract, signer, address, notify, send, txLink, refresh } = useApp();
+  const { cfg, contract, signer, address, account, notify, send, txLink, refresh } = useApp();
   const now = useNow();
   const [risk, setRisk] = useState(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false); // false | "view" | "recompute"
   const [filter, setFilter] = useState("flagged");
   const [selected, setSelected] = useState(null);
   const [reason, setReason] = useState({});
@@ -73,7 +73,7 @@ function Content() {
   }, [id]);
 
   async function load(fn) {
-    setBusy(true);
+    setBusy(fn === recomputeRisk ? "recompute" : "view");
     try {
       setRisk(await fn(signer, id));
     } catch (e) {
@@ -82,6 +82,15 @@ function Content() {
       setBusy(false);
     }
   }
+
+  // 分數先回來，AI 的中文說明在背景寫（約 1–2 分鐘）：寫完前每 8 秒重新讀一次。
+  // 瀏覽器錢包每次讀都要簽名，不自動重讀，改提示按「重新載入」。
+  const autoPoll = account?.kind !== "injected";
+  useEffect(() => {
+    if (!risk?.explaining || !autoPoll || !signer) return undefined;
+    const t = setTimeout(() => getRisk(signer, id).then(setRisk).catch(() => {}), 8000);
+    return () => clearTimeout(t);
+  }, [risk, autoPoll, signer, id]);
 
   if (loading && !data) return <Loading />;
   if (error) return <ErrorBox error={error} />;
@@ -126,7 +135,7 @@ function Content() {
     const code = Number(reason[a.nullifier] || 0);
     if (!code) return notify("error", "請先選擇取消原因");
     if (!window.confirm(`確定取消票券 #${t.tokenId}？持有人會自動取得全額退款，座位會配給下一位候補。此動作會留下鏈上紀錄。`)) return;
-    const rc = await send((c) => c.revokeTicket(t.tokenId, code), { pending: "取消票券中…", success: "已取消，持有人已全額退款" });
+    const rc = await send((c) => c.revokeTicket(t.tokenId, code), { pending: "取消票券中…", success: REVOKED(t.tokenId) });
     if (rc) await markReviewed(signer, id, a.nullifier, true).then(() => load(getRisk)).catch(() => {});
   }
 
@@ -139,7 +148,7 @@ function Content() {
     if (!t) return notify("error", `票券 #${tokenId} 已入場、已在候補池、已被取消或已經換人持有，不能再取消`);
     if (!code) return notify("error", "請先選擇取消原因");
     if (!window.confirm(`確定取消票券 #${tokenId}？持有人會自動取得全額退款，座位會配給下一位候補。此動作會留下鏈上紀錄。`)) return;
-    const rc = await send((c) => c.revokeTicket(tokenId, code), { pending: "取消票券中…", success: "已取消，持有人已全額退款" });
+    const rc = await send((c) => c.revokeTicket(tokenId, code), { pending: "取消票券中…", success: REVOKED(tokenId) });
     if (rc) await markReviewed(signer, id, t.holder, true).then(() => load(getRisk)).catch(() => {});
   }
 
@@ -149,23 +158,25 @@ function Content() {
       <h1>AI 黃牛偵測</h1>
       <p className="muted small">分析鏈上的資金來源、登記時間與轉讓關係，找出「看起來是不同人、行為卻像同一個集團」的帳號。AI 只負責標記與解釋，是否取消票券由你決定。分數只有你看得到，不會公開或上鏈。</p>
 
+      {/* 看過分數後，主要動作是「重新分析」；還沒看時是「簽章並查看分數」 */}
       <div className="row" style={{ marginBottom: 12 }}>
-        <button className="btn" disabled={busy} onClick={() => load(getRisk)}>{busy ? "處理中…" : risk ? "重新載入" : "簽章並查看分數"}</button>
-        <button className="btn ghost" disabled={busy || crewBusy} onClick={() => load(recomputeRisk)}>{crewBusy ? "人頭處理中，完成後才能重新分析" : "重新分析鏈上資料"}</button>
+        <button className={risk ? "btn ghost" : "btn"} disabled={!!busy} onClick={() => load(getRisk)}>{busy === "view" ? "讀取中…" : risk ? "重新載入" : "簽章並查看分數"}</button>
+        <button className={risk ? "btn" : "btn ghost"} disabled={!!busy || crewBusy} onClick={() => load(recomputeRisk)}>{crewBusy ? "人頭處理中，完成後才能重新分析" : busy === "recompute" ? "AI 分析鏈上資料中…" : "重新分析鏈上資料"}</button>
       </div>
 
-      {risk && !risk.computed && <div className="notice">這場活動還沒分析過，請按「重新分析鏈上資料」。</div>}
+      {risk && !risk.computed && <div className="notice">這場活動還沒分析過，請按「重新分析鏈上資料」（約 10 秒）。</div>}
+      {risk?.explaining && <div className="notice">分數已算好。AI 正在為每個可疑帳號撰寫中文說明（約 1–2 分鐘），先顯示規則產生的說明{autoPoll ? "，寫好會自動更新" : "，稍後按「重新載入」查看"}。</div>}
 
       {cfg?.demoTools && (
-        <SybilDrill eventId={Number(id)} ev={ev} meta={meta} signer={signer} notify={notify} txLink={txLink} disabled={busy}
+        <SybilDrill eventId={Number(id)} ev={ev} meta={meta} signer={signer} notify={notify} txLink={txLink} disabled={!!busy}
           drill={drill} onDrill={(d) => { setDrill(d); setDrillKey((k) => k + 1); }} onDone={() => load(recomputeRisk)} />
       )}
 
       {accounts.length > 0 && (
         <>
-          <div className="stats" style={{ marginBottom: 12 }}>
+          <div className="stats lead-bad" style={{ marginBottom: 12 }}>
             <div className="stat"><div className="k">分析帳號</div><div className="v">{accounts.length}</div></div>
-            <div className="stat"><div className="k">高風險</div><div className="v" style={{ color: "var(--bad)" }}>{counts.high}</div></div>
+            <div className="stat bad"><div className="k">高風險</div><div className="v" style={{ color: "var(--bad)" }}>{counts.high}</div></div>
             <div className="stat"><div className="k">中風險</div><div className="v" style={{ color: "var(--warn)" }}>{counts.medium}</div></div>
             <div className="stat"><div className="k">已審查</div><div className="v">{accounts.filter((a) => a.reviewed).length}</div></div>
           </div>
@@ -196,7 +207,7 @@ function Content() {
           {groups.map((g) => (
             <RiskGroup ev={ev} key={g.key} g={g} selected={selected} onSelect={setSelected} ticketOf={ticketOf}
               canRevoke={ev.status === "Drawn" && now < ev.startTime} reason={reason} setReason={setReason} revoke={revoke}
-              review={review} reviewAll={reviewAll} busy={busy} />
+              review={review} reviewAll={reviewAll} busy={!!busy} />
           ))}
           {ev.status === "Drawn" && now >= ev.startTime && <p className="hint">活動已開始，不能再取消票券（避免持票人到了現場才被取消）。有疑慮的票請由驗票人員在現場處理。</p>}
           <p className="hint">分數為模擬資料上調整的模型輸出，可能誤判正常的團體行為（例如社團幹部統一儲值、公司福委會補助）。請在取消前人工確認。</p>
@@ -204,7 +215,7 @@ function Content() {
       )}
       <ModelEval />
       <PostCheck eventId={Number(id)} eventTitle={meta?.title || `活動 #${id}`} liveTicket={liveTicket}
-        canRevoke={ev.status === "Drawn" && now < ev.startTime} onRevoke={revokeFromPost} />
+        canRevoke={ev.status === "Drawn" && now < ev.startTime} onRevoke={revokeFromPost} accounts={accounts} />
     </>
   );
 }
@@ -222,7 +233,7 @@ function TransferStats({ accounts }) {
   const pct = (n) => `${Math.round((100 * n) / got.length)}%`;
   const warn = gave.length >= GIVEAWAY_WARN_MIN && gave.length / got.length >= GIVEAWAY_WARN_RATIO;
   return (
-    <div className="card">
+    <div className="card full">
       <h2>轉讓與釋出概況</h2>
       <p className="hint">整場的統計，不針對個人。把票送給朋友很正常，但比例很高時，可能有人找真人代買、私下收錢後轉給買家；這種做法從單一帳號看不出來。</p>
       <div className="stats">
@@ -235,6 +246,30 @@ function TransferStats({ accounts }) {
     </div>
   );
 }
+
+const REVOKED = (tokenId) => `已取消票券 #${tokenId}，持有人已全額退款；有人候補時票已以原價配給下一位`;
+
+// AI 的理由代碼（特徵=數值）轉成主辦方看得懂的一句話；不讓 reg_delay_sec=691 這種代碼出現在畫面上
+const dur = (s) => (s < 120 ? `${Math.max(1, Math.round(s))} 秒` : s < 7200 ? `${Math.round(s / 60)} 分鐘` : `${Math.round(s / 3600)} 小時`);
+function reasonText(r) {
+  const [k, raw] = r.split("=");
+  const v = Number(raw);
+  switch (k) {
+    case "funder_fanin": return `和其他 ${v - 1} 個帳號由同一個錢包注資`;
+    case "reg_delay_sec": return `開放後 ${dur(v)}內就登記`;
+    case "wallet_age_hr": return v < 1 ? "錢包建立不到 1 小時" : `錢包只建立了 ${Math.round(v)} 小時`;
+    case "funded_exact_price": return "收到的金額剛好是票價加手續費";
+    case "gave_away_all": return "把自己的票全部轉給別人";
+    case "transfer_discount": return v >= 0.99 ? "以 0 元轉讓" : `轉讓價比原價低 ${Math.round(v * 100)}%`;
+    case "sweep_fanin": return `錢轉到一個也收了 ${v} 位登記者款項的錢包`;
+    case "layered_funding": return `資金經中間錢包分兩層發給 ${v} 個帳號`;
+    case "cluster_size": return `所屬群組共 ${v} 人`;
+    case "cluster_reg_spread_sec": return v < 1 ? "群組成員幾乎同時登記" : `群組成員登記時間只相差約 ${dur(v)}`;
+    case "release_after_claim_hr": return `領票後 ${Math.round(v)} 小時內就釋出`;
+    default: return r;
+  }
+}
+const ruleText = (h) => h.replace(/^R\d+_/, "");
 
 // 同一群組（clusterId）的帳號合併成一張卡：理由通常相同，逐張列出會讓主辦方讀十幾次同一句話
 function groupAccounts(accounts) {
@@ -249,7 +284,11 @@ function groupAccounts(accounts) {
     const tally = new Map();
     members.forEach((m) => m.explanation && tally.set(m.explanation, (tally.get(m.explanation) || 0) + 1));
     const explanation = [...tally.entries()].sort((x, y) => y[1] - x[1])[0]?.[0] || "—";
-    return { ...g, members, top: members[0], explanation, clusterSize: members[0].clusterSize, reviewed: members.filter((m) => m.reviewed).length };
+    // 群組等級看多數成員：12 人福委會混進 1 個人頭，整組不該被標成集團（與關係圖一致）
+    const n = { high: 0, medium: 0, low: 0 };
+    members.forEach((m) => n[m.level]++);
+    const level = ["high", "medium", "low"].reduce((b, k) => (n[k] > n[b] ? k : b), "high");
+    return { ...g, members, top: members[0], level, mix: n, explanation, clusterSize: members[0].clusterSize, reviewed: members.filter((m) => m.reviewed).length };
   });
   return groups.sort((x, y) => y.top.riskScore - x.top.riskScore);
 }
@@ -260,10 +299,15 @@ function RiskGroup({ ev, g, selected, onSelect, ticketOf, canRevoke, reason, set
   const many = g.members.length > 1;
   const [open, setOpen] = useState(false);
   const [detail, setDetail] = useState(many ? null : g.top.nullifier);
-  const rows = open || g.members.length <= PREVIEW + 1 ? g.members : g.members.slice(0, PREVIEW);
-  const level = g.top.level;
+  // 有票的排前面：要取消票券時不用展開十幾個未持票的帳號
+  const ordered = [...g.members].sort((x, y) => !!ticketOf(y.nullifier) - !!ticketOf(x.nullifier));
+  const rows = open || ordered.length <= PREVIEW + 1 ? ordered : ordered.slice(0, PREVIEW);
+  const level = g.level;
   const holders = g.members.filter((m) => ticketOf(m.nullifier)).length;
-  const title = many ? `疑似同一集團 · ${g.members.length} 個帳號` : g.clusterSize > 1 ? `群組 ${g.clusterSize} 人中的 1 個帳號` : "個別帳號";
+  const mixed = [["high", "高"], ["medium", "中"], ["low", "低"]].filter(([k]) => g.mix[k]);
+  const title = many
+    ? (mixed.length > 1 ? `同一群組 · ${g.members.length} 個帳號（${mixed.map(([k, t]) => `${g.mix[k]} ${t}`).join("、")}）` : level === "high" ? `疑似同一集團 · ${g.members.length} 個帳號` : `同一群組 · ${g.members.length} 個帳號`)
+    : g.clusterSize > 1 ? `群組 ${g.clusterSize} 人中的 1 個帳號` : "個別帳號";
   return (
     <section className={`risk-group ${level}`}>
       <header className="risk-group__head">
@@ -303,8 +347,8 @@ function RiskGroup({ ev, g, selected, onSelect, ticketOf, canRevoke, reason, set
                   {many && a.explanation && a.explanation !== g.explanation && <p style={{ margin: "0 0 6px" }}>{a.explanation}</p>}
                   <ScoreBar a={a} />
                   <ul className="small">
-                    {a.topReasons.map((r) => <li key={r}><code>{r}</code></li>)}
-                    {a.ruleHits.length > 0 && <li>命中規則：{a.ruleHits.join("、")}</li>}
+                    {a.topReasons.map((r) => <li key={r}>{reasonText(r)}</li>)}
+                    {a.ruleHits.length > 0 && <li>符合的規則：{a.ruleHits.map(ruleText).join("、")}</li>}
                   </ul>
                   <div className="row">
                     {!a.reviewed && <button className="btn small ghost" disabled={busy} onClick={() => review(a)}>標記已審查</button>}

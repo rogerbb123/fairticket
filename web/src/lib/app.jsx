@@ -37,9 +37,10 @@ const HARDHAT_MNEMONIC = "test test test test test test test test test test test
 const AppCtx = createContext(null);
 const STORAGE_KEY = "fairticket.account";
 
+// 每個分頁記自己的帳號（sessionStorage），兩個分頁可以各用不同帳號示範；另存一份在 localStorage 給新分頁當預設，匯入的私鑰除外（關分頁即清除）
 function readSaved() {
   try {
-    return JSON.parse(sessionStorage.getItem(STORAGE_KEY) || "null");
+    return JSON.parse(sessionStorage.getItem(STORAGE_KEY) || localStorage.getItem(STORAGE_KEY) || "null");
   } catch {
     return null;
   }
@@ -66,7 +67,11 @@ export function addBurner(name) {
 
 function save(v) {
   try {
+    sessionStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(STORAGE_KEY);
+    if (!v) return;
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify(v));
+    if (v.kind !== "key") localStorage.setItem(STORAGE_KEY, JSON.stringify(v));
   } catch {
     /* 無痕模式 */
   }
@@ -100,7 +105,8 @@ export function AppProvider({ children }) {
     req.setThrottleParams({ maxAttempts: 5 });
     // 身分驗證服務限流（429）時 ethers 會自動退避重試；記下時間，讓「載入中」改說明正在重試，不像當掉
     req.retryFunc = async () => { rateLimitedAt = Date.now(); window.dispatchEvent(new Event("ft-rate-limited")); return true; };
-    return new JsonRpcProvider(req, Network.from(cfg.chainId), { staticNetwork: true, batchMaxCount: 1, pollingInterval: 2000 });
+    // cacheTimeout -1：連續送兩筆交易（例如上傳種子後立刻排序）時不沿用 250 毫秒內的舊結果，避免拿到同一個交易序號
+    return new JsonRpcProvider(req, Network.from(cfg.chainId), { staticNetwork: true, batchMaxCount: 1, pollingInterval: 2000, cacheTimeout: -1 });
   }, [cfg]);
 
   const contract = useMemo(() => (cfg && provider ? new Contract(cfg.contract, cfg.abi, provider) : null), [cfg, provider]);
@@ -187,19 +193,24 @@ export function AppProvider({ children }) {
   /** 區塊瀏覽器的交易連結（本機鏈沒有瀏覽器時回傳 null） */
   const txLink = useCallback((hash) => explorerTxUrl(cfg?.explorer, PASS_URL, hash), [cfg]);
 
-  // 體驗錢包第一次使用：自動領測試幣（每個錢包每個分頁只申請一次；餘額夠時服務會略過）
+  // 體驗錢包第一次使用：自動領測試幣（每個錢包每天最多自動領一次，開新分頁不重領；餘額夠時服務會略過，失敗才會再試）
   useEffect(() => {
     if (!cfg?.faucet || account?.kind !== "burner" || !address) return;
     const flag = `fairticket.faucet.${address}`;
     try {
-      if (sessionStorage.getItem(flag)) return;
-      sessionStorage.setItem(flag, "1");
+      const today = new Date().toDateString();
+      if (localStorage.getItem(flag) === today) return;
+      localStorage.setItem(flag, today);
     } catch {
       /* 無痕模式 */
     }
+    notify("pending", "正在領取測試幣（約 10 秒）…", 0);
     requestFaucet(address)
-      .then((r) => r.txHash && notify("success", "已自動領取測試幣，可以開始買票了", 6000, explorerTxUrl(cfg.explorer, PASS_URL, r.txHash)))
-      .catch(() => {});
+      .then((r) => notify("success", r.txHash ? "測試幣已到帳，可以開始買票了" : "測試幣還夠用，可以開始買票了", 6000, r.txHash ? explorerTxUrl(cfg.explorer, PASS_URL, r.txHash) : null))
+      .catch(() => {
+        try { localStorage.removeItem(flag); } catch { /* 無痕模式 */ }
+        notify("error", "領取測試幣失敗，請稍後重新整理再試", 6000);
+      });
   }, [cfg, account, address, notify]);
 
   const refresh = useCallback(() => setTick((t) => t + 1), []);

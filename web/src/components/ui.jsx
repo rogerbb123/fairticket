@@ -186,13 +186,13 @@ export function AccountPicker() {
   const realMode = !!cfg && !isLocal && !demoMode; // 真實模式：只接受瀏覽器錢包（MetaMask 等）
   const hasWallet = typeof window !== "undefined" && !!window.ethereum;
   const label = accountLabel(cfg, account, address);
-  const newBurner = (name) => {
-    const b = addBurner(name);
+  const newBurner = (role) => {
+    const b = addBurner(`${role} ${loadBurners().filter((x) => x.name.startsWith(role)).length + 1}`);
     chooseAccount({ kind: "burner", id: b.id, key: b.key });
     setOpen(false);
   };
 
-  const modeName = HAS_MODES ? (siteMode() === "demo" ? "體驗模式" : "真實模式") : isLocal ? "本機 demo" : "";
+  const modeName = HAS_MODES ? (siteMode() === "demo" ? "體驗模式・測試幣" : "真實模式・ME ID") : isLocal ? "本機 demo" : "";
   const pickerRef = useRef(null);
   const pickerButton = useRef(null);
   const close = () => { setOpen(false); pickerButton.current?.focus(); };
@@ -257,8 +257,8 @@ export function AccountPicker() {
               {burners.map((b) => item(b.id, account?.kind === "burner" && account.id === b.id, b.name, short(b.id),
                 () => { chooseAccount({ kind: "burner", id: b.id }); close(); }))}
               <div className="pm-new">
-                <button type="button" className="pm-chip" onClick={() => newBurner(`粉絲 ${burners.filter((b) => b.name.startsWith("粉絲")).length + 1}`)}>＋ 粉絲錢包</button>
-                <button type="button" className="pm-chip" onClick={() => newBurner(`主辦方 ${burners.filter((b) => b.name.startsWith("主辦方")).length + 1}`)}>＋ 主辦方錢包</button>
+                <button type="button" className="pm-chip" onClick={() => newBurner("粉絲")}>＋ 粉絲錢包</button>
+                <button type="button" className="pm-chip" onClick={() => newBurner("主辦方")}>＋ 主辦方錢包</button>
               </div>
             </div>
           )}

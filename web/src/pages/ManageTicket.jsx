@@ -78,7 +78,7 @@ function Content() {
   }
 
   async function release() {
-    const rc = await act(KIND.release, { a: tokenId }, (c) => c.releaseToPool(tokenId), { pending: "釋出中…", success: "已釋出！配對成功後款項會記入你的錢包" });
+    const rc = await act(KIND.release, { a: tokenId }, (c) => c.releaseToPool(tokenId), { pending: "釋出中…", success: "已釋出。有人候補時會立刻以原價配給第 1 位、款項記入你的錢包；沒人候補就留在候補池等人接手" });
     if (rc) nav("/me");
   }
 

@@ -5,12 +5,23 @@ import hashlib
 import json
 import logging
 import os
+import threading
+from functools import wraps
 from datetime import datetime, timezone
 from pathlib import Path
 
 from .config import DATA_DIR, NETWORK, SUPABASE_KEY, SUPABASE_URL, load_deployment
 
 log = logging.getLogger(__name__)
+
+
+def _risk_locked(method):
+    """風險檔案的讀改寫共用鎖，避免背景說明覆蓋審查或新分析。"""
+    @wraps(method)
+    def locked(self, *args, **kwargs):
+        with self._risk_lock:
+            return method(self, *args, **kwargs)
+    return locked
 
 
 class Store:
@@ -26,6 +37,7 @@ class Store:
         self.tag = hashlib.sha256(deployment_id.encode("utf-8")).hexdigest()[:8]
         self.data_dir = Path(data_dir)
         self._warned = False
+        self._risk_lock = threading.RLock()
         self.sb = None
         if SUPABASE_URL and SUPABASE_KEY:
             from supabase import create_client
@@ -45,6 +57,7 @@ class Store:
             log.warning("C-9：Supabase 備份失敗，請確認已執行第六版 schema.sql；繼續使用本機檔案")
             self._warned = True
 
+    @_risk_locked
     def save(self, event_id: int, rows: list[dict], graph: dict) -> None:
         now = datetime.now(timezone.utc).isoformat()
         reviewed = {r["nullifier"]: r.get("reviewed", False) for r in self.load(event_id)}
@@ -72,14 +85,17 @@ class Store:
         # 關係圖含錢包地址，只存在平台內部（不進 Supabase、不上鏈）
         self._local(event_id, "graph").write_text(json.dumps(graph, ensure_ascii=False), encoding="utf-8")
 
+    @_risk_locked
     def load(self, event_id: int) -> list[dict]:
         p = self._local(event_id, "risk")
         return json.loads(p.read_text(encoding="utf-8")) if p.exists() else []
 
+    @_risk_locked
     def load_graph(self, event_id: int) -> dict:
         p = self._local(event_id, "graph")
         return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {"nodes": [], "edges": []}
 
+    @_risk_locked
     def mark_reviewed(self, event_id: int, nullifier: str, reviewed: bool) -> bool:
         rows = self.load(event_id)
         hit = False
@@ -95,6 +111,32 @@ class Store:
                 except Exception:
                     self._warn_backup()
         return hit
+
+    @_risk_locked
+    def update_explanations(self, event_id: int, explanations: dict[str, str], computed_at: str) -> bool:
+        """只補上同一次分析的說明；新分析已取代資料時，整批丟棄。"""
+        rows = self.load(event_id)
+        if not rows or any(r.get("computed_at") != computed_at for r in rows):
+            return False
+        updated = []
+        for row in rows:
+            if row["nullifier"] in explanations:
+                row["explanation"] = explanations[row["nullifier"]]
+                updated.append(row)
+        if not updated:
+            return False
+        self._local(event_id, "risk").write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")
+        if self.sb:
+            try:
+                for row in updated:
+                    self.sb.table("risk_scores").update({"explanation": row["explanation"]}).eq(
+                        "deployment", self.deployment_id
+                    ).eq("event_id", event_id).eq("nullifier", row["nullifier"]).eq(
+                        "computed_at", computed_at
+                    ).execute()
+            except Exception:
+                self._warn_backup()
+        return True
 
     # ── 轉賣貼文（AI-6）：本機 JSON 為主，Supabase social_posts 為備份 ──
     def save_post(self, event_id: int, record: dict) -> dict:

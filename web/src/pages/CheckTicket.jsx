@@ -51,6 +51,7 @@ export default function CheckTicket() {
         <button className="btn">查詢</button>
       </form>
       {inputError && <p className="hint" role="alert">{inputError}</p>}
+      {!tokenId && <Examples />}
       {/* 查詢結果整排寬（電腦版是橫票：左海報、右票根），注意事項放在下面，不再左右高低差 */}
       <div>
       {tokenId && <div><Result key={tokenId} tokenId={tokenId} /></div>}
@@ -58,6 +59,15 @@ export default function CheckTicket() {
       </div>
     </div>
   );
+}
+
+// 沒有票的人也能馬上試：列出第一張與最新的三張票
+function Examples() {
+  const { contract } = useApp();
+  const { data: next } = useLoad(async () => Number(await contract.nextTokenId()), []);
+  if (!next || next <= 1) return null;
+  const ids = [...new Set([1, ...[next - 1, next - 2, next - 3].filter((x) => x > 1)])];
+  return <p className="small muted">試試看：{ids.map((id, i) => <span key={id}>{i > 0 && "、"}<Link to={`/check/${id}`}>No.{String(id).padStart(6, "0")}</Link></span>)}</p>;
 }
 
 function Result({ tokenId }) {

@@ -162,8 +162,8 @@ export function TransparencyReport({ eventId }) {
     <div className="card">
       <h2>透明度報告</h2>
       <p className="small muted">以下數字全部來自鏈上紀錄（申訴件數除外），任何人都能查證。</p>
-      <div className="stats" style={{ marginBottom: 12 }}>
-        <div className="stat"><div className="k">主辦方取消票券</div><div className="v">{data.revoked}</div></div>
+      <div className="stats tr-stats" style={{ marginBottom: 12 }}>
+        <div className="stat"><div className="k">取消票券</div><div className="v">{data.revoked}</div></div>
         <div className="stat"><div className="k">退款筆數</div><div className="v">{data.refunds}</div></div>
         <div className="stat"><div className="k">指定轉讓</div><div className="v">{data.transfers}</div></div>
         <div className="stat"><div className="k">釋出到候補池</div><div className="v">{data.releases}</div></div>

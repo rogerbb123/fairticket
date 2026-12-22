@@ -28,3 +28,26 @@ def no_network(monkeypatch):
     monkeypatch.setattr(socket.socket, "connect", connect)
     monkeypatch.setattr(socket.socket, "connect_ex", forbidden)
     monkeypatch.setattr(socket, "getaddrinfo", forbidden)
+
+
+@pytest.fixture(autouse=True)
+def sandbox_event_loop_wakeup(monkeypatch):
+    """部分沙箱禁止 socketpair 傳送，事件迴圈改以短輪詢接收跨執行緒工作。"""
+    import selectors
+
+    reader, writer = socket.socketpair()
+    try:
+        try:
+            writer.send(b"\0")
+        except PermissionError:
+            # asyncio 會吞掉喚醒用 socket 的 OSError，導致 TestClient 永久等待。
+            # 僅在這種沙箱環境限制 select 等待時間，不開放任何網路權限。
+            original_select = selectors.DefaultSelector.select
+
+            def select(self, timeout=None):
+                return original_select(self, 0.01 if timeout is None else min(timeout, 0.01))
+
+            monkeypatch.setattr(selectors.DefaultSelector, "select", select)
+    finally:
+        reader.close()
+        writer.close()

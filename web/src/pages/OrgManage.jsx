@@ -256,14 +256,6 @@ function Content() {
           onClick={() => send((c) => c.settleRevenue(ev.id), { success: "票款已記入你的錢包，可到「錢包」提領" })}>結算票款 {mec(revenue)}</TxButton>
       </div>
 
-      {ev.status !== "Cancelled" && now < ev.startTime && (
-        <div className="card">
-          <h2>取消活動</h2>
-          <p className="small">取消後所有已付款者都能領回全額，無法復原。</p>
-          <TxButton className="btn danger block" onClick={() => window.confirm("確定取消活動？所有人都會全額退款，且無法復原。") && send((c) => c.cancelEvent(ev.id), { success: "活動已取消" })}>取消活動</TxButton>
-        </div>
-      )}
-
       {isLocal && (
         <div className="card flat">
           <h3>本機 demo 工具</h3>
@@ -279,6 +271,14 @@ function Content() {
           {ev.mode === "lottery" && <p className="hint">本機種子活動的種子檔在 <code>deployments/seed-event-{ev.id}.localhost.json</code>（{cfg.network}）。</p>}
         </div>
       )}
+      {ev.status !== "Cancelled" && now < ev.startTime && (
+        <div className="card">
+          <h2>取消活動</h2>
+          <p className="small">取消後所有已付款者都能領回全額，無法復原。</p>
+          <TxButton className="btn danger-ghost" onClick={() => window.confirm("確定取消活動？所有人都會全額退款，且無法復原。") && send((c) => c.cancelEvent(ev.id), { success: "活動已取消" })}>取消活動</TxButton>
+        </div>
+      )}
+
     </>
   );
 }

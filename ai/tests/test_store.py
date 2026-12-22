@@ -144,3 +144,36 @@ def test_c9_missing_deployment_file(monkeypatch, tmp_path):
     monkeypatch.setattr(module, "NETWORK", "metestnet")
     monkeypatch.setenv("CONTRACT_ADDRESS", "0xABC")
     assert module.Store(data_dir=tmp_path).deployment_id == "metestnet:0xabc"
+
+
+def test_explanations_update_only_current_analysis_and_preserve_review(tmp_path):
+    db = FakeDB()
+    a, b = (module.Store(d, tmp_path) for d in ("A", "B"))
+    a.sb = b.sb = db
+    for s in (a, b):
+        s.save(1, rows(), {"nodes": ["保留"], "edges": []})
+    old = a.load(1)[0]["computed_at"]
+    a.save(1, rows(), {"nodes": ["保留"], "edges": []})
+    a.mark_reviewed(1, "anonymous", True)
+    current = a.load(1)
+    assert not a.update_explanations(1, {"anonymous": "舊說明"}, old)
+    assert a.load(1) == current
+    assert a.update_explanations(1, {"anonymous": "新說明", "不存在": "忽略"}, current[0]["computed_at"])
+    expected = [{**current[0], "explanation": "新說明"}]
+    assert a.load(1) == expected
+    assert a.load_graph(1) == {"nodes": ["保留"], "edges": []}
+    assert b.load(1)[0]["explanation"] == ""
+    assert next(r for r in db.rows if r["deployment"] == "A")["explanation"] == "新說明"
+    assert next(r for r in db.rows if r["deployment"] == "A")["reviewed"] is True
+    assert next(r for r in db.rows if r["deployment"] == "B")["explanation"] == ""
+
+
+def test_explanations_backup_failure_keeps_local(tmp_path, caplog):
+    s = module.Store("A", tmp_path)
+    s.save(1, rows(), {})
+    stamp = s.load(1)[0]["computed_at"]
+    s.sb = FakeDB(fail=True)
+    assert s.update_explanations(1, {"anonymous": "本機說明"}, stamp)
+    assert s.update_explanations(1, {"anonymous": "第二次說明"}, stamp)
+    assert s.load(1)[0]["explanation"] == "第二次說明"
+    assert sum("C-9" in r.message for r in caplog.records) == 1
