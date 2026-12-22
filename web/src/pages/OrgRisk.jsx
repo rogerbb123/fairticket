@@ -167,6 +167,11 @@ function Content() {
       {risk && !risk.computed && <div className="notice">這場活動還沒分析過，請按「重新分析鏈上資料」（約 10 秒）。</div>}
       {risk?.explaining && <div className="notice">分數已算好。AI 正在為每個可疑帳號撰寫中文說明（約 1–2 分鐘），先顯示規則產生的說明{autoPoll ? "，寫好會自動更新" : "，稍後按「重新載入」查看"}。</div>}
 
+      {cfg?.demoTools && (
+        <SybilDrill eventId={Number(id)} ev={ev} meta={meta} signer={signer} notify={notify} txLink={txLink} disabled={!!busy}
+          drill={drill} onDrill={(d) => { setDrill(d); setDrillKey((k) => k + 1); }} onDone={() => load(recomputeRisk)} />
+      )}
+
       {accounts.length > 0 && (
         <>
           <div className="stats lead-bad" style={{ marginBottom: 12 }}>
@@ -208,14 +213,9 @@ function Content() {
           <p className="hint">分數為模擬資料上調整的模型輸出，可能誤判正常的團體行為（例如社團幹部統一儲值、公司福委會補助）。請在取消前人工確認。</p>
         </>
       )}
-      {/* 順序照 demo 講的：分數與關係圖 → 帳號 → 轉賣貼文 → 模型準不準；紅隊演練是加演，放最後 */}
+      <ModelEval />
       <PostCheck eventId={Number(id)} eventTitle={meta?.title || `活動 #${id}`} liveTicket={liveTicket}
         canRevoke={ev.status === "Drawn" && now < ev.startTime} onRevoke={revokeFromPost} accounts={accounts} />
-      <ModelEval />
-      {cfg?.demoTools && (
-        <SybilDrill eventId={Number(id)} ev={ev} meta={meta} signer={signer} notify={notify} txLink={txLink} disabled={!!busy}
-          drill={drill} onDrill={(d) => { setDrill(d); setDrillKey((k) => k + 1); }} onDone={() => load(recomputeRisk)} />
-      )}
     </>
   );
 }
