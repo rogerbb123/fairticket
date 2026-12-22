@@ -890,7 +890,7 @@ function Rules({ ev, meta }) {
           <b>轉讓</b>
           <span>{ev.transferLimit === 0 && ev.maxPerPerson <= 1
             ? "不開放指定轉讓，可將票券釋出給候補者。"
-            : <>僅限以原價轉讓，{ev.transferLimit === 0 ? "不開放一般轉讓" : `每人限 ${ev.transferLimit} 次`}，主辦方收取 {royalty}% 轉讓手續費。</>}</span>
+            : <>僅限以原價轉讓，{ev.transferLimit === 0 ? "不開放一般轉讓" : `每人限 ${ev.transferLimit} 次`}{ev.maxPerPerson > 1 && `；購買多張時，每多 1 張可${ev.transferLimit === 0 ? "" : "多"}轉讓 1 次`}。主辦方收取 {royalty}% 轉讓手續費。</>}</span>
         </li>
         {ev.onePerHolder && <li><b>實名入場</b>每人限持 1 張票入場，代購的票券請於活動開始前轉讓給同行者。</li>}
         {ev.mode === "batch" && ev.zones.some((z) => z.accessible) && <li><b>無障礙席</b>須通過資格確認，可攜 1 名陪同者。</li>}
