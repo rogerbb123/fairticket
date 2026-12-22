@@ -23,7 +23,7 @@ const HARDHAT_MNEMONIC = "test test test test test test test test test test test
 export default function OrgManage() {
   return (
     <div className="page wide">
-      <NeedAccount text="請先在右上角選擇主辦方帳號" role="主辦方">
+      <NeedAccount text="請先在右上角選擇主辦方帳號">
         <Content />
       </NeedAccount>
     </div>
@@ -275,7 +275,7 @@ function Content() {
         <div className="card">
           <h2>取消活動</h2>
           <p className="small">取消後所有已付款者都能領回全額，無法復原。</p>
-          <TxButton className="btn danger-ghost" onClick={() => send((c) => c.cancelEvent(ev.id), { success: "活動已取消" })} confirm="確定取消活動？所有人全額退款、無法復原，再按一次">取消活動</TxButton>
+          <TxButton className="btn danger-ghost" onClick={() => window.confirm("確定取消活動？所有人都會全額退款，且無法復原。") && send((c) => c.cancelEvent(ev.id), { success: "活動已取消" })}>取消活動</TxButton>
         </div>
       )}
 

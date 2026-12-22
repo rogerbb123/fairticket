@@ -209,24 +209,11 @@ export function AppProvider({ children }) {
 
   const refresh = useCallback(() => setTick((t) => t + 1), []);
 
-  // 體驗模式（模擬身分、測試幣）可以直接在瀏覽器建立錢包
-  const canBurner = !!cfg && !isLocal && cfg.identityMode === "mock";
-  const createBurner = useCallback((role = "粉絲") => {
-    const n = loadBurners().filter((b) => b.name.startsWith(role)).length + 1;
-    const b = addBurner(`${role} ${n}`);
-    chooseAccount({ kind: "burner", id: b.id, key: b.key });
-  }, [chooseAccount]);
-  /** 沒有帳號時：體驗模式直接建立體驗錢包（領完測試幣再按一次），其他模式提示選帳號 */
-  const needAccount = useCallback((role = "粉絲") => {
-    if (canBurner) return createBurner(role);
-    notify("error", "請先在右上角選擇帳號");
-  }, [canBurner, createBurner, notify]);
-
   /** 送出交易：顯示「處理中」，完成後重新整理資料。失敗時回傳 null 並顯示白話錯誤。 */
   const send = useCallback(
     async (fn, { pending = "處理中…", success = "完成", context } = {}) => {
       if (!signer) {
-        needAccount();
+        notify("error", "請先在右上角選擇帳號");
         return null;
       }
       notify("pending", pending, 0);
@@ -243,7 +230,7 @@ export function AppProvider({ children }) {
         return null;
       }
     },
-    [signer, contract, notify, refresh, txLink, needAccount]
+    [signer, contract, notify, refresh, txLink]
   );
 
   /**
@@ -256,7 +243,7 @@ export function AppProvider({ children }) {
     async (kind, params, direct, { pending = "處理中…", success = "完成", context } = {}) => {
       if (!cfg?.relay) return send(direct, { pending, success, context });
       if (!signer) {
-        needAccount();
+        notify("error", "請先在右上角選擇帳號");
         return null;
       }
       notify("pending", `${pending}（手續費由平台代付）`, 0);
@@ -280,12 +267,12 @@ export function AppProvider({ children }) {
         return null;
       }
     },
-    [cfg, signer, contract, address, chainNow, send, notify, refresh, txLink, needAccount]
+    [cfg, signer, contract, address, chainNow, send, notify, refresh, txLink]
   );
 
   const value = {
     cfg, bootError, provider, contract, isLocal, account, chooseAccount, signer, address,
-    chainNow, syncTime, tick, refresh, toast, notify, send, act, txLink, canBurner, createBurner, needAccount,
+    chainNow, syncTime, tick, refresh, toast, notify, send, act, txLink,
   };
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;
 }

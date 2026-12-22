@@ -20,7 +20,7 @@ export default function OrgRisk() {
   const { id } = useParams();
   return (
     <div className="page wide">
-      <NeedAccount text="請先在右上角選擇主辦方帳號" role="主辦方">
+      <NeedAccount text="請先在右上角選擇主辦方帳號">
         <Content key={id} />
       </NeedAccount>
     </div>
@@ -134,6 +134,7 @@ function Content() {
     const t = ticketOf(a.nullifier);
     const code = Number(reason[a.nullifier] || 0);
     if (!code) return notify("error", "請先選擇取消原因");
+    if (!window.confirm(`確定取消票券 #${t.tokenId}？持有人會自動取得全額退款，座位會配給下一位候補。此動作會留下鏈上紀錄。`)) return;
     const rc = await send((c) => c.revokeTicket(t.tokenId, code), { pending: "取消票券中…", success: REVOKED(t.tokenId) });
     if (rc) await markReviewed(signer, id, a.nullifier, true).then(() => load(getRisk)).catch(() => {});
   }
@@ -146,6 +147,7 @@ function Content() {
     const t = liveTicket(tokenId, holderPrefix);
     if (!t) return notify("error", `票券 #${tokenId} 已入場、已在候補池、已被取消或已經換人持有，不能再取消`);
     if (!code) return notify("error", "請先選擇取消原因");
+    if (!window.confirm(`確定取消票券 #${tokenId}？持有人會自動取得全額退款，座位會配給下一位候補。此動作會留下鏈上紀錄。`)) return;
     const rc = await send((c) => c.revokeTicket(tokenId, code), { pending: "取消票券中…", success: REVOKED(tokenId) });
     if (rc) await markReviewed(signer, id, t.holder, true).then(() => load(getRisk)).catch(() => {});
   }
@@ -357,7 +359,7 @@ function RiskGroup({ ev, g, selected, onSelect, ticketOf, canRevoke, reason, set
                           <option value="">選擇取消原因…</option>
                           {REVOKE_REASONS.map((r) => <option key={r.code} value={r.code}>{r.label}</option>)}
                         </select>
-                        <TxButton className="btn small danger" onClick={() => revoke(a)} confirm={`再按一次確認取消票券 #${t.tokenId}（全額退款、會留下鏈上紀錄）`}>取消票券 #{t.tokenId} 並退款 {mec(ev.zones[t.zone]?.price ?? ev.price)}</TxButton>
+                        <TxButton className="btn small danger" onClick={() => revoke(a)}>取消票券 #{t.tokenId} 並退款 {mec(ev.zones[t.zone]?.price ?? ev.price)}</TxButton>
                       </>
                     )}
                   </div>

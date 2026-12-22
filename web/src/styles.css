@@ -2085,11 +2085,8 @@ a.section-count:hover { color: var(--brand); text-decoration: none; }
 .entry-used-mark { display: grid; place-items: center; width: 72px; height: 72px; border-radius: 50%; background: var(--ok); color: #fff; font-size: 2.4rem; font-weight: 900; }
 .entry-used b { font-size: 1.8rem; color: var(--ok); }
 .entry-used span { color: var(--text); }
-/* 沒有帳號時直接建立體驗錢包 */
-.need-account { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
-/* 破壞性操作的次要樣式（取消活動），以及兩段式確認的第二步 */
+/* 破壞性操作的次要樣式（取消活動） */
 .btn.danger-ghost { background: transparent; color: var(--bad); box-shadow: inset 0 0 0 1.5px var(--bad); }
-.btn.armed { background: var(--bad); color: var(--on-bad); box-shadow: none; }
 /* 驗證頁：登記／中籤是重點，數字放大；透明度報告固定 4 欄，標籤不被擠成一字一行 */
 .verify-page .stats .stat .v { font-size: 2.2rem; }
 .tr-stats { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }

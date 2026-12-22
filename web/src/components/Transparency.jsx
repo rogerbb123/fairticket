@@ -83,6 +83,7 @@ export function OrganizerAppeals({ eventId }) {
   }
 
   async function restore(a) {
+    if (!window.confirm("確認是誤判？會歸還這位持票人一張購票額度，對方可以重新購買或加入候補。被取消的那張票不會回到對方手上。")) return;
     const rc = await send((c) => c.restoreEligibility(eventId, a.nullifier), { pending: "恢復資格中…", success: "已恢復購票資格，記得回覆申訴告訴對方" });
     if (rc) await load();
   }
@@ -118,7 +119,7 @@ export function OrganizerAppeals({ eventId }) {
               </div>
               <div className="small">{a.message}</div>
               {a.restorable > 0 ? (
-                <TxButton className="btn small ghost" onClick={() => restore(a)} confirm="再按一次：歸還一張購票額度（被取消的票不會回來）">確認誤判：恢復購票資格</TxButton>
+                <TxButton className="btn small ghost" onClick={() => restore(a)}>確認誤判：恢復購票資格</TxButton>
               ) : a.nullifier ? (
                 <span className="small muted">已恢復購票資格</span>
               ) : null}

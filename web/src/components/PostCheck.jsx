@@ -120,7 +120,7 @@ function PostResult({ p, eventTitle, liveTicket, canRevoke, onRevoke, accounts }
             <select style={{ flex: 1, minWidth: 160 }} value={code} onChange={(e) => setCode(Number(e.target.value))} aria-label="取消原因">
               {REVOKE_REASONS.map((r) => <option key={r.code} value={r.code}>{r.label}</option>)}
             </select>
-            <TxButton className="btn small danger" onClick={() => onRevoke(hit.tokenId, code, hit.holderPrefix)} confirm={`再按一次確認取消票券 #${hit.tokenId}（全額退款、會留下鏈上紀錄）`}>取消票券 #{hit.tokenId} 並退款 {mec(live.refundAmount)}</TxButton>
+            <TxButton className="btn small danger" onClick={() => onRevoke(hit.tokenId, code, hit.holderPrefix)}>取消票券 #{hit.tokenId} 並退款 {mec(live.refundAmount)}</TxButton>
           </>
         )}
         {hit?.found && <CopyButton className="btn ghost small" text={() => reportText(p, eventTitle)} label="複製檢舉資料" />}

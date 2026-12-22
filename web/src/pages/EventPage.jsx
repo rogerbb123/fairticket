@@ -297,7 +297,7 @@ function PrefPicker({ ev, meta, pref1, pref2, setPref1, setPref2, allowSecond })
 }
 
 function LotteryFlow({ ev, meta, mine, drawn, transferred }) {
-  const { address, signer, send, notify, cfg, needAccount } = useApp();
+  const { address, signer, send, notify, cfg } = useApp();
   const now = useNow();
   const idn = useIdentityError(address);
   const [flow, setFlow] = useState("idle"); // idle | confirm | paying | done
@@ -314,7 +314,7 @@ function LotteryFlow({ ev, meta, mine, drawn, transferred }) {
   const joined = mine.length > 0;
 
   function start() {
-    if (!signer) return needAccount();
+    if (!signer) return notify("error", "請先在右上角選擇帳號");
     idn.clear();
     setFlow("confirm");
   }
@@ -402,7 +402,7 @@ function LotteryFlow({ ev, meta, mine, drawn, transferred }) {
 const PREFETCH_SECS = 540;
 
 function BatchSale({ ev, meta, data, zone, setZone, onMapPick }) {
-  const { address, signer, contract, send, notify, refresh, chainNow, cfg, needAccount } = useApp();
+  const { address, signer, contract, send, notify, refresh, chainNow, cfg } = useApp();
   const now = useNow();
   const idn = useIdentityError(address);
   // 開賣前先拿好的通行證（W2a）：腳本會在開賣前備好，真人也要，否則開賣瞬間大家一起擠身分驗證服務
@@ -460,7 +460,7 @@ function BatchSale({ ev, meta, data, zone, setZone, onMapPick }) {
 
   async function buy() {
     if (!z) return;
-    if (!signer) return needAccount();
+    if (!signer) return notify("error", "請先在右上角選擇帳號");
     idn.clear();
     setBusy(true);
     try {
@@ -484,7 +484,7 @@ function BatchSale({ ev, meta, data, zone, setZone, onMapPick }) {
   }
 
   async function prepare() {
-    if (!signer) return needAccount();
+    if (!signer) return notify("error", "請先在右上角選擇帳號");
     idn.clear();
     setPreparing(true);
     try {
@@ -499,7 +499,7 @@ function BatchSale({ ev, meta, data, zone, setZone, onMapPick }) {
   }
 
   async function joinWaitlist(zi) {
-    if (!signer) return needAccount();
+    if (!signer) return notify("error", "請先在右上角選擇帳號");
     idn.clear();
     try {
       const p = await requestPass(signer, ev.id, { config: cfg, access: ev.zones[zi].accessible });

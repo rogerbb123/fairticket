@@ -15,7 +15,7 @@ export default function OrgEvents() {
         <Link to="/org/new" className="btn press">建立活動</Link>
       </div>
       <p className="muted">規則寫在合約裡：限購、原價轉讓、核銷都由程式自動執行，已發行的規則連主辦方也改不了。</p>
-      <NeedAccount text="請先在右上角選擇主辦方帳號" role="主辦方">
+      <NeedAccount text="請先在右上角選擇主辦方帳號">
         <List />
       </NeedAccount>
     </div>

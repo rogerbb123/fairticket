@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Check } from "lucide-react";
-import { loadBurners, rateLimitedAt, useApp } from "../lib/app";
+import { addBurner, loadBurners, rateLimitedAt, useApp } from "../lib/app";
 import { HAS_MODES, STATUS_LABEL, setSiteMode, siteMode } from "../lib/config";
 import { saleState, short } from "../lib/chain";
 import { explainError } from "../lib/errors";
@@ -129,27 +129,19 @@ export function CopyButton({ text, label, className = "btn small ghost", style }
 }
 
 /** 同步鎖住連點，等待完整非同步操作後才恢復。 */
-export function TxButton({ onClick, pending = "處理中…", disabled, children, confirm, className = "", ...props }) {
+export function TxButton({ onClick, pending = "處理中…", disabled, children, ...props }) {
   const lock = useRef(false);
   const [busy, setBusy] = useState(false);
-  const [armed, setArmed] = useState(false); // confirm：第一次按只換成確認文字，5 秒內再按一次才執行（不用瀏覽器原生確認框）
   const { notify } = useApp();
-  useEffect(() => {
-    if (!armed) return;
-    const t = setTimeout(() => setArmed(false), 5000);
-    return () => clearTimeout(t);
-  }, [armed]);
   async function run(e) {
     if (lock.current || disabled) return;
-    if (confirm && !armed) return setArmed(true);
-    setArmed(false);
     lock.current = true;
     setBusy(true);
     try { await onClick?.(e); }
     catch (err) { notify("error", explainError(err)); }
     finally { lock.current = false; setBusy(false); }
   }
-  return <button type="button" {...props} className={`${className}${armed ? " armed" : ""}`} disabled={disabled || busy} aria-busy={busy} onClick={run}>{busy ? pending : armed ? confirm : children}</button>;
+  return <button type="button" {...props} disabled={disabled || busy} aria-busy={busy} onClick={run}>{busy ? pending : children}</button>;
 }
 
 export function ErrorBox({ error }) {
@@ -169,17 +161,10 @@ export function Toast() {
   );
 }
 
-export function NeedAccount({ children, text = "請先在右上角選擇帳號", role = "粉絲" }) {
-  const { address, canBurner, createBurner } = useApp();
-  if (address) return children;
-  // 體驗模式：直接給建立錢包的按鈕，不用自己去找右上角選單
-  if (canBurner && role) return (
-    <div className="notice warn need-account">
-      <span>{text}，或直接建立一個體驗錢包（自動領測試幣）。</span>
-      <button type="button" className="btn small" onClick={() => createBurner(role)}>建立{role}體驗錢包</button>
-    </div>
-  );
-  return <div className="notice warn">{text}</div>;
+export function NeedAccount({ children, text = "請先在右上角選擇帳號" }) {
+  const { address } = useApp();
+  if (!address) return <div className="notice warn">{text}</div>;
+  return children;
 }
 
 const GROUPS = { fan: "粉絲", organizer: "主辦方", gate: "驗票人員", attacker: "紅隊（同一個 ME ID 的 5 個錢包）", admin: "平台" };
@@ -192,7 +177,7 @@ export function accountLabel(cfg, account, address) {
 }
 
 export function AccountPicker() {
-  const { cfg, isLocal, address, account, chooseAccount, notify, createBurner } = useApp();
+  const { cfg, isLocal, address, account, chooseAccount, notify } = useApp();
   const [open, setOpen] = useState(false);
   const [key, setKey] = useState("");
   const demo = cfg?.demoAccounts || [];
@@ -202,7 +187,8 @@ export function AccountPicker() {
   const hasWallet = typeof window !== "undefined" && !!window.ethereum;
   const label = accountLabel(cfg, account, address);
   const newBurner = (role) => {
-    createBurner(role);
+    const b = addBurner(`${role} ${loadBurners().filter((x) => x.name.startsWith(role)).length + 1}`);
+    chooseAccount({ kind: "burner", id: b.id, key: b.key });
     setOpen(false);
   };
 
