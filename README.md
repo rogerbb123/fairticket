@@ -61,7 +61,7 @@ MetaEarth Hackathon 2026: BEACON · 主賽道 4「消費級產品與支付」
 | 主合約 FairTicket | `0x9f4bF153E44e8f8dc6726874B6469549038c08AA` | `0xecd7ed4e6f56944EB6f39bD86d9528C726616a16` |
 | 售票模組 FairTicketSales | `0x4aF22788Ace919140737e86873349C1e91d7C52e` | `0x6aDcDA301375c7e3F3844697759CFcaa53d6B300` |
 | 代付與查詢模組 FairTicketRelay | `0x97d50159ec781A1fF21CC54F0aC891B861a52aad` | `0x454276C753369bFACA8C292cf91b76769E40A543` |
-| 部署交易（主合約） | [391FFCC7…](https://www.explorer-testnet.me/zh_TW/transactions/391FFCC7E4975F58911681B3B72E7EAEDDFAFB0CF42F0011F27604ACE39DAB9C?netType=hub)（區塊 5509181） | [92C9A3FA…](https://www.explorer-testnet.me/zh_TW/transactions/92C9A3FA52FDFE1E0A4065C3D1D20B152BAFC2B782E2DB6828609E2C21592CFC?netType=hub)（區塊 5509184） |
+| 部署交易（主合約） | [391FFCC7…](https://www.explorer-testnet.me/zh-TW/transactions/391FFCC7E4975F58911681B3B72E7EAEDDFAFB0CF42F0011F27604ACE39DAB9C?netType=hub)（區塊 5509181） | [92C9A3FA…](https://www.explorer-testnet.me/zh-TW/transactions/92C9A3FA52FDFE1E0A4065C3D1D20B152BAFC2B782E2DB6828609E2C21592CFC?netType=hub)（區塊 5509184） |
 
 - 部署者兼管理者：`0x219920cefB4E3f39c0a784847F926dDB59756Cc6`（ME 位址 `me1yxvjpnhmfclnns98sjz8lyndmdvh2mxxsr437g`，同一個帳戶）
 - 區塊瀏覽器：<https://www.explorer-testnet.me>；部署紀錄：[deployments/metestnet.json](deployments/metestnet.json)、[deployments/metestnetdemo.json](deployments/metestnetdemo.json)、[docs/deployments.md](docs/deployments.md)
@@ -72,16 +72,16 @@ MetaEarth Hackathon 2026: BEACON · 主賽道 4「消費級產品與支付」
 
 | 動作 | 模式 | 瀏覽器連結 |
 | --- | --- | --- |
-| 主辦方建立活動 | 真實 | [862C07D2…](https://www.explorer-testnet.me/zh_TW/transactions/862C07D2148784BE03BF59AD874BF13C36C312FE727E25E52B3A69F26D9C7702?netType=hub) |
-| 粉絲帶 ME ID 通行證下單 | 真實 | [39B5A2E1…](https://www.explorer-testnet.me/zh_TW/transactions/39B5A2E170CF9CFFCB729A6FFE343686CB814FE8E8B706C265B0284331B77713?netType=hub) |
-| 分批搶購自動結算、出票 | 真實 | [F7795768…](https://www.explorer-testnet.me/zh_TW/transactions/F7795768F399CB356E7B1FA76F3C8F86BE89C1D842E020F1EBC7EDDFA02CE97E?netType=hub) |
-| 抽選登記（ME ID 通行證） | 真實 | [A5A652BC…](https://www.explorer-testnet.me/zh_TW/transactions/A5A652BCCAFA7DE650F82005160CAA550DC43A0C077FFAA53C0C64E13B0CBEB2?netType=hub) |
-| 原價指定轉讓（錢與票同一筆交換） | 真實 | [3CE260D2…](https://www.explorer-testnet.me/zh_TW/transactions/3CE260D2B8C56474307A7FFFF21E2BCF4C898EC449CE3A9FD0D511BEB32B3778?netType=hub) |
-| 釋出到候補池 | 真實 | [2CECA14B…](https://www.explorer-testnet.me/zh_TW/transactions/2CECA14B1855444B1181225D1D0C4FDC5F099202B76D78CC750C63FD34A2D886?netType=hub) |
-| 入場驗票核銷 | 真實 | [302E970D…](https://www.explorer-testnet.me/zh_TW/transactions/302E970D1A5F96C347B11DD3D188A440D96C7704B9E2B458F3003E27C57001E6?netType=hub) |
-| 抽選開獎（公開種子＋區塊雜湊） | 體驗 | [E3539578…](https://www.explorer-testnet.me/zh_TW/transactions/E3539578F268C5CE0117074D4C17D4CC01CBDBDAC73327CB8CAA997E07CC73E2?netType=hub) |
-| 候補以原價自動配到釋出的票 | 體驗 | [F59A1E5D…](https://www.explorer-testnet.me/zh_TW/transactions/F59A1E5D50F1D215F53928B35DCC0C231E5FED49EF1E50D31C2256DF04A12816?netType=hub) |
-| 主辦方取消票券、全額退款 | 體驗 | [4CA5C195…](https://www.explorer-testnet.me/zh_TW/transactions/4CA5C195BE87CE0D69064152439D458FA90AE7544C2752E771F560B139EE0189?netType=hub) |
+| 主辦方建立活動 | 真實 | [862C07D2…](https://www.explorer-testnet.me/zh-TW/transactions/862C07D2148784BE03BF59AD874BF13C36C312FE727E25E52B3A69F26D9C7702?netType=hub) |
+| 粉絲帶 ME ID 通行證下單 | 真實 | [39B5A2E1…](https://www.explorer-testnet.me/zh-TW/transactions/39B5A2E170CF9CFFCB729A6FFE343686CB814FE8E8B706C265B0284331B77713?netType=hub) |
+| 分批搶購自動結算、出票 | 真實 | [F7795768…](https://www.explorer-testnet.me/zh-TW/transactions/F7795768F399CB356E7B1FA76F3C8F86BE89C1D842E020F1EBC7EDDFA02CE97E?netType=hub) |
+| 抽選登記（ME ID 通行證） | 真實 | [A5A652BC…](https://www.explorer-testnet.me/zh-TW/transactions/A5A652BCCAFA7DE650F82005160CAA550DC43A0C077FFAA53C0C64E13B0CBEB2?netType=hub) |
+| 原價指定轉讓（錢與票同一筆交換） | 真實 | [3CE260D2…](https://www.explorer-testnet.me/zh-TW/transactions/3CE260D2B8C56474307A7FFFF21E2BCF4C898EC449CE3A9FD0D511BEB32B3778?netType=hub) |
+| 釋出到候補池 | 真實 | [2CECA14B…](https://www.explorer-testnet.me/zh-TW/transactions/2CECA14B1855444B1181225D1D0C4FDC5F099202B76D78CC750C63FD34A2D886?netType=hub) |
+| 入場驗票核銷 | 真實 | [302E970D…](https://www.explorer-testnet.me/zh-TW/transactions/302E970D1A5F96C347B11DD3D188A440D96C7704B9E2B458F3003E27C57001E6?netType=hub) |
+| 抽選開獎（公開種子＋區塊雜湊） | 體驗 | [E3539578…](https://www.explorer-testnet.me/zh-TW/transactions/E3539578F268C5CE0117074D4C17D4CC01CBDBDAC73327CB8CAA997E07CC73E2?netType=hub) |
+| 候補以原價自動配到釋出的票 | 體驗 | [F59A1E5D…](https://www.explorer-testnet.me/zh-TW/transactions/F59A1E5D50F1D215F53928B35DCC0C231E5FED49EF1E50D31C2256DF04A12816?netType=hub) |
+| 主辦方取消票券、全額退款 | 體驗 | [4CA5C195…](https://www.explorer-testnet.me/zh-TW/transactions/4CA5C195BE87CE0D69064152439D458FA90AE7544C2752E771F560B139EE0189?netType=hub) |
 
 ME 的 EVM 交易在鏈上會被包成一筆 ME Hub 交易，瀏覽器只認外層編號，所以上面連結用的是外層編號（換算方式見 [pass-service/src/explorer.js](pass-service/src/explorer.js)）。攻擊被合約拒絕的鏈上紀錄（如 `TransferDisabled`、`PriceAboveFace`、`TicketUsed`）在 [docs/紅隊測試總表.md](docs/紅隊測試總表.md) 的「ME 測試網實測」各節；那幾節是在 11-25 重新部署前的舊版合約上跑的，各節開頭寫明了合約地址。
 

@@ -1,9 +1,9 @@
-// ME 區塊瀏覽器的連結格式（2026-11-24 實測 https://www.explorer-testnet.me）：
-//   交易：/zh_TW/transactions/<外層編號>?netType=hub。EVM 交易在 ME Hub 上被包成 MsgEthereumTx，瀏覽器只認外層（Cosmos）編號，
+// ME 區塊瀏覽器的連結格式（2026-11-24 實測 https://www.explorer-testnet.me；2026-12-22 更新：官方改版後語言代碼是 zh-TW，舊的 zh_TW 會 404）：
+//   交易：/zh-TW/transactions/<外層編號>?netType=hub。EVM 交易在 ME Hub 上被包成 MsgEthereumTx，瀏覽器只認外層（Cosmos）編號，
 //         不能用 0x 交易編號查；外層編號由身分驗證服務 /v1/explorer/tx/<0x 編號> 查出後轉址（pass-service/src/explorer.js）。
-//   錢包：/zh_TW/accountDetails/<me1…>（用 0x 也打得開，但餘額會顯示 0）
-//   合約：/zh_TW/accountDetails/<0x…>?isContractAddress=true
-//   區塊：/zh_TW/blocks/<高度>?netType=hub
+//   錢包：/zh-TW/accountDetails/<me1…>（用 0x 也打得開，但餘額會顯示 0）
+//   合約：/zh-TW/accountDetails/<0x…>?isContractAddress=true
+//   區塊：/zh-TW/blocks/<高度>?netType=hub
 
 const CHARSET = "qpzry9x8gf2tvdw0s3jn54khce6mua7l";
 const GEN = [0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3];
@@ -35,7 +35,7 @@ export function hexToMe(hex, hrp = "me") {
   return hrp + "1" + [...data, ...chk].map((d) => CHARSET[d]).join("");
 }
 
-const base = (explorer) => `${String(explorer).replace(/\/$/, "")}/zh_TW`;
+const base = (explorer) => `${String(explorer).replace(/\/$/, "")}/zh-TW`;
 
 /** 交易連結：經身分驗證服務查外層編號後轉址；本機鏈（沒有瀏覽器）回傳 null */
 export const explorerTxUrl = (explorer, passUrl, hash) => (explorer && hash ? `${passUrl}/v1/explorer/tx/${hash}` : null);
