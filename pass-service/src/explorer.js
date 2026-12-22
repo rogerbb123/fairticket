@@ -5,7 +5,7 @@
 const crypto = require("crypto");
 
 const cosmosTxHash = (b64) => crypto.createHash("sha256").update(Buffer.from(b64, "base64")).digest("hex").toUpperCase();
-const base = (explorer) => `${explorer.replace(/\/$/, "")}/zh_TW`;
+const base = (explorer) => `${explorer.replace(/\/$/, "")}/zh-TW`;
 const explorerTxUrl = (explorer, hash) => `${base(explorer)}/transactions/${hash}?netType=hub`;
 const explorerBlockUrl = (explorer, height) => `${base(explorer)}/blocks/${height}?netType=hub`;
 

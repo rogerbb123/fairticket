@@ -57,13 +57,13 @@ test("區塊只有一筆交易：直接轉址到外層編號的交易頁", async
   const { app } = setup({ blockTxs: [TX_A] });
   const r = await get(app, `/v1/explorer/tx/${EVM}`);
   assert.equal(r.status, 302);
-  assert.equal(r.headers.get("location"), `${EXPLORER}/zh_TW/transactions/${sha(TX_A)}?netType=hub`);
+  assert.equal(r.headers.get("location"), `${EXPLORER}/zh-TW/transactions/${sha(TX_A)}?netType=hub`);
 });
 
 test("區塊有多筆交易：依 ethereum_tx 事件的 ethereumTxHash 找到對的那一筆；第二次查走快取", async () => {
   const { app, calls } = setup({ blockTxs: [TX_A, TX_B] });
   const r = await get(app, `/v1/explorer/tx/${EVM}`);
-  assert.equal(r.headers.get("location"), `${EXPLORER}/zh_TW/transactions/${sha(TX_B)}?netType=hub`);
+  assert.equal(r.headers.get("location"), `${EXPLORER}/zh-TW/transactions/${sha(TX_B)}?netType=hub`);
   const n = calls.length;
   await get(app, `/v1/explorer/tx/${EVM.toUpperCase().replace("0X", "0x")}`);
   assert.equal(calls.length, n);
@@ -71,7 +71,7 @@ test("區塊有多筆交易：依 ethereum_tx 事件的 ethereumTxHash 找到對
 
 test("對不上任何一筆時退回區塊頁；還沒上鏈 404；格式錯 400；本機鏈（沒有瀏覽器）404", async () => {
   const none = setup({ blockTxs: [TX_A, TX_A] });
-  assert.equal((await get(none.app, `/v1/explorer/tx/${EVM}`)).headers.get("location"), `${EXPLORER}/zh_TW/blocks/123?netType=hub`);
+  assert.equal((await get(none.app, `/v1/explorer/tx/${EVM}`)).headers.get("location"), `${EXPLORER}/zh-TW/blocks/123?netType=hub`);
   assert.equal((await get(setup({ blockTxs: [TX_A], receipt: null }).app, `/v1/explorer/tx/${EVM}`)).status, 404);
   assert.equal((await get(setup({ blockTxs: [TX_A] }).app, "/v1/explorer/tx/0x1234")).status, 400);
   assert.equal((await get(setup({ blockTxs: [TX_A], explorerUrl: "" }).app, `/v1/explorer/tx/${EVM}`)).status, 404);
@@ -84,8 +84,8 @@ test("網頁的 me1 位址與瀏覽器連結格式", async () => {
     assert.equal(web.hexToMe(a), hexToMe(a));
   }
   assert.equal(web.hexToMe("0x219920cefB4E3f39c0a784847F926dDB59756Cc6"), "me1yxvjpnhmfclnns98sjz8lyndmdvh2mxxsr437g");
-  assert.equal(web.explorerAddressUrl(EXPLORER, "0x219920cefB4E3f39c0a784847F926dDB59756Cc6"), `${EXPLORER}/zh_TW/accountDetails/me1yxvjpnhmfclnns98sjz8lyndmdvh2mxxsr437g`);
-  assert.equal(web.explorerAddressUrl(EXPLORER, "0xE1928373e2592cb68309a1cBCa125E2ABb9381a1", { contract: true }), `${EXPLORER}/zh_TW/accountDetails/0xE1928373e2592cb68309a1cBCa125E2ABb9381a1?isContractAddress=true`);
+  assert.equal(web.explorerAddressUrl(EXPLORER, "0x219920cefB4E3f39c0a784847F926dDB59756Cc6"), `${EXPLORER}/zh-TW/accountDetails/me1yxvjpnhmfclnns98sjz8lyndmdvh2mxxsr437g`);
+  assert.equal(web.explorerAddressUrl(EXPLORER, "0xE1928373e2592cb68309a1cBCa125E2ABb9381a1", { contract: true }), `${EXPLORER}/zh-TW/accountDetails/0xE1928373e2592cb68309a1cBCa125E2ABb9381a1?isContractAddress=true`);
   assert.equal(web.explorerTxUrl(EXPLORER, "/pass", EVM), `/pass/v1/explorer/tx/${EVM}`);
   assert.equal(web.explorerTxUrl("", "/pass", EVM), null);
   assert.equal(web.explorerAddressUrl(null, "0x219920cefB4E3f39c0a784847F926dDB59756Cc6"), null);
