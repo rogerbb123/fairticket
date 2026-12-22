@@ -22,8 +22,9 @@ export default function RushRace({ data }) {
   const H = TOP + lanes.length * LANE_H + 26;
   const x = (t) => LEFT + ((t + 1) / (T + 1)) * (W - LEFT - RIGHT);
 
-  // 預設直接畫出最後結果（不用先按播放才有內容），按「重播」才從開賣那一刻跑一次
-  const [t, setT] = useState(T);
+  const reduce = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+  const [t, setT] = useState(reduce ? T : -1);
   const raf = useRef(0);
   function play() {
     cancelAnimationFrame(raf.current);

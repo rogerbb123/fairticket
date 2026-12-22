@@ -47,9 +47,11 @@
 | 種類 | 何時可用 | 金鑰存放 |
 | --- | --- | --- |
 | `demo` | 只有本機鏈（31337） | 由 Hardhat 公開助記詞推導，不存 |
-| `burner`（體驗錢包） | 體驗模式 | `localStorage`（只有測試幣；第一次使用自動領水龍頭） |
+| `burner`（體驗錢包） | 體驗模式 | `localStorage`（只有測試幣；自動領水龍頭，每天最多一次） |
 | `key`（匯入私鑰） | 只有體驗模式（真實模式的錢包綁著 ME ID，不讓人把私鑰貼進網頁；2026-12-02 起選單不顯示，舊的選擇也不採用） | `sessionStorage`，關分頁即消失 |
 | `injected` | 有 `window.ethereum` | 錢包擴充功能 |
+
+每個分頁記住自己選的帳號（`sessionStorage`），兩個分頁可以各用不同帳號；另存一份在 `localStorage` 當新分頁的預設（匯入的私鑰除外）。體驗錢包每天最多自動領一次測試幣（2026-12-22）。
 
 真實模式只能用 `injected`；沒有瀏覽器錢包時選單顯示安裝 MetaMask、在 ME Pass 綁成子帳戶的步驟。選 `injected`（MetaMask、ME Pass 內建瀏覽器等）時，先確認錢包所在的鏈是網站的 `chainId`：不是就 `wallet_switchEthereumChain`，錢包沒有這條鏈（4902）就 `wallet_addEthereumChain`，RPC 填身分驗證服務的 `/v1/rpc`（HTTPS）。使用中錢包切換網路或帳號會重新載入頁面。「連接 MetaMask」用 `wallet_requestPermissions` 讓錢包每次都跳出帳戶選擇（`eth_requestAccounts` 只沿用已授權的帳戶，換帳戶後選不到）；錢包不支援時退回 `eth_requestAccounts`。錢包停在別條鏈時交易會失敗，舊版只顯示「網路忙碌」（2026-12-02 線上真實模式回報）。無法辨識的錯誤在「網路忙碌或操作失敗」後附上錯誤代碼，不顯示原始英文訊息。
 

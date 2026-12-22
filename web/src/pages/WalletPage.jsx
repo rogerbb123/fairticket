@@ -32,10 +32,11 @@ function Content() {
   return (
     <>
       <div className="wallet-ticket">
+        {/* 餘額顯示到 8 位小數：測試網的最小單位就是 0.00000001 MEC，等於完整顯示 */}
         {/* 大數字放錢包餘額（使用者最在意「我有多少錢」）；待提領放在右邊票根，有款項時旁邊才出現提領按鈕 */}
         <div className="wallet-main">
           <div className="wallet-k">錢包餘額</div>
-          <div className="wallet-v">{mec((data.balance / 10n ** 14n) * 10n ** 14n)}</div>
+          <div className="wallet-v">{mec((data.balance / 10n ** 10n) * 10n ** 10n)}</div>
         </div>
         <dl className="wallet-stub">
           <div>

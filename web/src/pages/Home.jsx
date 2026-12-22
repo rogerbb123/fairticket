@@ -42,7 +42,7 @@ export default function Home() {
         {loading && !data && <Loading shape="rows" count={2} />}
         {data?.length === 0 && <div className="notice">目前沒有活動。</div>}
 
-        <EventRow title="開放中" list={open} more="/events?phase=open" now={now} />
+        <EventRow title="販售中" list={open} more="/events?phase=open" now={now} />
         <EventRow title="即將開賣" list={soon} more="/events?phase=soon" now={now} />
         {data && !open.length && !soon.length && <EventRow title="最新活動" list={sorted} more="/events" now={now} />}
 

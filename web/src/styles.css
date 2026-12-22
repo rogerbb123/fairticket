@@ -564,8 +564,8 @@ textarea { min-height: 90px; resize: vertical; }
 /* ── 首頁：主打活動輪播＋分區活動列表 ───────────────────── */
 .spot { position: relative; isolation: isolate; overflow: hidden; display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: min(560px, calc(100svh - 140px)); color: var(--text-strong); background: var(--st-0); }
 .spot-empty { min-height: 240px; background: var(--g-band); }
-.spot-bg { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; object-position: 50% 35%; opacity: 0; transition: opacity 0.9s var(--ease-out); } /* 不做持續放大：分享畫面時整張照片一直在動，視訊壓縮會糊 */
-.spot-bg.on { opacity: 1; }
+.spot-bg { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; object-position: 50% 35%; opacity: 0; transform: scale(1.06); transition: opacity 0.9s var(--ease-out), transform 3.5s linear; }
+.spot-bg.on { opacity: 1; transform: none; }
 .spot::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(0deg, rgb(23 10 5 / 0.92) 0%, rgb(23 10 5 / 0.35) 55%, rgb(23 10 5 / 0.15) 100%), linear-gradient(90deg, rgb(23 10 5 / 0.7) 0%, rgb(23 10 5 / 0) 60%); }
 .spot-inner { position: relative; display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; padding-block: 56px 32px; }
 .spot-slide { max-width: 760px; animation: spot-in 0.6s var(--ease-out) both; }
