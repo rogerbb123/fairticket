@@ -17,8 +17,7 @@ const TAGS = ["實名登記", "鏈上亂數抽選", "分批搶購", "電腦配�
 export default function About() {
   const now = useNow();
   const { data } = useEventList();
-  const named = data?.filter((e) => e.meta?.title); // 沒填名稱的活動不拿來當範例票券
-  const featured = named?.find((e) => isOpen(e, now)) || named?.[0];
+  const featured = data?.find((e) => isOpen(e, now)) || data?.[0];
   const fair = useReveal();
   const band = useReveal();
 
