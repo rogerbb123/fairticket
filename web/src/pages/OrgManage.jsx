@@ -23,7 +23,7 @@ const HARDHAT_MNEMONIC = "test test test test test test test test test test test
 export default function OrgManage() {
   return (
     <div className="page wide">
-      <NeedAccount text="請先在右上角選擇主辦方帳號">
+      <NeedAccount text="請先選擇主辦方帳號">
         <Content />
       </NeedAccount>
     </div>
@@ -190,7 +190,7 @@ function Content() {
         <ol className="list small">
           <li>登記：{fmtTime(ev.regStart)} 到 {fmtTime(ev.regEnd)} {ev.status === "Registering" && (ev.regEnd > now ? <span className="badge brand">{fmtCountdown(ev.regEnd - now)} 後截止</span> : <span className="badge warn">已截止，可以結束登記</span>)}</li>
           <li>結束登記：截止後任何人都可以按，合約會指定 5 個區塊後的區塊作為開獎區塊</li>
-          <li>上傳種子開獎：期限 {fmtTime(ev.revealDeadline)}，逾期活動自動取消、全額退款</li>
+          <li>上傳種子開獎：期限 {fmtTime(ev.revealDeadline)}，逾期就不能開獎，任何人都可以取消活動，登記者全額退款</li>
           <li>分批排序：處理完所有登記者後，前 {ev.supply} 名中籤，其餘依序候補</li>
         </ol>
         {(ev.status === "Registering" || ev.status === "Created") && (

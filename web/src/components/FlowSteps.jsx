@@ -10,7 +10,7 @@ export default function FlowSteps({ steps, label }) {
   return (
     <ol className="flow" aria-label={label}>
       {steps.map((s, i) => (
-        <li key={i} className={`flow-step${s.state ? ` is-${s.state}` : ""}`}>
+        <li key={i} className={`flow-step${s.state ? ` is-${s.state}` : ""}`} style={{ "--i": i }}>
           <span className="flow-dot" aria-hidden>
             {s.state === "ok" ? <Check size={16} strokeWidth={3} /> : s.state === "bad" ? <X size={16} strokeWidth={3} /> : i + 1}
           </span>

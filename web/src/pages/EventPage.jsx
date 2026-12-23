@@ -9,11 +9,11 @@ import { useApp, useLoad, useNow } from "../lib/app";
 import { getEventMeta, imageUrl, requestPass } from "../lib/api";
 import { fmtCountdown, fmtTime, loadEvent, loadMyOrders, loadQueue, loadTickets, loadTransfersOut, mec, priceRange, queryLogs, refundOpen, saleState, seatLabel, waitlistRank, zoneInfo, zoneLabel, zoneStock, ticketNo } from "../lib/chain";
 import { explainError } from "../lib/errors";
-import { TxButton, ErrorBox, Loading, ModeBadge, StatusBadge } from "../components/ui";
+import { TxButton, ErrorBox, Loading, ModeBadge, StatusBadge, openPicker } from "../components/ui";
 import { DrawReveal } from "../components/Motion";
 import { SeatMap, ZoneCards, tierRows, zoneGroups } from "../components/SeatMap";
 import { areaSummary } from "../lib/tiers";
-import { markFlip, useFlipIn, useTilt } from "../lib/motion";
+import { markFlip, useFlipIn, useTilt, CountUp, useReveal } from "../lib/motion";
 import { posterSrc } from "../data/photos";
 import { categoryLabel } from "../lib/categories";
 import Gallery from "../components/Gallery";
@@ -81,6 +81,7 @@ export default function EventPage({ buy = false }) {
   // 卡片展開：從首頁那張卡片的位置放大成主視覺
   const heroRef = useRef(null);
   useFlipIn(id, heroRef, !!data?.ev);
+  const info = useReveal([!!data?.ev, buy]);
   // 分批搶購選到的票區：左邊座位圖與右邊清單共用
   const [zone, setZone] = useState(null);
 
@@ -147,7 +148,7 @@ export default function EventPage({ buy = false }) {
         <div className="event-buy">
           <SaleCard ev={ev} meta={meta} data={data} />
         </div>
-        <div className="event-info">
+        <div className="event-info" ref={info}>
           <RefundBanner ev={ev} />
           <EventDetail ev={ev} meta={meta} />
           <Rules ev={ev} meta={meta} />
@@ -314,7 +315,7 @@ function LotteryFlow({ ev, meta, mine, drawn, transferred }) {
   const joined = mine.length > 0;
 
   function start() {
-    if (!signer) return notify("error", "請先在右上角選擇帳號");
+    if (!signer) { openPicker(); return notify("info", "請先選擇帳號"); }
     idn.clear();
     setFlow("confirm");
   }
@@ -384,7 +385,7 @@ function LotteryFlow({ ev, meta, mine, drawn, transferred }) {
             <li>預付 <b>{mec(canRegister ? payNow : ev.zones[pref1].price)}</b>{multi && canRegister && pref2 !== 255 && "（較高的志願票價，配到較便宜的會退差額）"}</li>
             <li>沒中籤自動候補，隨時可退出並<b>全額退款</b></li>
           </ul>
-          <button className="btn block buy-btn" disabled={flow === "paying"} onClick={pay}>
+          <button className="btn block buy-btn" disabled={flow === "paying"} aria-busy={flow === "paying"} onClick={pay}>
             {flow === "paying" ? "處理中…" : `確認並付款 ${mec(canRegister ? payNow : ev.zones[pref1].price)}`}
           </button>
         </div>
@@ -427,8 +428,11 @@ function BatchSale({ ev, meta, data, zone, setZone, onMapPick }) {
   const nearOpen = sale.key === "upcoming" && ev.regStart - now < 5;
   useEffect(() => {
     if (!selling && !pendingOrders.length && !nearOpen) return;
-    const t = setInterval(refresh, pendingOrders.length ? 2000 : 4000);
-    return () => clearInterval(t);
+    // 每次更新約 20 多個鏈上查詢，同一個網路每分鐘上限 600 次：背景分頁不更新（切回來立刻補一次），沒有訂單在等時放慢
+    const poll = () => { if (!document.hidden) refresh(); };
+    const t = setInterval(poll, pendingOrders.length ? 2000 : nearOpen ? 4000 : 8000);
+    document.addEventListener("visibilitychange", poll);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", poll); };
   }, [selling, pendingOrders.length, nearOpen, refresh]);
 
   // 訂單從「配位中」變成搶到或退款時跳通知（不然只有送出時通知一次，配好位要自己看）
@@ -460,7 +464,7 @@ function BatchSale({ ev, meta, data, zone, setZone, onMapPick }) {
 
   async function buy() {
     if (!z) return;
-    if (!signer) return notify("error", "請先在右上角選擇帳號");
+    if (!signer) { openPicker(); return notify("info", "請先選擇帳號"); }
     idn.clear();
     setBusy(true);
     try {
@@ -484,7 +488,7 @@ function BatchSale({ ev, meta, data, zone, setZone, onMapPick }) {
   }
 
   async function prepare() {
-    if (!signer) return notify("error", "請先在右上角選擇帳號");
+    if (!signer) { openPicker(); return notify("info", "請先選擇帳號"); }
     idn.clear();
     setPreparing(true);
     try {
@@ -499,7 +503,7 @@ function BatchSale({ ev, meta, data, zone, setZone, onMapPick }) {
   }
 
   async function joinWaitlist(zi) {
-    if (!signer) return notify("error", "請先在右上角選擇帳號");
+    if (!signer) { openPicker(); return notify("info", "請先選擇帳號"); }
     idn.clear();
     try {
       const p = await requestPass(signer, ev.id, { config: cfg, access: ev.zones[zi].accessible });
@@ -539,7 +543,7 @@ function BatchSale({ ev, meta, data, zone, setZone, onMapPick }) {
         ) : selling ? (
           <>
             <div className="sale-banner__k">販售中{currentBatch < 100 && ` · 現在是第 ${currentBatch + 1} 批`}</div>
-            <div className="sale-banner__clock small-clock">{ev.supply - ev.sold} 張可購買</div>
+            <div className="sale-banner__clock small-clock"><CountUp value={ev.supply - ev.sold} /> 張可購買</div>
             <div className="small">{currentBatch < 100 && `本批還剩 ${ev.batchSecs - ((now - ev.regStart) % ev.batchSecs)} 秒 · `}{fmtTime(ev.regEnd)} 停售</div>
           </>
         ) : sale.key === "soldout" ? (
@@ -607,7 +611,7 @@ function BatchSale({ ev, meta, data, zone, setZone, onMapPick }) {
         )}
 
         {(selling || sale.key === "upcoming") && !zSoldout && (
-          <div className="buy-bar">
+          <div className={`buy-bar${z ? "" : " is-idle"}`}>
             <div className="buy-bar-sum">
               <b>{z ? `${zoneLabel(meta, ev, z.index)}，${qty} 張` : "還沒選區域"}</b>
               <small>每人限購 {ev.maxPerPerson} 張（每場累計）{canBuyMore < ev.maxPerPerson ? `，你還能買 ${canBuyMore} 張` : ""}</small>
@@ -624,7 +628,7 @@ function BatchSale({ ev, meta, data, zone, setZone, onMapPick }) {
                 <span>我已了解視線部分受限：{zInfo.note || "部分座位視線受限"}。</span>
               </label>
             )}
-            <button className="btn block buy-btn" disabled={!selling || !z || maxQty < 1 || busy || needAck || !!idn.error} onClick={buy}>
+            <button className="btn block buy-btn" disabled={!selling || !z || maxQty < 1 || busy || needAck || !!idn.error} aria-busy={busy} onClick={buy}>
               {sale.key === "upcoming" ? `${clock(ev.regStart - now)} 後開賣`
                 : !z ? "請先選擇區域"
                 : canBuyMore < 1 ? "已達限購張數"
@@ -805,9 +809,9 @@ function PreviewTicket({ ev, meta, zone, qty }) {
           </>
         ) : (
           <>
-            <div><dt>區</dt><dd>{selected ? zoneLabel(meta, ev, zone) : "還沒選"}</dd></div>
-            <div><dt>張數</dt><dd>{qty ?? 1} 張</dd></div>
-            <div><dt>合計</dt><dd>{selected ? mec(selected.price * BigInt(qty ?? 1)) : "—"}</dd></div>
+            <div><dt>區</dt><dd key={`z${zone}`} className="swap">{selected ? zoneLabel(meta, ev, zone) : "還沒選"}</dd></div>
+            <div><dt>張數</dt><dd key={`q${qty}`} className="swap">{qty ?? 1} 張</dd></div>
+            <div><dt>合計</dt><dd key={`t${zone}-${qty}`} className="swap">{selected ? mec(selected.price * BigInt(qty ?? 1)) : "—"}</dd></div>
           </>
         )}
       </dl>

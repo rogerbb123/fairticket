@@ -237,7 +237,7 @@ code, .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; f
 .rolelinks { display: flex; gap: 2px; flex-wrap: nowrap; }
 .rolelinks a { padding: 6px 12px; color: var(--muted); font-size: 0.92rem; font-weight: 600; border-bottom: 3px solid transparent; }
 .rolelinks a:hover { color: var(--text-strong); text-decoration: none; }
-.rolelinks a.active { color: var(--text-strong); font-weight: 800; border-bottom-color: var(--st-2); }
+.rolelinks a.active { color: var(--text-strong); font-weight: 800; }
 
 .tabbar {
   position: fixed; bottom: 0; left: 0; right: 0; z-index: 20;
@@ -246,7 +246,7 @@ code, .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; f
 }
 .tabbar a { flex: 1; max-width: 140px; text-align: center; padding: 12px 4px; color: var(--muted); font-size: 0.92rem; font-weight: 600; }
 .tabbar a:hover { color: var(--text-strong); text-decoration: none; }
-.tabbar a.active { background: var(--g-btn); color: var(--ink-on-light); font-weight: 800; }
+.tabbar a.active { color: var(--ink-on-light); font-weight: 800; }
 /* 電腦版：主選單在導覽列，底部分頁列只給手機 */
 @media (min-width: 900px) { .tabbar { display: none; } }
 
@@ -254,7 +254,7 @@ code, .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; f
 .sitenav { display: flex; gap: 2px; margin-right: auto; }
 .sitenav a { padding: 8px 12px; color: var(--muted); font-size: 0.95rem; font-weight: 700; border-bottom: 3px solid transparent; white-space: nowrap; }
 .sitenav a:hover { color: var(--text-strong); text-decoration: none; }
-.sitenav a.active { color: var(--text-strong); border-bottom-color: var(--st-2); }
+.sitenav a.active { color: var(--text-strong); }
 @media (max-width: 899px) { .sitenav { display: none; } }
 .topbar.is-staff .rolelinks { margin-right: auto; }
 
@@ -358,6 +358,7 @@ textarea { min-height: 90px; resize: vertical; }
 .notice.bad { background: var(--bad-soft); border-color: var(--bad); }
 
 .toast {
+  display: flex; align-items: center; gap: 10px;
   position: fixed; left: 50%; transform: translateX(-50%); bottom: 88px; z-index: 50;
   width: max-content; max-width: calc(100% - 32px); padding: 12px 18px; border-radius: var(--r-box); box-shadow: var(--shadow-lift);
   background: var(--text-strong); color: var(--bg); font-weight: 700; font-size: 0.95rem;
@@ -540,6 +541,9 @@ textarea { min-height: 90px; resize: vertical; }
 .hero-mascot { position: absolute; top: 0; right: 36px; z-index: 0; width: 132px; height: 124px; }
 .hero-ticket { position: relative; z-index: 1; display: block; color: inherit; }
 .hero-ticket:hover { text-decoration: none; }
+.hero-ticket .tk-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.hero-ticket .tk-fields dd { font-size: 1rem; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 560px) { .hero-ticket .tk-fields dd { font-size: 0.78rem; } }
 .hero-ticket-slot { height: 236px; border: 2px dashed var(--white-20); }
 @keyframes rise { from { transform: translateY(36px); } to { transform: none; } }
 .tags { list-style: none; display: flex; gap: 0; margin: 0 auto; padding-block: 0; overflow-x: auto; scrollbar-width: none; border-top: 1px solid var(--white-20); }
@@ -597,7 +601,8 @@ textarea { min-height: 90px; resize: vertical; }
 .about-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; margin-top: 56px; padding: 22px 28px; border-radius: var(--r-box); background: #f3e7d6; color: #1a120b; font-weight: 800; font-size: 1.05rem; }
 .about-strip:hover { text-decoration: none; }
 .about-strip b { white-space: nowrap; padding: 8px 16px; border-radius: var(--r-ctl); background: #1a120b; color: #f3e7d6; font-size: 0.9rem; }
-.about-strip b::after { content: " →"; }
+.about-strip b::after { content: "→"; display: inline-block; margin-left: 6px; transition: translate 0.2s var(--ease-out); }
+.about-strip:hover b::after { translate: 4px 0; }
 .about-strip:hover b { background: #3a2a1d; }
 @media (max-width: 640px) {
   .spot { min-height: 440px; }
@@ -1409,6 +1414,9 @@ textarea { min-height: 90px; resize: vertical; }
 .buy-bar-note { grid-column: 1 / -1; margin: 0; }
 .buy-bar .obs-ack { margin: 0; }
 @media (min-width: 900px) { .buy-bar { bottom: 0; } }
+/* 還沒選區域：購買列不浮在畫面底部，免得蓋住要選的區域 */
+.buy-bar.is-idle { position: static; }
+.buy-ticket .buy-bar.is-idle { box-shadow: none; }
 
 @media (max-width: 900px) {
   .buy-cols { grid-template-columns: minmax(0, 1fr); gap: 20px; }
@@ -1677,6 +1685,7 @@ a.section-count:hover { color: var(--brand); text-decoration: none; }
 .buy-ticket .sale-banner.cancelled { color: var(--bad); }
 .buy-ticket .card { margin: 0; padding: 0; background: none; border: 0; box-shadow: none; }
 .buy-ticket .pick-card h2 { font-size: 1.1rem; }
+.buy-ticket .card + .pick-card { margin-top: 20px; }
 .buy-ticket .zcard { border-radius: 0; border: 0; border-bottom: 1px solid var(--line); background: none; box-shadow: inset 4px 0 0 var(--zone); }
 .buy-ticket .zcard.has-pick { box-shadow: inset 4px 0 0 var(--zone), inset 0 0 0 2px var(--zone); }
 .buy-ticket .stepper { border-radius: var(--r-ctl); overflow: hidden; }
@@ -2095,3 +2104,90 @@ a.section-count:hover { color: var(--brand); text-decoration: none; }
 .site-mode-badge.real { background: var(--ok-soft); color: var(--ok); }
 @media (max-width: 760px) { .site-mode-badge { display: none; } }
 @media (min-width: 900px) { .page.narrow.entry-page { max-width: calc(640px + var(--gutter) * 2); } }
+
+/* ── 空白狀態（還沒選帳號、沒有資料、找不到頁面） ── */
+.empty { display: grid; justify-items: center; gap: 8px; padding: 56px 20px 72px; text-align: center; }
+.empty h2 { margin: 8px 0 0; font-size: 1.5rem; }
+.empty p { margin: 0; max-width: 30em; }
+.empty-mascot { width: 148px; height: 140px; }
+.empty-actions { justify-content: center; margin-top: 14px; }
+.sk-plain { padding: 72px 0; }
+
+/* ── 導覽列指示條：--nav-x、--nav-w 由 useNavSlider 量出來 ── */
+.slide-nav { position: relative; }
+.tabbar.slide-nav { position: fixed; isolation: isolate; }
+.slide-nav::after {
+  content: ""; position: absolute; left: 0; bottom: 0; width: var(--nav-w, 0); height: 3px; translate: var(--nav-x, 0) 0;
+  background: var(--st-2); opacity: 0; pointer-events: none;
+}
+.tabbar.slide-nav::after { top: 0; bottom: env(safe-area-inset-bottom); height: auto; z-index: -1; background: var(--g-btn); }
+.slide-nav.has-active::after { opacity: 1; }
+
+/* ── 中籤票花 ── */
+.confetti { position: fixed; inset: 0; z-index: 70; overflow: hidden; pointer-events: none; }
+.confetti i { position: absolute; width: 14px; height: 9px; border-radius: 2px; }
+
+.spinner { flex: none; width: 1em; height: 1em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; }
+.btn[aria-busy="true"]::before { content: ""; width: 1em; height: 1em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; }
+.btn[aria-busy="true"]:disabled { opacity: 0.8; cursor: progress; }
+.arrow { display: inline-block; font-style: normal; }
+.toast svg { flex: none; }
+
+/* ── 動態：只在使用者沒有要求減少動態效果時播放 ── */
+@media (prefers-reduced-motion: no-preference) {
+  /* 換頁淡入。只動透明度：頁面裡有固定在畫面底部的購買列，用位移會讓它跳一下 */
+  .shell .page:not(.event), .page.event .event-cols, .buy-page { animation: fade-in 0.32s var(--ease-out) backwards; }
+  .sk-plain { animation: fade-in 0.3s 0.25s backwards; }
+  .slide-nav.has-active::after { transition: translate 0.38s var(--ease-out), width 0.38s var(--ease-out), opacity 0.2s; }
+  .tabbar a { transition: color 0.2s; }
+  .spinner, .btn[aria-busy="true"]::before { animation: spin 0.8s linear infinite; }
+
+  .toast { animation: toast-in 0.42s var(--ease-bounce) backwards; }
+  .picker-menu, .esearch-list { transform-origin: 85% 0; animation: menu-in 0.2s var(--ease-out) backwards; }
+  .lightbox[open] { animation: menu-in 0.25s var(--ease-out) backwards; }
+  .empty > * { animation: rise-in 0.5s var(--ease-out) backwards; }
+  .empty > :nth-child(2) { animation-delay: 0.08s; }
+  .empty > :nth-child(3) { animation-delay: 0.14s; }
+  .empty > :nth-child(4) { animation-delay: 0.2s; }
+  .my-event, .org-row { animation: rise-in 0.45s var(--ease-out) backwards; }
+  .my-event:nth-of-type(2), .org-row:nth-child(2) { animation-delay: 0.06s; }
+  .my-event:nth-of-type(3), .org-row:nth-child(3) { animation-delay: 0.12s; }
+  .my-event:nth-of-type(n + 4), .org-row:nth-child(n + 4) { animation-delay: 0.18s; }
+  .org-meter i { animation: ft-grow 0.8s 0.2s var(--ease-out) backwards; }
+
+  /* 選區、改張數：小票上的字換新的 */
+  .swap { animation: swap 0.28s var(--ease-out) backwards; }
+
+  /* 滑過：按鈕浮起、箭頭往前 */
+  @media (hover: hover) {
+    .btn:hover:not(:disabled, :active) { transform: translateY(-2px); }
+    .rt-card, .zcard { transition: border-color 0.2s, background-color 0.2s; }
+  }
+  .arrow { transition: translate 0.2s var(--ease-out); }
+  .event-row:hover .arrow { translate: 4px 0; }
+
+  /* 驗證頁：四個步驟依序點亮，結論的盾牌像蓋章一樣落下 */
+  .flow-dot { animation: dot-in 0.4s calc(var(--i, 0) * 160ms + 120ms) var(--ease-bounce) backwards; }
+  .flow-step + .flow-step::before { transform-origin: left top; animation: line-in 0.3s calc(var(--i, 0) * 160ms) var(--ease-out) backwards; }
+  .verdict svg { animation: stamp-in 0.36s 0.15s ease-in backwards; }
+
+  /* 驗票結果、已入場 */
+  .gate-result { animation: gate-in 0.34s var(--ease-out) backwards; }
+  .gate-result.pass .big { animation: dot-in 0.5s 0.1s var(--ease-bounce) backwards; }
+  .gate-result.fail .big { animation: shake 0.45s 0.1s; }
+  .entry-used-mark { animation: stamp-in 0.36s 0.1s ease-in backwards; }
+  .entry-used { position: relative; }
+  .entry-used-mark::after { content: ""; position: absolute; width: 72px; height: 72px; border-radius: 50%; border: 3px solid var(--ok); animation: ring-out 0.7s 0.42s var(--ease-out) both; }
+}
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes rise-in { from { opacity: 0; translate: 0 18px; } }
+@keyframes toast-in { from { opacity: 0; translate: 0 28px; } }
+@keyframes menu-in { from { opacity: 0; scale: 0.96; translate: 0 -8px; } }
+@keyframes swap { from { opacity: 0; translate: 0 10px; } }
+@keyframes spin { to { rotate: 360deg; } }
+@keyframes dot-in { from { opacity: 0; scale: 0.4; } }
+@keyframes line-in { from { scale: 0 1; } }
+@keyframes stamp-in { from { opacity: 0; scale: 2; rotate: -14deg; } 70% { opacity: 1; scale: 0.92; rotate: 2deg; } }
+@keyframes gate-in { from { clip-path: circle(0 at 50% 50%); } to { clip-path: circle(100% at 50% 50%); } }
+@keyframes shake { 20%, 60% { translate: -14px 0; } 40%, 80% { translate: 14px 0; } }
+@keyframes ring-out { from { opacity: 0.9; scale: 1; } to { opacity: 0; scale: 1.9; } }

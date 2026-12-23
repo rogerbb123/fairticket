@@ -10,7 +10,7 @@ import { linkAltWallet, requestPass } from "../lib/api";
 import { loadMyOrders, loadTickets, mec, saleState, seatLabel, short } from "../lib/chain";
 import { errorName, explainError } from "../lib/errors";
 import { useEventList } from "../lib/events";
-import { ErrorBox, Loading } from "../components/ui";
+import { ErrorBox, Loading, NeedAccount } from "../components/ui";
 import FlowSteps from "../components/FlowSteps";
 
 const FORCE_GAS = 1_000_000n; // 指定手續費上限：不先估算（估算會因為合約拒絕而失敗，交易就送不出去）
@@ -80,7 +80,7 @@ export default function AttackLab() {
       </div>
 
       {!signer ? (
-        <div className="notice warn">請先在右上角選擇帳號{cfg.identityMode === "mock" ? "（體驗模式可以直接建立，會自動領測試幣）" : ""}。</div>
+        <NeedAccount text="選一個帳號，開始當黃牛" />
       ) : !ev ? (
         <div className="notice">目前沒有可以攻擊的場次（需要販售中、可轉讓的分批搶購活動）。</div>
       ) : (

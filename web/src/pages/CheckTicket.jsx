@@ -166,7 +166,7 @@ function Result({ tokenId }) {
           ) : address ? (
             <p className="hint">不是轉給目前的帳號（{short(address)}），請切換帳號。</p>
           ) : (
-            <p className="hint">請先在右上角選擇帳號。</p>
+            <p className="hint">請先選擇帳號。</p>
           )}
         </div>
       )}

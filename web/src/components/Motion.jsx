@@ -1,7 +1,7 @@
 // 動態元件：資金流（光點從粉絲流向合約、再流向主辦方）、抽選開獎（座位圖在 SeatMap.jsx）
 import { useEffect, useRef, useState } from "react";
 import Mascot from "./Mascot";
-import { firstTime, useReducedMotion } from "../lib/motion";
+import { confetti, firstTime, useReducedMotion } from "../lib/motion";
 
 const NS = "http://www.w3.org/2000/svg";
 const FANS = [34, 75, 116];
@@ -93,11 +93,11 @@ export function DrawReveal({ storageKey, won, number, title, detail, verb = "開
     if (reduce) return setShown("done");
     const t0 = performance.now();
     const id = setInterval(() => {
-      if (performance.now() - t0 > 1300) { clearInterval(id); setShown("done"); return; }
+      if (performance.now() - t0 > 1300) { clearInterval(id); setShown("done"); if (won) confetti(ref.current); return; }
       setRoll(String(Math.floor(Math.random() * 9000) + 1000));
     }, 55);
     return () => clearInterval(id);
-  }, [shown, reduce]);
+  }, [shown, reduce, won]);
 
   const done = shown === "done";
   return (

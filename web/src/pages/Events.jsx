@@ -5,6 +5,7 @@ import { useNow } from "../lib/app";
 import { byPhase, eventPhase, matchEvent, PHASES, useEventList } from "../lib/events";
 import { CATEGORIES } from "../lib/categories";
 import { ErrorBox, Loading } from "../components/ui";
+import { useReveal } from "../lib/motion";
 import EventCard from "../components/EventCard";
 
 export default function Events() {
@@ -27,6 +28,7 @@ export default function Events() {
   const catCount = (c) => found.filter((e) => inCat(e, c) && inPhase(e, phase)).length;
   const phaseCount = (ph) => found.filter((e) => inCat(e, cat) && inPhase(e, ph)).length;
   const shown = found.filter((e) => inCat(e, cat) && inPhase(e, phase)).sort(byPhase(now));
+  const cards = useReveal([shown.map((e) => e.id).join()]);
   const filtered = !!(q || cat || phase);
 
   return (
@@ -69,7 +71,7 @@ export default function Events() {
           {filtered && <button type="button" className="btn small ghost press" onClick={() => setParams({}, { replace: true })}>清除搜尋與篩選</button>}
         </div>
       )}
-      <div className="event-list">
+      <div className="event-list" ref={cards}>
         {shown.map((e) => <EventCard key={e.id} e={e} now={now} />)}
       </div>
     </div>

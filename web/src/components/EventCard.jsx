@@ -35,7 +35,7 @@ export default function EventCard({ e, now, eager = false }) {
         </p>
         <p className={`er-status ${st.tone}`}><span aria-hidden>{st.icon}</span> {st.text}</p>
         <p className="er-price"><b>{priceRange(e)}</b> <span>{e.mode === "batch" ? `${e.zones.length} 個票區` : `共 ${e.supply} 張，${e.entrants} 人登記`}</span></p>
-        <span className="er-cta">{st.cta} →</span>
+        <span className="er-cta">{st.cta} <i className="arrow" aria-hidden>→</i></span>
       </div>
       <i className="tk-glare" aria-hidden />
     </Link>

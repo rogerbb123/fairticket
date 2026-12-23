@@ -11,7 +11,7 @@ import { posterSrc } from "../data/photos";
 import { AppealBox, reasonLabel } from "../components/Transparency";
 import { KIND } from "../lib/relay";
 import { explainError } from "../lib/errors";
-import { TxButton, ErrorBox, Loading, NeedAccount } from "../components/ui";
+import { TxButton, EmptyState, ErrorBox, Loading, NeedAccount } from "../components/ui";
 
 export default function MyTickets() {
   return (
@@ -92,7 +92,7 @@ function Content() {
 
   if (loading && !data) return <Loading shape="rows" count={2} />;
   if (error) return <ErrorBox error={error} />;
-  if (!data.length) return <div className="notice">你還沒有參加任何活動。<Link to="/">去看看活動</Link></div>;
+  if (!data.length) return <EmptyState title="你還沒有參加任何活動" text="買到的票、登記與候補都會放在這裡。"><Link to="/events" className="btn press">看看活動</Link></EmptyState>;
 
   return data.map(({ ev, meta, title, entries, orders, owned, offers, released, revoked, transferred, fee }) => {
     const pending = orders.filter((o) => o.state === "pending");

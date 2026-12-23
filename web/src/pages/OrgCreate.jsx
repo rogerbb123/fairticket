@@ -50,7 +50,7 @@ export default function OrgCreate() {
   return (
     <div className="page create">
       <h1>建立活動</h1>
-      <NeedAccount text="請先在右上角選擇主辦方帳號">
+      <NeedAccount text="請先選擇主辦方帳號">
         <Form />
       </NeedAccount>
     </div>
@@ -100,7 +100,7 @@ function Form() {
 
   function download() {
     downloadJson(`fairticket-seed-${commit.slice(2, 10)}.json`, {
-      app: "FairTicket", note: "開獎時需要上傳此檔。遺失將無法開獎，活動會自動取消並全額退款。請勿外流。",
+      app: "FairTicket", note: "開獎時需要上傳此檔。遺失將無法開獎，只能取消活動、全額退款。請勿外流。",
       seed, seedCommit: commit, chainId: cfg.chainId, contract: cfg.contract, title: f.title, createdAt: new Date().toISOString(),
     });
     setDownloaded(true);
@@ -258,7 +258,7 @@ function Form() {
               <div className="hint">預設為建立後立即開放。</div></div>
             <div className="field"><label>登記截止</label><input type="datetime-local" value={f.regEnd} onChange={set("regEnd")} /></div>
             <div className="field"><label>開獎期限</label><input type="datetime-local" value={f.revealDeadline} onChange={set("revealDeadline")} />
-              <div className="hint">截止後須在期限內上傳種子開獎，逾期活動自動取消、全額退款。</div></div>
+              <div className="hint">截止後須在期限內上傳種子開獎，逾期就只能取消活動、全額退款。</div></div>
             <div className="field"><label>活動開始</label><input type="datetime-local" value={f.startTime} onChange={set("startTime")} /></div>
           </div>
             </>

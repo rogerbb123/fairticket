@@ -23,7 +23,7 @@ export default function GateScan() {
     <div className="page narrow">
       <h1>驗票</h1>
       {!address && demo ? <DemoGateGuide /> : (
-        <NeedAccount text="請先在右上角選擇驗票人員帳號">
+        <NeedAccount text="請先選擇驗票人員帳號">
           <Content />
         </NeedAccount>
       )}
