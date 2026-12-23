@@ -45,3 +45,61 @@ ft-ai.kevinlinlab.com {
 ft-ai-demo.kevinlinlab.com {
 	reverse_proxy 127.0.0.1:8412
 }
+
+# 官方節點自動切換：平常走官方 HTTPS 網址，連續 2 次沒回應就改走官方舊網址（同一條鏈），恢復後自動切回。
+# 只聽本機；身分驗證與 AI 服務的 ME_EVM_RPC_URL、ME_HUB_REST_URL 指到這裡。18545／28545、11317／21317 是中間的轉接埠。
+(official_node) {
+	bind 127.0.0.1
+	reverse_proxy {args[0]} {
+		header_up Host {upstream_hostport}
+		transport http {
+			dial_timeout 3s
+			response_header_timeout 30s
+		}
+	}
+}
+
+(node_failover) {
+	lb_policy first
+	health_interval 5s
+	health_timeout 4s
+	health_fails 2
+	health_passes 3
+}
+
+http://:18545 {
+	import official_node https://beta-hub-8545.explorer-testnet.me
+}
+
+http://:28545 {
+	import official_node http://118.175.0.249:8545
+}
+
+http://:8545 {
+	bind 127.0.0.1
+	reverse_proxy 127.0.0.1:18545 127.0.0.1:28545 {
+		import node_failover
+		health_method POST
+		health_uri /
+		health_headers {
+			Content-Type application/json
+		}
+		health_request_body `{"jsonrpc":"2.0","id":1,"method":"eth_blockNumber","params":[]}`
+	}
+}
+
+http://:11317 {
+	import official_node https://beta-hub-1317.explorer-testnet.me
+}
+
+http://:21317 {
+	import official_node http://118.175.0.249:1317
+}
+
+http://:1317 {
+	bind 127.0.0.1
+	reverse_proxy 127.0.0.1:11317 127.0.0.1:21317 {
+		import node_failover
+		health_uri /cosmos/base/tendermint/v1beta1/node_info
+	}
+}

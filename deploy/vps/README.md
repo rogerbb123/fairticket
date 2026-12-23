@@ -96,6 +96,8 @@ journalctl -u caddy -n 50   # 看到 certificate obtained successfully 代表 HT
 
 網頁存取紀錄（誰在什麼時間開了哪些頁）在 `/var/log/caddy/fairticket.log`、`fairticket-test.log`，每行一筆 JSON，每檔 20 MB、留 5 份。不要用 `sudo caddy validate` 檢查設定：它會先用 root 建出紀錄檔，Caddy 之後寫不進去、reload 失敗（舊設定照常運作）；真的建了就刪掉空檔再 reload。
 
+官方節點自動切換（2026-12-23）：四個後端的 `ME_EVM_RPC_URL`、`ME_HUB_REST_URL` 指到本機的 `127.0.0.1:8545`、`127.0.0.1:1317`，由 Caddy 轉到官方 HTTPS 網址；連續 2 次（約 10 秒）沒回應就改走官方舊網址 `118.175.0.249`（同一條鏈），恢復後自動切回。目前是否切換：`journalctl -u caddy | grep health_checker`。
+
 ## 7. 驗證
 
 - 打開 `https://fairticket.kevinlinlab.com`：體驗模式買一張票、真實模式頁面能載入。

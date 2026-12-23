@@ -543,6 +543,7 @@ textarea { min-height: 90px; resize: vertical; }
 .hero-ticket:hover { text-decoration: none; }
 .hero-ticket .tk-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .hero-ticket .tk-fields dd { font-size: 1rem; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 560px) { .hero-ticket .tk-fields dd { font-size: 0.78rem; } }
 .hero-ticket-slot { height: 236px; border: 2px dashed var(--white-20); }
 @keyframes rise { from { transform: translateY(36px); } to { transform: none; } }
 .tags { list-style: none; display: flex; gap: 0; margin: 0 auto; padding-block: 0; overflow-x: auto; scrollbar-width: none; border-top: 1px solid var(--white-20); }
