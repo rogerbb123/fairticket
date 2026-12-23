@@ -7,7 +7,7 @@ import { useNow } from "../lib/app";
 import { fmtCountdown, priceRange } from "../lib/chain";
 import { byPhase, eventPhase, useEventList } from "../lib/events";
 import { CATEGORIES, categoryLabel } from "../lib/categories";
-import { markFlip, useReducedMotion } from "../lib/motion";
+import { markFlip, useReducedMotion, useReveal } from "../lib/motion";
 import { ErrorBox, Loading } from "../components/ui";
 import EventCard from "../components/EventCard";
 import { posterSrc } from "../data/photos";
@@ -58,6 +58,7 @@ export default function Home() {
 }
 
 function EventRow({ title, list, more, now }) {
+  const cards = useReveal([list.length]);
   if (!list.length) return null;
   return (
     <section className="home-row" aria-labelledby={`row-${title}`}>
@@ -65,7 +66,7 @@ function EventRow({ title, list, more, now }) {
         <h2 id={`row-${title}`}>{title}</h2>
         {list.length > ROW && <Link to={more} className="section-more">看全部 {list.length} 場</Link>}
       </div>
-      <div className="event-list">
+      <div className="event-list" ref={cards}>
         {list.slice(0, ROW).map((e, i) => <EventCard key={e.id} e={e} now={now} eager={i < 3} />)}
       </div>
     </section>

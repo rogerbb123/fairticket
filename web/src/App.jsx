@@ -2,7 +2,8 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { useApp } from "./lib/app";
 import { HAS_MODES, siteMode } from "./lib/config";
-import { AccountPicker, Loading, Toast } from "./components/ui";
+import { useNavSlider } from "./lib/motion";
+import { AccountPicker, EmptyState, Loading, Toast } from "./components/ui";
 import ErrorBoundary from "./components/ErrorBoundary";
 import Home from "./pages/Home";
 import EventPage from "./pages/EventPage";
@@ -33,6 +34,8 @@ export default function App() {
   const loc = useLocation();
   const area = loc.pathname.startsWith("/org") ? "org" : loc.pathname.startsWith("/gate") ? "gate" : loc.pathname.startsWith("/live") ? "live" : "fan";
   const staff = area !== "fan"; // 主辦方後台、驗票、幕後：工作人員用，導覽列換成工作人員的選單
+  // 單場活動頁（/e/…）也算在「活動」底下
+  const onEvents = ({ isActive }) => (isActive || loc.pathname.startsWith("/e/") ? "active" : "");
   // 粉絲端、主辦方後台、驗票與幕後皆為暖棕暗場：色彩變數掛在 <html data-area>
   useEffect(() => { document.documentElement.dataset.area = area; }, [area]);
   // 換頁回到頂端（活動卡片展開成活動頁時要從頂端開始）
@@ -48,19 +51,19 @@ export default function App() {
         {/* 一眼看出現在是測試幣還是真實身分（評審分享畫面時也看得到） */}
         {HAS_MODES && <span className={`site-mode-badge ${siteMode()}`}>{siteMode() === "demo" ? "體驗模式・測試幣" : "真實模式・ME ID"}</span>}
         {staff ? (
-          <nav className="rolelinks" aria-label="工作人員">
+          <SlideNav className="rolelinks" label="工作人員">
             <NavLink to="/org">主辦方</NavLink>
             <NavLink to="/gate">驗票</NavLink>
             <NavLink to="/live">幕後</NavLink>
-          </nav>
+          </SlideNav>
         ) : (
-          <nav className="sitenav" aria-label="主選單">
-            <NavLink to="/events">活動</NavLink>
+          <SlideNav className="sitenav" label="主選單">
+            <NavLink to="/events" className={onEvents}>活動</NavLink>
             <NavLink to="/me">我的票券</NavLink>
             <NavLink to="/check">票券查詢</NavLink>
             <NavLink to="/wallet">錢包</NavLink>
             <NavLink to="/about">平台資訊</NavLink>
-          </nav>
+          </SlideNav>
         )}
         {staff ? <Link to="/" className="btn small ghost press staff-exit">回售票網站</Link> : <EventSearch />}
         <AccountPicker />
@@ -94,7 +97,7 @@ export default function App() {
             <Route path="/about" element={<About />} />
             <Route path="/lab" element={<AttackLab />} />
             <Route path="/check/:tokenId" element={<CheckTicket />} />
-            <Route path="*" element={<div className="page narrow"><h1>找不到這個頁面</h1><p className="muted">網址可能打錯了，或這場活動在另一個模式（體驗／真實）。</p><Link to="/" className="btn">回首頁</Link></div>} />
+            <Route path="*" element={<div className="page narrow"><EmptyState title="找不到這個頁面" text="網址可能打錯了，或這場活動在另一個模式（體驗／真實）。"><Link to="/" className="btn press">回首頁</Link></EmptyState></div>} />
           </Routes>
           </Suspense></ErrorBoundary>
         )}
@@ -103,17 +106,24 @@ export default function App() {
       {(!staff || area === "org") && <SiteFooter />}
       {/* 手機版主選單：底部分頁列（電腦版在導覽列） */}
       {!staff && (
-        <nav className="tabbar" aria-label="主選單">
+        <SlideNav className="tabbar" label="主選單">
           <NavLink to="/" end>首頁</NavLink>
-          <NavLink to="/events">活動</NavLink>
+          <NavLink to="/events" className={onEvents}>活動</NavLink>
           <NavLink to="/me">票券</NavLink>
           <NavLink to="/check">查票</NavLink>
           <NavLink to="/wallet">錢包</NavLink>
-        </nav>
+        </SlideNav>
       )}
       <Toast />
     </>
   );
+}
+
+/** 主選單：目前頁面的指示條會從上一個項目滑過來 */
+function SlideNav({ className, label, children }) {
+  const { pathname } = useLocation();
+  const ref = useNavSlider(pathname);
+  return <nav ref={ref} className={`slide-nav ${className}`} aria-label={label}>{children}</nav>;
 }
 
 /** 本機 demo 鏈的時間會被「快轉」按鈕推到未來；頁面上的日期、倒數都以鏈上時間為準，這裡明確告訴使用者 */

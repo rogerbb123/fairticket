@@ -29,6 +29,11 @@ const CONTRACT_ERRORS = {
   HolderEntered: "同一位持票人已經入場過了：本場一人只能入場一張，多買的票要先分給朋友",
 };
 
+/** 錯誤本身帶的中文說明；ethers 的錯誤會把整段英文與伺服器回應串在一起，裡面剛好有中文也不能直接給使用者看 */
+export function plainMessage(e) {
+  return e?.message && /[一-鿿]/.test(e.message) && !/\bversion=\d/.test(e.message) ? e.message : null;
+}
+
 export function explainError(e, iface, context) {
   const message = (name) => name === "LimitReached" && context === "purchase" ? "已達這場活動的每人限購張數（同一個 ME ID 跨錢包合計）" : CONTRACT_ERRORS[name];
   if (!e) return "發生錯誤，請稍後再試";
@@ -50,7 +55,7 @@ export function explainError(e, iface, context) {
   if (e.revert?.name && CONTRACT_ERRORS[e.revert.name]) return message(e.revert.name);
   if (e.code === "CALL_EXCEPTION") return "這個操作被合約拒絕，請重新整理後再試";
   if (e instanceof Error && e.name === "ApiError") return e.message;
-  if (e.message && /[一-鿿]/.test(e.message)) return e.message;
+  if (plainMessage(e)) return e.message;
   // 附上錯誤代碼（不放原始英文訊息），使用者回報時才查得到原因
   const code = e.code ?? e.error?.code ?? e.info?.error?.code;
   return `網路忙碌或操作失敗，請稍後再試${code !== undefined && code !== null ? `（錯誤代碼 ${code}）` : ""}`;

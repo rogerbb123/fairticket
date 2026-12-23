@@ -219,7 +219,7 @@ export function AppProvider({ children }) {
   const send = useCallback(
     async (fn, { pending = "處理中…", success = "完成", context } = {}) => {
       if (!signer) {
-        notify("error", "請先在右上角選擇帳號");
+        notify("error", "請先選擇帳號");
         return null;
       }
       notify("pending", pending, 0);
@@ -249,7 +249,7 @@ export function AppProvider({ children }) {
     async (kind, params, direct, { pending = "處理中…", success = "完成", context } = {}) => {
       if (!cfg?.relay) return send(direct, { pending, success, context });
       if (!signer) {
-        notify("error", "請先在右上角選擇帳號");
+        notify("error", "請先選擇帳號");
         return null;
       }
       notify("pending", `${pending}（手續費由平台代付）`, 0);

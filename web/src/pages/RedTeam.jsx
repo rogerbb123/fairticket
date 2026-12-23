@@ -2,6 +2,7 @@
 // 資料在 data/redteam.json（從 docs/紅隊測試總表.md 精選；完整清單在專案文件）。
 import data from "../data/redteam.json";
 import RushRace from "../components/RushRace";
+import { CountUp, useReveal } from "../lib/motion";
 
 // 搶票起跑線的資料：有測試網實測就用實測（rush:testnet 產生），否則用本機照真實時間跑的資料
 const rushFiles = import.meta.glob("../data/rush-*.json", { eager: true, import: "default" });
@@ -17,17 +18,18 @@ export default function RedTeam() {
   const cards = data.stages.flatMap((s) => s.cards);
   const count = (r) => cards.filter((c) => c.result === r).length;
   const onChain = cards.filter((c) => c.tx).length;
+  const wall = useReveal([], ".rt-card");
   return (
-    <div className="page wide redteam">
+    <div className="page wide redteam" ref={wall}>
       <h1>紅隊攻防牆</h1>
       <p className="muted">我們扮成黃牛攻擊自己的系統。下面每一張卡片是一種手法：黃牛想怎麼做、結果如何、是哪一條規則擋下的。標著「鏈上證據」的，都是在 ME 測試網真的送出、被合約拒絕的交易，可以點開到區塊瀏覽器核對。</p>
 
       <dl className="stats rt-stats">
-        <div className="stat"><dt className="k">精選手法</dt><dd className="v">{cards.length}</dd></div>
-        <div className="stat"><dt className="k">擋下</dt><dd className="v">{count("blocked")}</dd></div>
-        <div className="stat"><dt className="k">AI 標記給主辦方</dt><dd className="v">{count("flagged")}</dd></div>
-        <div className="stat"><dt className="k">擋不住（照實列出）</dt><dd className="v">{count("limit")}</dd></div>
-        <div className="stat"><dt className="k">附鏈上證據</dt><dd className="v">{onChain}</dd></div>
+        <div className="stat"><dt className="k">精選手法</dt><dd className="v"><CountUp value={cards.length} intro /></dd></div>
+        <div className="stat"><dt className="k">擋下</dt><dd className="v"><CountUp value={count("blocked")} intro /></dd></div>
+        <div className="stat"><dt className="k">AI 標記給主辦方</dt><dd className="v"><CountUp value={count("flagged")} intro /></dd></div>
+        <div className="stat"><dt className="k">擋不住（照實列出）</dt><dd className="v"><CountUp value={count("limit")} intro /></dd></div>
+        <div className="stat"><dt className="k">附鏈上證據</dt><dd className="v"><CountUp value={onChain} intro /></dd></div>
       </dl>
 
       {data.stages.map((s, i) => (
@@ -61,7 +63,7 @@ function AttackCard({ c }) {
     <article className={`card rt-card ${c.result}`}>
       <div className="row between">
         <code className="rt-id">{c.id}</code>
-        <span className={`badge ${tone}`}>{label}</span>
+        <span className={`badge ${tone}`} data-stamp>{label}</span>
       </div>
       <p className="rt-goal"><span className="rt-k">黃牛想</span>{c.goal}</p>
       <p className="rt-rule"><span className="rt-k">{c.result === "limit" ? "為什麼擋不住" : "怎麼擋"}</span>{c.rule}</p>

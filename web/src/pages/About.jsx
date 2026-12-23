@@ -6,7 +6,7 @@ import { zoneInfo } from "../lib/chain";
 import { isOpen, useEventList } from "../lib/events";
 import Mascot from "../components/Mascot";
 import Ticket from "../components/Ticket";
-import { markFlip } from "../lib/motion";
+import { markFlip, useReveal } from "../lib/motion";
 import { ALL_CREDITS, posterSrc } from "../data/photos";
 
 // 動畫元件較大，延後載入
@@ -17,7 +17,10 @@ const TAGS = ["實名登記", "鏈上亂數抽選", "分批搶購", "電腦配�
 export default function About() {
   const now = useNow();
   const { data } = useEventList();
-  const featured = data?.find((e) => isOpen(e, now)) || data?.[0];
+  const named = data?.filter((e) => e.meta?.title); // 沒填名稱的活動不拿來當範例票券
+  const featured = named?.find((e) => isOpen(e, now)) || named?.[0];
+  const fair = useReveal();
+  const band = useReveal();
 
   return (
     <div className="page about">
@@ -43,7 +46,7 @@ export default function About() {
         </ul>
       </section>
 
-      <section className="fair wrap" aria-label="怎麼做到公平">
+      <section ref={fair} className="fair wrap" aria-label="怎麼做到公平">
         <article className="fair-part">
           <h2>一人一次機會</h2>
           <p>用 ME ID 實名登記，開再多錢包也只算一次。</p>
@@ -62,7 +65,7 @@ export default function About() {
         </article>
       </section>
 
-      <section className="demo-band wrap">
+      <section ref={band} className="demo-band wrap">
         <h2 className="demo-title">換錢包<br />也只算一次</h2>
         <div className="hero-demo">
           <Suspense fallback={<div className="hero-demo-placeholder" />}>

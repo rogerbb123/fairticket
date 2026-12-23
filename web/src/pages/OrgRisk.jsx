@@ -20,7 +20,7 @@ export default function OrgRisk() {
   const { id } = useParams();
   return (
     <div className="page wide">
-      <NeedAccount text="請先在右上角選擇主辦方帳號">
+      <NeedAccount text="請先選擇主辦方帳號">
         <Content key={id} />
       </NeedAccount>
     </div>

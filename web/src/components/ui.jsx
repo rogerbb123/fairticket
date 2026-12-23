@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Check } from "lucide-react";
+import { Check, CircleAlert } from "lucide-react";
 import { addBurner, loadBurners, rateLimitedAt, useApp } from "../lib/app";
 import { HAS_MODES, STATUS_LABEL, setSiteMode, siteMode } from "../lib/config";
 import { saleState, short } from "../lib/chain";
-import { explainError } from "../lib/errors";
+import { explainError, plainMessage } from "../lib/errors";
 import Mascot from "./Mascot";
 
 /** 狀態標籤：傳入 ev 時依售票方式顯示（搶購：即將開賣／販售中／已售完…） */
@@ -38,7 +38,12 @@ export function Loading({ text = "載入中…", shape, count = 3 }) {
       <p>目前連線請求較多，正在自動重試，請稍候…</p>
     </div>
   );
-  if (!shape) return <p className="muted center" style={{ padding: "32px 0" }}>{text}</p>;
+  if (!shape) return (
+    <div className="sk-busy sk-plain" role="status" aria-busy="true">
+      <Mascot mood="idle" className="sk-mascot" />
+      <p>{text}</p>
+    </div>
+  );
 
   const lines = <div className="sk-lines"><span className="sk-line sk-short" /><span className="sk-line sk-title" /><span className="sk-line" /></div>;
   return (
@@ -147,24 +152,47 @@ export function TxButton({ onClick, pending = "處理中…", disabled, children
 export function ErrorBox({ error }) {
   const { refresh } = useApp();
   if (!error) return null;
-  return <div className="notice bad">{error.message && /[一-鿿]/.test(error.message) ? error.message : "讀取資料失敗，請確認網路後重新整理"} <button className="btn small" onClick={refresh}>重試</button></div>;
+  return <div className="notice bad">{plainMessage(error) || (Date.now() - rateLimitedAt < 60_000 ? "目前連線請求較多，請等一下再按重試" : "讀取資料失敗，請確認網路後重新整理")} <button className="btn small" onClick={refresh}>重試</button></div>;
 }
 
 export function Toast() {
   const { toast } = useApp();
   if (!toast) return null;
   return (
-    <div className={`toast ${toast.kind}`} role="status">
-      {toast.text}
-      {toast.link && <> · <a href={toast.link} target="_blank" rel="noreferrer">在區塊瀏覽器查看 ↗</a></>}
+    <div key={`${toast.kind}${toast.text}`} className={`toast ${toast.kind}`} role="status">
+      {toast.kind === "pending" ? <span className="spinner" aria-hidden /> : toast.kind === "success" ? <Check size={18} strokeWidth={3} aria-hidden /> : toast.kind === "error" ? <CircleAlert size={18} aria-hidden /> : null}
+      <span>
+        {toast.text}
+        {toast.link && <> · <a href={toast.link} target="_blank" rel="noreferrer">在區塊瀏覽器查看 ↗</a></>}
+      </span>
     </div>
   );
 }
 
-export function NeedAccount({ children, text = "請先在右上角選擇帳號" }) {
-  const { address } = useApp();
-  if (!address) return <div className="notice warn">{text}</div>;
-  return children;
+/** 打開右上角的帳號選單（需要帳號的頁面與按鈕用）。等這次點擊結束才開，不然會被「點選單外面就關閉」關掉 */
+export const openPicker = () => setTimeout(() => window.dispatchEvent(new Event("ft-open-picker")));
+
+/** 空白狀態：吉祥物＋一句話＋下一步，頁面沒有內容可放時用 */
+export function EmptyState({ title, text, children }) {
+  return (
+    <div className="empty">
+      <Mascot follow className="empty-mascot" />
+      <h2>{title}</h2>
+      {text && <p className="muted">{text}</p>}
+      {children && <div className="row empty-actions">{children}</div>}
+    </div>
+  );
+}
+
+export function NeedAccount({ children, text = "請先選擇帳號" }) {
+  const { address, cfg, isLocal } = useApp();
+  if (address) return children;
+  const demoMode = !isLocal && cfg?.identityMode === "mock";
+  return (
+    <EmptyState title={text} text={demoMode ? "體驗模式不用裝錢包，用的是測試幣。" : null}>
+      <button type="button" className="btn press" onClick={openPicker}>選擇帳號</button>
+    </EmptyState>
+  );
 }
 
 const GROUPS = { fan: "粉絲", organizer: "主辦方", gate: "驗票人員", attacker: "紅隊（同一個 ME ID 的 5 個錢包）", admin: "平台" };
@@ -196,6 +224,11 @@ export function AccountPicker() {
   const pickerRef = useRef(null);
   const pickerButton = useRef(null);
   const close = () => { setOpen(false); pickerButton.current?.focus(); };
+  useEffect(() => {
+    const on = () => { setOpen(true); pickerButton.current?.focus(); };
+    window.addEventListener("ft-open-picker", on);
+    return () => window.removeEventListener("ft-open-picker", on);
+  }, []);
   useEffect(() => {
     if (!open) return;
     const outside = (e) => { if (!pickerRef.current?.contains(e.target)) { setOpen(false); pickerButton.current?.focus(); } };
